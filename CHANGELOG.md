@@ -5,6 +5,77 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.26.0] - 2026-11-29
+
+### Added
+
+- **`strct-alert-bar`: several alerts in one bar instead of a stack of
+  banners.** One alert is **37.5px** tall. The five on this library's own
+  alert page stand **242px**, so a page carrying them starts below the fold
+  behind five competing rails. The bar pages the same five through **44px**
+  — **18.2%** of the stack, **198px** back.
+
+  The saving is the easy part. What keeps a single bar from being a
+  carousel that buries bad news is one rule: **the rail, the tone and the
+  leading icon always belong to the worst alert present, whichever one is
+  being read**, and a ledger of per-severity counts stays on screen beside
+  it. So a bar holding a critical still reads as critical at arm's length
+  while the reader is on an info note. Nothing is hidden; only the wording
+  is paged. Each ledger chip also jumps to the first alert of its severity,
+  and the arrow keys page within the bar.
+
+  With exactly one alert the bar draws a plain `strct-alert` and no chrome
+  at all, so the common case is what it was before the bar existed.
+
+  `success` ranks below `info` in the severity order: it is a resolution,
+  not a problem, so a resolved note never sets the bar's tone.
+
+- **`strct-alert` gains `live`.** A bar replaces its own text on every
+  click, so left as its own live region the alert would interrupt a screen
+  reader each time — and `role="alert"` is assertive, so it would interrupt
+  whatever was already being read. With `live="false"` the element becomes
+  a named `role="group"` and the container announces on its behalf.
+
+### Accessibility
+
+- Paging announces **politely** through `StrctAnnouncer`: the reader asked
+  for it.
+- A critical arriving while the reader is on another alert is announced
+  **assertively** and does **not** move the view — one announcement even
+  when several land together, because an assertive region interrupts.
+- The reader follows the alert they were reading across list changes, so
+  dismissing some other alert cannot swap the message under them.
+- Every control is a real `button` with an `aria-label`; the lit ledger
+  chip carries `aria-pressed`, and severity rides on the chip's edge as
+  well as its hue.
+
+### Measured
+
+New gate: `scripts/alert-stack.mjs`, **89** checks over 6 palettes.
+
+**The height, off the real demos rather than computed:** bar **44px**
+against **242px** for five stacked (each 37.5–44px, 12px gap) — **18.2%**
+of the stack, **198.00px** back. Five single-line alerts at the stack's own
+8px gap measure **219.5px**, which is the cleaner apples-to-apples figure
+and the one the component's own doc comment gives.
+
+**The rail holds.** Over all six palettes the bar opens on the worst alert,
+and after two real mouse clicks onto milder alerts the rail's colour, its
+weight and the leading icon's tone are unchanged — e.g. arctic/light
+`rgb(160, 99, 92)` at `1 / 5` and still `rgb(160, 99, 92)` at `3 / 5`.
+
+**The ledger reads.** 24 contrast readings of the severity glyphs against
+the chip they actually sit on, every tint composited down to the page
+first, weakest still above the 3:1 floor for a meaningful graphic
+(WCAG 1.4.11). Lit is never hue alone: the lit chip's surface differs from
+an unlit one's as well as its edge.
+
+**A fresh critical does not yank the view.** Added while an info note is
+being read, the message on screen is unchanged, the ledger's critical count
+goes up by one, and the rail is still critical.
+
+`scripts/check-docs.mjs`, 107 → **108** pages.
+
 ## [7.25.0] - 2026-11-24
 
 ### Changed

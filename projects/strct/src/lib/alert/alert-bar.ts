@@ -90,8 +90,12 @@ function same(a: StrctAlertBarItem, b: StrctAlertBarItem): boolean {
  *
  *     <strct-alert-bar [alerts]="alerts()" (dismissed)="drop($event)" />
  *
- * Five stacked alerts stand 219.5px tall (measured in Chrome against this
- * library's own alert CSS); the same five in a bar stand one alert tall.
+ * One alert is 37.5px tall. Five of them stacked at the stack's own 8px gap
+ * stand 219.5px; the five on this library's own alert page, which use a 12px
+ * gap and give one of them a button, stand 242px. The bar carrying the same
+ * five stands 44px — 18.2 per cent of that stack, 198px back. Every one of
+ * those figures is read out of Chrome by `scripts/alert-stack.mjs` rather
+ * than computed from the CSS.
  *
  * The thing that makes one bar safe rather than a carousel that buries bad
  * news: **the rail, the tone and the leading icon always belong to the worst
