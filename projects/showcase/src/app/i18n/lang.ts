@@ -1,4 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
+import { COMPONENT_COUNT } from '../docs/registry';
 
 /** The site's two languages. Turkish is the default. */
 export type Lang = 'tr' | 'en';
@@ -8,7 +9,7 @@ const KEY = 'uistruct-lang';
 /**
  * The languages the site actually offers.
  *
- * Turkish is written and kept here, but it is **not offered yet**: the 104
+ * Turkish is written and kept here, but it is **not offered yet**: the
  * component reference pages are still English, so a visitor who picked
  * Turkish would get a half-translated site. The switcher is hidden while
  * this list has one entry, and Turkish comes back by adding `'tr'` to it —
@@ -22,7 +23,7 @@ const isEnabled = (l: unknown): l is Lang => ENABLED_LANGS.includes(l as Lang);
  * What the site says in each language.
  *
  * This covers the **chrome and the pages a visitor lands on**: the header,
- * the navigation, the footer, the landing page and Get started. The 104
+ * the navigation, the footer, the landing page and Get started. The
  * component reference pages stay in English — their prose is 35,372 words
  * carrying measured claims, and the API they describe (`strct-datagrid`,
  * `health`, `badge`) is English in the code. A reader who crosses from the
@@ -114,10 +115,10 @@ const EN: Dict = {
   },
   landing: {
     kicker: 'Angular · infrastructure UI',
-    title: '104 components for the screens that run a datacenter.',
+    title: `${COMPONENT_COUNT} components for the screens that run a datacenter.`,
     tagline:
       'Host and VM trees, grids of two thousand rows, wiring maps, alarm axes. The console on the right is not a picture — it is this library, running on this page.',
-    browse: 'Browse 104 components',
+    browse: `Browse ${COMPONENT_COUNT} components`,
     hint: 'Change the palette — the console changes with it.',
     consoleLabel: 'A live inventory console built from this library',
     facts: {
@@ -145,7 +146,7 @@ const EN: Dict = {
         body: 'WCAG AA contrast in all six schemes, keyboard-complete trees/charts/grids, shape-coded status for color-vision safety, reduced-motion everywhere.',
       },
     ],
-    catsTitle: '104 components, organised',
+    catsTitle: `${COMPONENT_COUNT} components, organised`,
     catsBody: 'categories — from buttons to datagrids, charts and full page patterns.',
     catComponents: 'components',
   },
@@ -202,10 +203,10 @@ const TR: Dict = {
   },
   landing: {
     kicker: 'Angular · altyapı arayüzü',
-    title: 'Bir veri merkezini yöneten ekranlar için 104 bileşen.',
+    title: `Bir veri merkezini yöneten ekranlar için ${COMPONENT_COUNT} bileşen.`,
     tagline:
       'Host ve VM ağaçları, iki bin satırlık ızgaralar, kablolama haritaları, alarm eksenleri. Sağdaki konsol bir resim değil — bu kütüphanenin kendisi, bu sayfada çalışıyor.',
-    browse: '104 bileşene göz atın',
+    browse: `${COMPONENT_COUNT} bileşene göz atın`,
     hint: 'Paleti değiştirin — konsol da onunla birlikte değişir.',
     consoleLabel: 'Bu kütüphaneyle kurulmuş, çalışan bir envanter konsolu',
     facts: {
@@ -233,7 +234,7 @@ const TR: Dict = {
         body: 'Altı şemanın hepsinde WCAG AA kontrast, klavyeyle tam gezilebilen ağaçlar/grafikler/ızgaralar, renk körlüğüne karşı şekille kodlanmış durumlar ve her yerde azaltılmış hareket desteği.',
       },
     ],
-    catsTitle: '104 bileşen, düzenli',
+    catsTitle: `${COMPONENT_COUNT} bileşen, düzenli`,
     catsBody: 'kategori — düğmelerden veri ızgaralarına, grafiklere ve tam sayfa desenlerine.',
     catComponents: 'bileşen',
   },
@@ -259,7 +260,8 @@ const TR: Dict = {
   },
 };
 
-const DICTS: Record<Lang, Dict> = { tr: TR, en: EN };
+/** Every string the site says, per language. Exported so a spec can walk it. */
+export const DICTS: Record<Lang, Dict> = { tr: TR, en: EN };
 
 function initial(): Lang {
   try {
