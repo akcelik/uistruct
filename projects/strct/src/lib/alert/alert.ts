@@ -52,8 +52,9 @@ export class StrctAlertActions {}
   `,
   host: {
     class: 'strct-alert',
-    // role="alert" implies aria-live="assertive" for critical alerts.
-    '[attr.role]': "type() === 'critical' ? 'alert' : 'status'",
+    // role="alert" implies aria-live="assertive" for critical alerts — unless a
+    // container announces on this alert's behalf. See `live`.
+    '[attr.role]': 'hostRole()',
     '[class.strct-alert--success]': "type() === 'success'",
     '[class.strct-alert--warning]': "type() === 'warning'",
     '[class.strct-alert--critical]': "type() === 'critical'",
@@ -185,6 +186,18 @@ export class StrctAlert {
   readonly type = input<StrctAlertType>('info');
   /** Show a dismiss button. */
   readonly closable = input(false, { transform: booleanAttribute });
+  /**
+   * Whether this alert is its own live region. A standalone alert is: a
+   * critical one is `role="alert"`, the rest are `role="status"`.
+   *
+   * A container that pages through several alerts in one bar sets this to
+   * `false` and announces on their behalf (`strct-alert-bar` does), because a
+   * live region whose text is replaced on every click interrupts a screen
+   * reader on every click — and an assertive one interrupts whatever it was
+   * already reading. The element then carries `role="group"`, so it is still a
+   * named landmark for the controls inside it.
+   */
+  readonly live = input(true, { transform: booleanAttribute });
   /** Accessible label of the dismiss button (localizable). */
   readonly dismissLabel = input('Dismiss');
   /**
@@ -197,6 +210,11 @@ export class StrctAlert {
   readonly closed = output<void>();
 
   protected readonly iconName = computed(() => this.icon() ?? this.derivedIcon());
+
+  protected readonly hostRole = computed(() => {
+    if (!this.live()) return 'group';
+    return this.type() === 'critical' ? 'alert' : 'status';
+  });
 
   private readonly derivedIcon = computed(() => {
     switch (this.type()) {

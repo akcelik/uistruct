@@ -56,6 +56,30 @@ describe('StrctAlert', () => {
     expect((fixture.nativeElement as HTMLElement).getAttribute('role')).toBe('alert');
   });
 
+  /**
+   * 7.26.0. A container that pages several alerts through one bar replaces the
+   * text on every click. Left as its own live region the alert would interrupt
+   * a screen reader each time, and role="alert" is assertive, so it would
+   * interrupt whatever was already being read. `live="false"` hands the
+   * announcing to the container and leaves a named group behind.
+   */
+  it('gives up its live region when a container announces for it', () => {
+    const fixture = TestBed.createComponent(StrctAlert);
+    fixture.componentRef.setInput('type', 'critical');
+    fixture.componentRef.setInput('live', false);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).getAttribute('role')).toBe('group');
+
+    fixture.componentRef.setInput('type', 'info');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).getAttribute('role')).toBe('group');
+
+    // and it takes it back
+    fixture.componentRef.setInput('live', true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).getAttribute('role')).toBe('status');
+  });
+
   // FR-48-22
   it('takes an icon override and keeps the derived one otherwise', () => {
     const fixture = TestBed.createComponent(StrctAlert);
