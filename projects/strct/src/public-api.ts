@@ -99,6 +99,7 @@ export * from './lib/metric-tile/metric-tile';
 // Feedback
 export * from './lib/hero/hero';
 export * from './lib/alert/alert';
+export * from './lib/alert/alert-bar';
 export * from './lib/tooltip/tooltip';
 export * from './lib/signpost/signpost';
 export * from './lib/toast/toast';

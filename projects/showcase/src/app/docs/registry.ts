@@ -5967,6 +5967,85 @@ export const DOCS: DocCategory[] = [
         outputs: [{ name: 'closed', type: 'void', description: 'Fired when dismissed.' }],
         do: ['Use inline, near the content the message is about.'],
         dont: ['Do not use an alert for transient confirmations — use a toast.'],
+        a11y: [
+          'Renders `role="status"`, or `role="alert"` when `type` is `critical`. Set `live="false"` when a container announces on the alert’s behalf — `strct-alert-bar` does — and the element becomes a named `role="group"` instead.',
+        ],
+      },
+      {
+        id: 'alert-bar',
+        title: 'Alert bar',
+        selector: 'strct-alert-bar',
+        importNames: ['StrctAlertBar'],
+        summary: 'Several alerts, one bar.',
+        measured: [
+          {
+            gate: 'alert-stack',
+            claim: 'What a bar costs against the stack it replaces',
+            value: '44px against 242px for five — 18.2%, 198px back',
+            since: '7.26.0',
+          },
+          {
+            gate: 'alert-stack',
+            claim: 'The rail keeps the worst alert’s tone while a milder one is read',
+            value: 'held over 6 palettes, after real clicks',
+            since: '7.26.0',
+          },
+          {
+            gate: 'alert-stack',
+            claim: 'Every ledger glyph reads on the chip it sits on',
+            value: '24 readings, tints composited first, floor 3:1',
+            since: '7.26.0',
+          },
+        ],
+        lead: 'One alert is 37.5px tall; the five on the alert page stand 242px, so a page carrying them starts below the fold behind five competing rails. The bar carrying the same five stands 44px — 18.2% of that, 198px back, every figure read out of Chrome by the `alert-stack` gate. The bar pages the same five through one alert’s worth of space. What keeps that from being a carousel that buries bad news: the rail, the tone and the leading icon always belong to the **worst** alert present, whichever one is being read, and a ledger of per-severity counts stays on screen beside it. So a bar holding a critical still reads as critical at arm’s length while the reader is on an info note. Nothing is hidden; only the wording is paged. Each ledger chip jumps to the first alert of its severity, and the arrow keys page within the bar. With exactly one alert it renders a plain `strct-alert` and no chrome at all.',
+        inputs: [
+          {
+            name: 'alerts',
+            type: 'StrctAlertBarItem[]',
+            default: '[]',
+            description:
+              'The alerts, in your own order — usually the order things happened. Each is `{ id?, text, type? }` and `type` defaults to `info`. Give them a stable `id` and the reader keeps their place when the list changes.',
+          },
+          {
+            name: 'closable',
+            type: 'boolean',
+            default: 'true',
+            description: 'Show the dismiss button.',
+          },
+          {
+            name: 'labels',
+            type: 'Partial<StrctAlertBarLabels>',
+            default: '{}',
+            description:
+              'Localizable strings, merged over `STRCT_ALERT_BAR_LABELS`. `position` and `severity` are functions, so a translation can put the count and the name in its own order.',
+          },
+        ],
+        outputs: [
+          {
+            name: 'dismissed',
+            type: 'StrctAlertBarItem',
+            description:
+              'The alert the reader dismissed. The bar does not own the list, so remove it yourself.',
+          },
+          {
+            name: 'shown',
+            type: 'StrctAlertBarItem',
+            description: 'The alert now on screen, after a page or a jump.',
+          },
+        ],
+        do: [
+          'Give every alert a stable `id`, so dismissing one cannot swap the message under the reader.',
+          'Let the bar open itself on the worst alert — it does, and that is the point of it.',
+        ],
+        dont: [
+          'Do not sort the list by severity first: the bar opens on the worst by itself and then pages in your order, which is the one that tells the story.',
+          'Do not reach for the bar for a single alert — it draws a plain `strct-alert` anyway, because paging controls for one item are noise.',
+        ],
+        a11y: [
+          'The bar is `role="group"`, not a live region: text replaced on every click would interrupt a screen reader on every click, and `role="alert"` is assertive, so it would interrupt whatever was already being read. The bar sets `live="false"` on the alert inside it and announces instead.',
+          'Paging announces politely through `StrctAnnouncer` — the reader asked for it. A critical arriving while they are on another alert is announced assertively and does **not** move the view; one announcement even when several land together.',
+          'Every control is a real `button` with an `aria-label`, the lit ledger chip carries `aria-pressed`, and severity rides on the chip’s edge as well as its hue.',
+        ],
       },
       {
         id: 'tooltip',

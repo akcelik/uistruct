@@ -22,6 +22,8 @@ import {
   StrctHotkeysHelp,
   StrctHotkeysService,
   StrctAlertActions,
+  StrctAlertBar,
+  StrctAlertBarItem,
 } from 'strct';
 import { DemoBlock, PageHeader } from '../ui/demo';
 
@@ -48,6 +50,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
     StrctTour,
     StrctHotkeysHelp,
     StrctAlertActions,
+    StrctAlertBar,
   ],
   template: `
     <app-page-header title="Feedback" subtitle="Contextual messages and hints." />
@@ -123,6 +126,29 @@ import { DemoBlock, PageHeader } from '../ui/demo';
             Restore dismissed alert
           </button>
         }
+      </div>
+    </app-demo>
+
+    <app-demo
+      anchor="alert-bar"
+      heading="Alert bar"
+      description="The five alerts above stand 242px tall and the page starts below them. The bar pages the same five through 44px — 18.2% of that, 198px back, measured in Chrome by the alert-stack gate. The rail, the tone and the icon always belong to the worst alert present — not to the one being read — and the ledger keeps the whole severity mix on screen, so a bar holding a critical still reads as critical while you are on an info note. Each ledger chip jumps to the first alert of its severity; the arrow keys page. Add a critical while reading another one: the view does not move, and a screen reader is told anyway."
+      code='<strct-alert-bar [alerts]="alerts()" (dismissed)="drop($event)" />'
+    >
+      <div class="stack">
+        <strct-alert-bar [alerts]="barAlerts()" (dismissed)="dropBarAlert($event)" />
+        <div class="row">
+          <button strct-button size="sm" variant="neutral" (click)="addBarAlert('critical')">
+            Add a critical
+          </button>
+          <button strct-button size="sm" variant="neutral" (click)="addBarAlert('warning')">
+            Add a warning
+          </button>
+          <button strct-button size="sm" variant="neutral" (click)="addBarAlert('info')">
+            Add an info
+          </button>
+          <button strct-button size="sm" variant="flat" (click)="resetBarAlerts()">Reset</button>
+        </div>
       </div>
     </app-demo>
 
@@ -430,6 +456,40 @@ export class FeedbackPage {
     { target: '#tour-badge', title: 'Live status', body: 'Badges carry deployment health.' },
     { target: null, title: 'All set', body: 'A targetless step centers the card.' },
   ];
+
+  /**
+   * The bar's list lives here, not in the bar: the caller owns it, so a
+   * dismissal is a removal the app decides to make.
+   */
+  private static readonly BAR_SEED: StrctAlertBarItem[] = [
+    { id: 'a1', text: 'esx-04 is unreachable', type: 'critical' },
+    { id: 'a2', text: 'Datastore ds-prod-01 is at 91% capacity', type: 'warning' },
+    { id: 'a3', text: '3 VMs differ from the policy', type: 'warning' },
+    { id: 'a4', text: 'Backup window moved to 02:00 UTC', type: 'info' },
+    { id: 'a5', text: 'Snapshot of vm-ci-12 completed', type: 'success' },
+  ];
+
+  protected readonly barAlerts = signal<StrctAlertBarItem[]>([...FeedbackPage.BAR_SEED]);
+  private barSeq = 0;
+
+  protected dropBarAlert(item: StrctAlertBarItem): void {
+    this.barAlerts.update((list) => list.filter((a) => a.id !== item.id));
+  }
+
+  protected addBarAlert(type: 'critical' | 'warning' | 'info'): void {
+    this.barSeq += 1;
+    const text = {
+      critical: `esx-${10 + this.barSeq} stopped responding`,
+      warning: `Datastore ds-arch-0${this.barSeq} is filling up`,
+      info: `Policy scan ${this.barSeq} finished`,
+    }[type];
+    this.barAlerts.update((list) => [...list, { id: `n${this.barSeq}`, text, type }]);
+  }
+
+  protected resetBarAlerts(): void {
+    this.barSeq = 0;
+    this.barAlerts.set([...FeedbackPage.BAR_SEED]);
+  }
 
   protected readonly showDanger = signal(true);
   /** How many times the alert's own fix was pressed. */

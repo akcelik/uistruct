@@ -42,6 +42,7 @@ const ROUTES = [
   // run over it at all, and the hero's arrives in 7.4.0. A tone is only worth
   // having if the words on it are still readable.
   '/components/alert',
+  '/components/alert-bar',
   '/components/hero',
   '/components/list',
   // FR-71-01: a diagram whose ports are buttons, whose cables are clickable
