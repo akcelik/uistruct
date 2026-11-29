@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal, DestroyRef } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  DestroyRef,
+} from '@angular/core';
 import {
   StrctAlert,
   StrctBadge,
@@ -24,6 +31,12 @@ import {
   StrctAlertActions,
   StrctAlertBar,
   StrctAlertBarItem,
+  StrctShell,
+  StrctHeader,
+  StrctStateRibbon,
+  StrctStateRibbonActions,
+  StrctLiveIndicator,
+  StrctStatus,
 } from 'strct';
 import { DemoBlock, PageHeader } from '../ui/demo';
 
@@ -51,6 +64,11 @@ import { DemoBlock, PageHeader } from '../ui/demo';
     StrctHotkeysHelp,
     StrctAlertActions,
     StrctAlertBar,
+    StrctShell,
+    StrctHeader,
+    StrctStateRibbon,
+    StrctStateRibbonActions,
+    StrctLiveIndicator,
   ],
   template: `
     <app-page-header title="Feedback" subtitle="Contextual messages and hints." />
@@ -148,6 +166,55 @@ import { DemoBlock, PageHeader } from '../ui/demo';
             Add an info
           </button>
           <button strct-button size="sm" variant="flat" (click)="resetBarAlerts()">Reset</button>
+        </div>
+      </div>
+    </app-demo>
+
+    <app-demo
+      anchor="state-ribbon"
+      heading="State ribbon"
+      description="A condition the whole frame is in, on one full-bleed strip between the header and the body — not an alert. An alert is event vocabulary: act now. This persists, is already being retried, and has nothing to act on, so it speaks at chrome volume and stays legible the whole time it is true. Three things make it read as built in rather than laid across: it is full bleed, it draws no rule of its own (the header already paints one, and the ribbon hands its tone up so that line turns instead of gaining a second below it), and its dividers sit on the body's own column edges because the shell measures them. Narrow the panel and watch the divider go with it — nobody typed that width twice."
+      code='<strct-state-ribbon tone="critical" state="Not current" pulse>Appliance not answering since 03:56 PM</strct-state-ribbon>'
+    >
+      <div class="stack">
+        <div class="rf">
+          <strct-shell style="height: 236px">
+            <strct-header accent="var(--acc)"
+              ><strong class="rf-brand">Manager</strong></strct-header
+            >
+            <strct-state-ribbon
+              [tone]="ribbonTone()"
+              [state]="ribbonState()"
+              [pulse]="ribbonBusy()"
+            >
+              {{ ribbonDetail() }}
+              <ng-container strctRibbonActions>
+                @if (ribbonBusy()) {
+                  <strct-live-indicator state="reconnecting" />
+                }
+                <button strct-button size="sm" variant="neutral">Read now</button>
+              </ng-container>
+            </strct-state-ribbon>
+            <div class="rf-rail"></div>
+            <div class="rf-panel" [style.width.px]="panelWidth()"></div>
+            <main class="rf-content">
+              <h3>pdashpvgenc201.gen.halkbank.local</h3>
+            </main>
+          </strct-shell>
+        </div>
+        <div class="row">
+          <button strct-button size="sm" variant="neutral" (click)="setRibbon('critical')">
+            Not answering
+          </button>
+          <button strct-button size="sm" variant="neutral" (click)="setRibbon('warning')">
+            Degraded
+          </button>
+          <button strct-button size="sm" variant="neutral" (click)="setRibbon('success')">
+            Live again
+          </button>
+          <button strct-button size="sm" variant="flat" (click)="togglePanel()">
+            {{ panelWidth() > 120 ? 'Narrow the panel' : 'Widen the panel' }}
+          </button>
         </div>
       </div>
     </app-demo>
@@ -384,6 +451,44 @@ import { DemoBlock, PageHeader } from '../ui/demo';
         font-size: 12.5px;
         color: var(--t2);
       }
+      /* A real shell, not a picture of one: the ribbon's dividers are only
+         worth showing if the frame under them is real. */
+      .rf {
+        width: 100%;
+        border: 1px solid var(--b2);
+        border-radius: 5px;
+        overflow: hidden;
+      }
+      .rf-brand {
+        font-size: 14px;
+      }
+      .rf-rail {
+        flex: none;
+        width: 44px;
+        background: var(--bg-1);
+        border-inline-end: 1px solid var(--b2);
+      }
+      .rf-panel {
+        flex: none;
+        background: var(--bg-2);
+        border-inline-end: 1px solid var(--b2);
+        transition: width 0.2s ease;
+      }
+      .rf-content {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 14px 16px;
+      }
+      /* The app tells the ribbon what its content gutter is, so the ribbon's
+         words land under the page title rather than near it. */
+      .rf strct-state-ribbon {
+        --strct-ribbon-gutter: 16px;
+      }
+      .rf-content h3 {
+        margin: 0;
+        font-size: 16px;
+        color: var(--t1);
+      }
     `,
     `
       .es-grid {
@@ -471,6 +576,44 @@ export class FeedbackPage {
 
   protected readonly barAlerts = signal<StrctAlertBarItem[]>([...FeedbackPage.BAR_SEED]);
   private barSeq = 0;
+
+  /** The ribbon demo: one mode drives the tone, the words and the activity. */
+  private static readonly RIBBON: Record<
+    string,
+    { tone: StrctStatus; state: string; detail: string; busy: boolean }
+  > = {
+    critical: {
+      tone: 'critical',
+      state: 'Not current',
+      detail: 'No answer since 03:56 PM \u00b7 4 min',
+      busy: true,
+    },
+    warning: {
+      tone: 'warning',
+      state: 'Degraded',
+      detail: 'Answering slowly \u00b7 last read 03:59 PM',
+      busy: true,
+    },
+    success: {
+      tone: 'success',
+      state: 'Live',
+      detail: 'Read just now',
+      busy: false,
+    },
+  };
+  private readonly ribbonMode = signal<'critical' | 'warning' | 'success'>('critical');
+  protected readonly ribbonTone = computed(() => FeedbackPage.RIBBON[this.ribbonMode()].tone);
+  protected readonly ribbonState = computed(() => FeedbackPage.RIBBON[this.ribbonMode()].state);
+  protected readonly ribbonDetail = computed(() => FeedbackPage.RIBBON[this.ribbonMode()].detail);
+  protected readonly ribbonBusy = computed(() => FeedbackPage.RIBBON[this.ribbonMode()].busy);
+  protected readonly panelWidth = signal(150);
+  protected setRibbon(mode: 'critical' | 'warning' | 'success'): void {
+    this.ribbonMode.set(mode);
+  }
+  /** Proof the alignment is read, not declared: the divider follows. */
+  protected togglePanel(): void {
+    this.panelWidth.update((w) => (w > 120 ? 90 : 150));
+  }
 
   protected dropBarAlert(item: StrctAlertBarItem): void {
     this.barAlerts.update((list) => list.filter((a) => a.id !== item.id));

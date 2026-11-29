@@ -121,6 +121,7 @@ export * from './lib/reorder/reorder';
 export * from './lib/overlay/focus';
 export * from './lib/overlay/scroll-lock';
 export * from './lib/status-dot/status-dot';
+export * from './lib/state-ribbon/state-ribbon';
 export * from './lib/live-indicator/live-indicator';
 export * from './lib/legend/legend';
 export * from './lib/steps/steps';

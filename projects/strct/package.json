@@ -1,7 +1,7 @@
 {
   "name": "@akcelik/strct",
-  "version": "7.26.0",
-  "description": "UIStruct — a standalone Angular component library with a tokenised, multi-palette theme system, built for datacenter / infrastructure management UIs.",
+  "version": "7.27.0",
+  "description": "UIStruct \u2014 a standalone Angular component library with a tokenised, multi-palette theme system, built for datacenter / infrastructure management UIs.",
   "author": "Serkan Akcelik <serkan.akcelik@gmail.com>",
   "license": "MIT",
   "homepage": "https://github.com/akcelik/uistruct#readme",
