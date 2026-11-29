@@ -5,6 +5,99 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.27.0] - 2026-11-29
+
+### Added
+
+- **`strct-state-ribbon`: a condition the whole frame is in, on the frame.**
+  An alert is event vocabulary — assertive, a 12 per cent tone, an
+  exclamation in a circle: _something just happened, act on it_. A
+  frame-level condition is the opposite. It persists, it is usually already
+  being retried, and there is nothing to act on. Dressed as an alert it
+  reads as an emergency with no exit and stops being read within a minute,
+  while costing a band the layout never declared — inset 16px inside a frame
+  that is not inset, drawn straight across the icon rail, the panel and the
+  content column.
+
+  The ribbon says the same thing at chrome volume and, more to the point,
+  **on** the frame rather than across it. Three things do that:
+
+  - it is full bleed;
+  - it draws **no rule of its own**. The header already paints a line under
+    itself; the ribbon hands its tone up and that line turns, instead of a
+    second one in a second colour appearing 1px below it;
+  - its dividers sit on the body's **own** column edges, because the shell
+    measures them and the ribbon draws on what it is given. Nobody types a
+    sidebar width twice, so nothing drifts when one resizes, collapses into
+    a drawer, or is swapped out.
+
+  Set `--strct-ribbon-gutter` to the content column's inline padding and the
+  ribbon's words land directly under the page title. Used outside a
+  `strct-shell` it is one plain full-width strip and draws its own rule.
+
+- **`StrctShellService` publishes the frame's geometry.** `leadColumns` is
+  the width of each fixed region before the column that grows, kept current
+  by the shell with a `ResizeObserver`; `railTone` is the colour the
+  header's rail shows instead of the product accent.
+
+### Changed
+
+- **The shell has a row for it.** `strct-shell` gained a
+  `<ng-content select="strct-state-ribbon" />` slot between the header and
+  the body, and its grid went from three rows to four with **every child
+  pinned to an explicit row**. Left to auto-placement, row 2 would go to the
+  body whenever no ribbon was projected and the body would stop being the
+  row that grows. A shell without a ribbon renders an empty 0px row and is
+  otherwise unchanged.
+
+### Fixed
+
+- **The shell's own JSDoc described a wrapper that does not exist.** It
+  showed `<div strctShellMain>… sidebar + content …</div>`; there is no such
+  directive and nothing has ever rendered one — the regions are direct
+  children of `strct-shell`. Found by following the comment while building
+  the ribbon and watching the measurement come back empty.
+
+### Accessibility
+
+- The ribbon is a named `role="group"` and deliberately **not** a live
+  region: `role="status"` would fire on every tick of a relative timestamp,
+  and a `strct-live-indicator` projected into it is already its own
+  `role="status"` — nesting the two announces everything twice. A real
+  change of tone or state is announced once, politely, through
+  `StrctAnnouncer`; a re-render that changes neither says nothing.
+- The column spacers are `aria-hidden`: they are the layout showing through,
+  not content.
+
+### Measured
+
+New gate: `scripts/state-ribbon.mjs`, **48** checks over 6 palettes.
+
+|                               |                                                                      |
+| ----------------------------- | -------------------------------------------------------------------- |
+| full bleed                    | ribbon **314–832px** against the frame's **314–832px**               |
+| one rule                      | ribbon `border-top` **0px**; the header's rail carries the tone      |
+| dividers on the frame's edges | **358px / 508px**, equal to the rail's and the panel's own edges     |
+| after a real resize           | panel edge **508px → 448px**, and the divider went with it           |
+| words under the title         | ribbon text **524px**, page title **524px**                          |
+| squeezed                      | **61px** in a 518px frame, **105px** in a 328px one, nothing clipped |
+| contrast                      | 12 readings, weakest **5.42:1**, floor 4.5                           |
+
+**Two corrections to the gate before any of those figures were believed.**
+The first reading had the state and the detail at an identical 18.71:1,
+which is not possible for `--t1` and `--t2`: this library's inks are alpha,
+and reading `rgba(0, 0, 0, 0.52)` as opaque black reports a contrast that is
+not on screen. The second was quieter — Chrome serialises `color-mix()` as
+`color(srgb …)`, which the gate's `rgb()` parser walked straight past, so
+the 7 per cent tint was being dropped and every reading taken against the
+bare surface. Composited properly, arctic dark's surface is `#1f1d23`, not
+`#14161d`. A third check was passing without testing anything: narrowing the
+viewport never reached the demo, because the docs column holds its width, so
+the "squeezed" reading was the roomy one twice. It squeezes the frame now,
+and asserts that the squeeze happened.
+
+`scripts/check-docs.mjs`, 108 → **109** pages.
+
 ## [7.26.0] - 2026-11-29
 
 ### Added
