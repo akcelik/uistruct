@@ -6048,6 +6048,104 @@ export const DOCS: DocCategory[] = [
         ],
       },
       {
+        id: 'state-ribbon',
+        title: 'State ribbon',
+        selector: 'strct-state-ribbon',
+        importNames: ['StrctStateRibbon', 'StrctStateRibbonActions'],
+        summary: 'A condition the whole frame is in, on the frame.',
+        measured: [
+          {
+            gate: 'state-ribbon',
+            claim:
+              'The dividers land on the body’s own column edges — then the sidebar is resized and they still do',
+            value: 'panel edge 508px → 448px, dividers followed both times',
+            since: '7.27.0',
+          },
+          {
+            gate: 'state-ribbon',
+            claim: 'The frame shows one rule, and it is the one it already drew',
+            value: 'ribbon border-top 0px; the header’s rail carries the tone',
+            since: '7.27.0',
+          },
+          {
+            gate: 'state-ribbon',
+            claim: 'Full bleed, and the words under the page title',
+            value: 'ribbon 314–832px against the frame’s 314–832px; text 524px = title 524px',
+            since: '7.27.0',
+          },
+          {
+            gate: 'state-ribbon',
+            claim: 'Both lines read on the surface they actually sit on',
+            value: '12 readings over 6 palettes, tints composited first, weakest 5.42:1',
+            since: '7.27.0',
+          },
+          {
+            gate: 'state-ribbon',
+            claim: 'Squeezed, it wraps rather than cutting its own message',
+            value: '61px in a 518px frame, 105px in a 328px one, nothing clipped',
+            since: '7.27.0',
+          },
+        ],
+        lead: 'An alert is event vocabulary — assertive, a 12 per cent tone, an exclamation in a circle: *something just happened, act on it*. A frame-level condition is the opposite. It persists, it is usually already being retried, and there is nothing for the reader to do. Dressed as an alert it reads as an emergency with no exit, and within a minute it stops being read at all — while costing a band the layout never declared, inset 16px inside a frame that is not inset and drawn straight across the icon rail, the panel and the content column. The ribbon says the same thing at chrome volume and, more to the point, **on** the frame rather than across it. Three things do that, and the `state-ribbon` gate measures each in a real browser: it is full bleed; it draws no rule of its own, because the header already paints one and the ribbon hands its tone up so that line turns instead of a second appearing below it; and its dividers sit on the body’s own column edges, because the shell measures them and the ribbon draws on what it is given. Narrow a sidebar and the dividers go with it — measured at a 508px panel edge and again at 448px after a real click, nobody having typed that width twice.',
+        inputs: [
+          {
+            name: 'tone',
+            type: "'neutral' | 'accent' | 'success' | 'warning' | 'critical'",
+            default: "'neutral'",
+            description:
+              'The condition’s tone. Tints the strip, colours the dot, and becomes the colour of the rail the header already draws.',
+          },
+          {
+            name: 'state',
+            type: 'string',
+            default: "''",
+            description:
+              'The short headline — “Not current”, “Read-only”, “Maintenance”. Keep it to a couple of words: it is the part read at arm’s length, and it is what a screen reader is given when the state changes.',
+          },
+          {
+            name: 'pulse',
+            type: 'boolean',
+            default: 'false',
+            description: 'Marks the dot as live, for a condition still being retried.',
+          },
+          {
+            name: 'align',
+            type: "'content' | 'full'",
+            default: "'content'",
+            description:
+              '`content` starts the words on the body’s content column. `full` starts them at the window edge, for a frame with no sidebar or a condition about the whole window.',
+          },
+          {
+            name: 'label',
+            type: 'string',
+            default: "'System state'",
+            description: 'The group’s accessible name (localisable).',
+          },
+          {
+            name: 'announce',
+            type: 'boolean',
+            default: 'true',
+            description: 'Announce a change of state or tone politely.',
+          },
+        ],
+        do: [
+          'Set `--strct-ribbon-gutter` to your content column’s own inline padding, and the ribbon’s words land directly under the page title instead of near it.',
+          'Put the detail in the default slot and the controls in `[strctRibbonActions]` — a `strct-live-indicator` there says “reconnecting” in the library’s own vocabulary rather than in a sentence.',
+          'Reach for it when the condition is about the frame. A condition about one card belongs on the card.',
+        ],
+        dont: [
+          'Do not use an alert for this. An alert is for something that happened and can be acted on; a condition that persists and retries itself is a state, and an assertive red band for it stops being read within a minute.',
+          'Do not repeat it in the sidebar. One place, once — the duplicate is what made the old banner read as noise.',
+          'Do not give it its own top border when there is a header above: that is the second rule the ribbon exists to avoid.',
+        ],
+        a11y: [
+          'A named `role="group"`, deliberately **not** a live region. `role="status"` here would fire on every tick of a relative timestamp, and a `strct-live-indicator` projected into it is already its own `role="status"` — nesting the two announces everything twice.',
+          'A real change of tone or state is announced once, politely, through `StrctAnnouncer`. A re-render that changes neither says nothing.',
+          'The column spacers are `aria-hidden`: they are the layout showing through, not content.',
+          'Tone is never the only signal — the state word carries the meaning, and the dot is a `strct-status-dot`.',
+        ],
+      },
+      {
         id: 'tooltip',
         title: 'Tooltip',
         selector: '[strctTooltip]',
