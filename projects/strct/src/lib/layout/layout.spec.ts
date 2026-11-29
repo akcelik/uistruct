@@ -392,3 +392,130 @@ describe('StrctShell — the drawer and the header on a phone', () => {
     expect(document.activeElement).toBe(toggle);
   });
 });
+
+/**
+ * 7.27.0. The shell publishes the body's own column geometry so a full-bleed
+ * strip above it (`strct-state-ribbon`) can draw its dividers on the frame
+ * instead of on numbers typed a second time. jsdom has no layout, so the
+ * widths here are stubbed and the real pixel alignment is measured in
+ * `scripts/state-ribbon.mjs`. What this pins is the selection rule.
+ */
+describe('StrctShell — the frame it publishes', () => {
+  class FakeResizeObserver {
+    static last: FakeResizeObserver | null = null;
+    readonly observed: Element[] = [];
+    constructor(private readonly cb: () => void) {
+      FakeResizeObserver.last = this;
+    }
+    observe(target: Element): void {
+      this.observed.push(target);
+    }
+    disconnect(): void {
+      this.observed.length = 0;
+    }
+    fire(): void {
+      this.cb();
+    }
+  }
+
+  let previous: unknown;
+
+  beforeEach(() => {
+    previous = (globalThis as Record<string, unknown>)['ResizeObserver'];
+    (globalThis as Record<string, unknown>)['ResizeObserver'] = FakeResizeObserver;
+    FakeResizeObserver.last = null;
+  });
+
+  afterEach(() => {
+    (globalThis as Record<string, unknown>)['ResizeObserver'] = previous;
+  });
+
+  /** jsdom measures nothing, so each region is told how wide it is. */
+  const widen = (el: HTMLElement, width: number): void => {
+    el.getBoundingClientRect = () => ({ width, height: 0, x: 0, y: 0 }) as DOMRect;
+  };
+
+  @Component({
+    imports: [StrctShell, StrctHeader],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
+      <strct-shell>
+        <strct-header>App</strct-header>
+        <div class="rail" style="flex: none"></div>
+        <div class="panel" style="flex: none"></div>
+        <div class="content" style="flex-grow: 1"></div>
+      </strct-shell>
+    `,
+  })
+  class Host {}
+
+  const build = () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const shell = fixture.debugElement
+      .query((d) => d.nativeElement?.tagName?.toLowerCase() === 'strct-shell')
+      .injector.get(StrctShellService);
+    return { fixture, root, shell };
+  };
+
+  it('reports the fixed regions that lead the body, and stops at the one that grows', () => {
+    const { fixture, root, shell } = build();
+    widen(root.querySelector('.rail') as HTMLElement, 70);
+    widen(root.querySelector('.panel') as HTMLElement, 324);
+    widen(root.querySelector('.content') as HTMLElement, 1046);
+
+    FakeResizeObserver.last!.fire();
+    fixture.detectChanges();
+
+    // The content column grows, so it is not a lead column — and neither is
+    // anything after it, which keeps a right-hand sidebar out of the list.
+    expect(shell.leadColumns()).toEqual([70, 324]);
+  });
+
+  it('drops a region that has left the flow, the way the drawer does on a phone', () => {
+    const { fixture, root, shell } = build();
+    const rail = root.querySelector('.rail') as HTMLElement;
+    const panel = root.querySelector('.panel') as HTMLElement;
+    widen(rail, 70);
+    widen(panel, 324);
+    widen(root.querySelector('.content') as HTMLElement, 1046);
+    FakeResizeObserver.last!.fire();
+    fixture.detectChanges();
+    expect(shell.leadColumns()).toEqual([70, 324]);
+
+    // The drawer goes `position: fixed` under 769px: it stops holding a
+    // column open, so the ribbon must stop drawing a divider for it.
+    panel.style.position = 'fixed';
+    FakeResizeObserver.last!.fire();
+    fixture.detectChanges();
+    expect(shell.leadColumns()).toEqual([70]);
+
+    rail.style.display = 'none';
+    FakeResizeObserver.last!.fire();
+    fixture.detectChanges();
+    expect(shell.leadColumns()).toEqual([]);
+  });
+
+  it('watches the body and each of its regions, so either resizing is noticed', () => {
+    const { root } = build();
+    const watched = FakeResizeObserver.last!.observed;
+    expect(watched).toContain(root.querySelector('.strct-shell__main'));
+    expect(watched).toContain(root.querySelector('.rail'));
+    expect(watched).toContain(root.querySelector('.panel'));
+  });
+
+  it('keeps the body as the row that grows when no ribbon is projected', () => {
+    const { root } = build();
+    const shellEl = root.querySelector('strct-shell') as HTMLElement;
+    const css = [...document.querySelectorAll('style')].map((s) => s.textContent ?? '').join('\n');
+    const rule = /\.strct-shell\s*\{[^}]*\}/.exec(css)?.[0] ?? '';
+    // Four rows with every child pinned. Left to auto-placement, row 2 would
+    // go to the body whenever no ribbon is there and the body would stop
+    // being the 1fr row.
+    expect(rule).toContain('grid-template-rows: auto auto 1fr auto');
+    expect(css).toMatch(/\.strct-shell > \.strct-shell__main\s*\{\s*grid-row: 3;/);
+    expect(css).toMatch(/\.strct-shell > strct-header\s*\{\s*grid-row: 1;/);
+    expect(shellEl.querySelector('strct-state-ribbon')).toBeNull();
+  });
+});

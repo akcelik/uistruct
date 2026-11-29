@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   Directive,
   ElementRef,
   TemplateRef,
@@ -41,6 +42,31 @@ export class StrctShellService {
   drawerToggle: HTMLElement | null = null;
 
   /**
+   * Widths in px, in inline order, of the fixed regions that lead the main
+   * row — the icon rails and panels that come before the column that grows.
+   *
+   * A full-bleed strip above the body (`strct-state-ribbon`) draws its
+   * dividers on these rather than being told the numbers, so it cannot drift
+   * from the frame when a sidebar resizes, collapses into a drawer or is
+   * swapped out. The shell measures them; nothing else writes this.
+   */
+  readonly leadColumns = signal<readonly number[]>([]);
+
+  /**
+   * A CSS colour the header's rail shows instead of the product accent, set
+   * by a state ribbon while it is on screen.
+   *
+   * The frame already draws one line under the header. Without this a ribbon
+   * would add a second, differently coloured one 0px below it — two rules
+   * arguing about where the chrome ends. Taking the existing line over keeps
+   * it at one.
+   */
+  readonly railTone = signal<string | null>(null);
+
+  /** Whether a `strct-header` is mounted, so a ribbon knows if that rail exists. */
+  readonly headerPresent = signal(false);
+
+  /**
    * Closes the navigation drawer. On a phone the drawer holds the
    * navigation, so a choice made in it opens a page *behind* it; the shell
    * calls this on every completed navigation unless told not to.
@@ -54,9 +80,16 @@ export class StrctShellService {
  * Application frame: a full-viewport grid of header / body / footer rows.
  *   <strct-shell>
  *     <strct-header>…</strct-header>
- *     <div strctShellMain>… sidebar + content …</div>
+ *     <strct-vertical-nav>…</strct-vertical-nav>
+ *     <main>…</main>
  *     <strct-footer>…</strct-footer>
  *   </strct-shell>
+ *
+ * The header, a state ribbon and the footer go to slots of their own;
+ * everything else lands in the body row, which is a flex row — so the
+ * sidebars and the content are direct children here, not wrapped in
+ * anything. (This comment used to show a `<div strctShellMain>` around them.
+ * There is no such directive, and nothing has ever rendered one.)
  */
 @Component({
   selector: 'strct-shell',
@@ -74,6 +107,10 @@ export class StrctShellService {
       >
     }
     <ng-content select="strct-header" />
+    <!-- A full-bleed row of its own between the header and the body: projected
+         into the body's flex row it would have become a column beside the
+         sidebar. -->
+    <ng-content select="strct-state-ribbon" />
     @if (shell.mobileNavOpen()) {
       <!-- Outside the drawer, which is transformed and would otherwise be this
            fixed element's containing block (BUG-53-01). -->
@@ -95,13 +132,29 @@ export class StrctShellService {
     `
       .strct-shell {
         display: grid;
-        grid-template-rows: auto 1fr auto;
+        /* Four rows, and every child pinned to one of them. Auto-placement
+           would hand row 2 to the body whenever no ribbon is projected, and
+           the body would stop being the row that grows. An empty row 2 is
+           0px tall, so a shell without a ribbon is unchanged. */
+        grid-template-rows: auto auto 1fr auto;
         height: 100vh;
         overflow: hidden;
         /* The ladder's lowest surface: the page is the ground, and a card
            (--bg-1) sits one step above it — raised in both themes, rather than
            3 levels apart in light and sunk in dark. */
         background: var(--bg-0);
+      }
+      .strct-shell > strct-header {
+        grid-row: 1;
+      }
+      .strct-shell > strct-state-ribbon {
+        grid-row: 2;
+      }
+      .strct-shell > .strct-shell__main {
+        grid-row: 3;
+      }
+      .strct-shell > strct-footer {
+        grid-row: 4;
       }
       .strct-shell__main {
         display: flex;
@@ -154,6 +207,8 @@ export class StrctShell {
 
   private readonly doc = inject(DOCUMENT);
   private readonly router = inject(Router, { optional: true });
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
     // An app without the router package still works: the token is optional and
@@ -161,6 +216,54 @@ export class StrctShell {
     this.router?.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationEnd && this.closeNavOnNavigate()) this.shell.closeNav();
     });
+
+    afterNextRender(() => this.watchLeadColumns());
+  }
+
+  /**
+   * Publishes the widths of the fixed regions that lead the body, so a
+   * full-bleed strip above it can draw its dividers on the frame's own edges
+   * instead of on numbers someone typed twice.
+   *
+   * The content column is the one that grows, so the lead stops at the first
+   * child with a non-zero `flex-grow` — which keeps a right-hand sidebar out
+   * of it. Children out of the flow (the drawer on a phone is `fixed`) are
+   * skipped, so collapsing the sidebar correctly leaves no divider behind.
+   */
+  private watchLeadColumns(): void {
+    const main = this.hostEl.nativeElement.querySelector<HTMLElement>('.strct-shell__main');
+    if (!main || typeof ResizeObserver === 'undefined') return;
+
+    const watched = new WeakSet<Element>();
+
+    const read = (): void => {
+      const kids = Array.from(main.children) as HTMLElement[];
+      for (const kid of kids) {
+        if (watched.has(kid)) continue;
+        watched.add(kid);
+        observer.observe(kid);
+      }
+      const inFlow = kids.filter((kid) => {
+        const style = getComputedStyle(kid);
+        return (
+          style.position !== 'fixed' && style.position !== 'absolute' && style.display !== 'none'
+        );
+      });
+      const lead: number[] = [];
+      for (const kid of inFlow.slice(0, -1)) {
+        if (parseFloat(getComputedStyle(kid).flexGrow) > 0) break;
+        lead.push(Math.round(kid.getBoundingClientRect().width));
+      }
+      const prev = this.shell.leadColumns();
+      if (prev.length !== lead.length || lead.some((w, i) => w !== prev[i])) {
+        this.shell.leadColumns.set(lead);
+      }
+    };
+
+    const observer = new ResizeObserver(read);
+    observer.observe(main);
+    read();
+    this.destroyRef.onDestroy(() => observer.disconnect());
   }
 
   /**
@@ -310,8 +413,8 @@ export class StrctHeaderAction {
   host: {
     class: 'strct-header',
     role: 'banner',
-    '[class.strct-header--accent]': 'accent()',
-    '[style.--strct-header-accent]': 'accent() || null',
+    '[class.strct-header--accent]': 'accent() || shell.railTone()',
+    '[style.--strct-header-accent]': 'railColor()',
   },
   styles: [
     `
@@ -516,7 +619,22 @@ export class StrctHeader {
   protected readonly shell = inject(StrctShellService);
   private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  /**
+   * The rail under the header: the product accent normally, the state
+   * ribbon's tone while one is on screen.
+   *
+   * The ribbon sits directly below this line. Drawing its own would put two
+   * rules 0px apart in two colours — which is the thing that made the old
+   * stacked banner read as pasted on rather than built in. So the ribbon
+   * hands its tone up and the frame keeps one line.
+   */
+  protected readonly railColor = computed(() => (this.shell.railTone() ?? this.accent()) || null);
+
   constructor() {
+    // A ribbon asks whether this rail exists before deciding to draw its own.
+    this.shell.headerPresent.set(true);
+    inject(DestroyRef).onDestroy(() => this.shell.headerPresent.set(false));
+
     // Dev-only: the shell clips what overflows the header, so a header that
     // does not fit a phone fails silently — the triggers are simply not
     // there. Say so, with the two numbers that make it obvious.
