@@ -43,6 +43,7 @@ const ROUTES = [
   // having if the words on it are still readable.
   '/components/alert',
   '/components/alert-bar',
+  '/components/state-ribbon',
   '/components/hero',
   '/components/list',
   // FR-71-01: a diagram whose ports are buttons, whose cables are clickable
