@@ -62,23 +62,141 @@ describe('strctQrMatrix', () => {
     expect(m[size - 8][8]).toBe(true);
   });
 
-  it('writes the same format bits in both of their places', () => {
-    const m = strctQrMatrix('HELLO WORLD', 'Q');
-    const size = m.length;
-    const first = [
-      ...[0, 1, 2, 3, 4, 5].map((i) => m[8][i]),
-      m[8][7],
-      m[8][8],
-      m[7][8],
-      ...[9, 10, 11, 12, 13, 14].map((i) => m[14 - i][8]),
-    ];
-    // The second copy runs bits 0–6 up the left column and 7–14 along the top
-    // right; (size-8, 8) is the dark module, not a format bit.
-    const second = [
-      ...[0, 1, 2, 3, 4, 5, 6].map((i) => m[size - 1 - i][8]),
-      ...[7, 8, 9, 10, 11, 12, 13, 14].map((i) => m[8][size - 15 + i]),
-    ];
-    expect(first).toEqual(second);
+  /**
+   * BUG-85-01. What used to stand here asked only that the two copies of the
+   * format information agree with each other. They did — in the wrong place.
+   * The encoder was writing the first copy along row 8 where ISO/IEC 18004
+   * §7.9.1 puts it down column 8, and since both copies were transposed the
+   * same way they matched, so the test passed on a code no reader could read.
+   *
+   * Agreement is not the property worth checking; position is. The format
+   * words below are built from ISO's own rule (5 data bits, BCH(15,10) with
+   * generator 0x537, the whole thing masked with 0x5412) rather than from the
+   * library's table, and anchored on a published value.
+   */
+  const FORMAT_WORDS = (() => {
+    const ECC_BITS: Record<string, number> = { L: 1, M: 0, Q: 3, H: 2 };
+    const words: Record<string, number[]> = { L: [], M: [], Q: [], H: [] };
+    for (const level of ['L', 'M', 'Q', 'H']) {
+      for (let mask = 0; mask < 8; mask++) {
+        const data = (ECC_BITS[level] << 3) | mask;
+        let rem = data;
+        for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+        words[level].push(((data << 10) | rem) ^ 0x5412);
+      }
+    }
+    return words;
+  })();
+
+  it('builds the format table ISO publishes', () => {
+    // The one value the field report quotes, so a mistake in the rule above
+    // cannot quietly agree with a mistake in the encoder.
+    expect(FORMAT_WORDS['M'][2]).toBe(0x5e7c);
+    expect(FORMAT_WORDS['L'][0]).toBe(0x77c4);
+  });
+
+  it('puts the format bits where ISO puts them, in both copies', () => {
+    for (const ecc of ['L', 'M', 'Q', 'H'] as const) {
+      for (const value of ['HELLO WORLD', 'x'.repeat(40)]) {
+        const m = strctQrMatrix(value, ecc);
+        const size = m.length;
+        const bit = (r: number, c: number) => (m[r][c] ? 1 : 0);
+
+        // First copy: bits 0–7 down column 8 (row 6 is the timing line),
+        // 8–14 along row 8.
+        const first = [
+          ...[0, 1, 2, 3, 4, 5].map((i) => bit(i, 8)),
+          bit(7, 8),
+          bit(8, 8),
+          bit(8, 7),
+          ...[9, 10, 11, 12, 13, 14].map((i) => bit(8, 14 - i)),
+        ];
+        // Second copy: bits 0–7 along row 8 from the right edge, 8–14 down
+        // column 8. (size-8, 8) is the dark module, not a format bit.
+        const second = [
+          ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => bit(8, size - 1 - i)),
+          ...[8, 9, 10, 11, 12, 13, 14].map((i) => bit(size - 15 + i, 8)),
+        ];
+        expect(second).toEqual(first);
+
+        const word = first.reduce((acc, b, i) => acc | (b << i), 0);
+        // A transposed write still makes the two copies agree; it does not
+        // make the word a real one.
+        expect(FORMAT_WORDS[ecc]).toContain(word);
+        expect(FORMAT_WORDS[ecc].indexOf(word)).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  /**
+   * The sharp end of BUG-85-01, and the one assertion the old test could
+   * never have made: reading the format area the transposed way — bits 0–5
+   * along row 8, the rest up column 8, which is exactly what 7.27.0 wrote and
+   * what `roundtrip.spec.ts` used to read — must not produce a word that is
+   * in the table at all. Measured over these 16 cases it produces one in
+   * none of them, so a re-transposition cannot slip through on a coincidence.
+   */
+  it('does not read as a valid code the transposed way', () => {
+    let valid = 0;
+    let cases = 0;
+    for (const ecc of ['L', 'M', 'Q', 'H'] as const) {
+      for (const value of ['HELLO WORLD', 'x'.repeat(40), 'hello', 'x'.repeat(100)]) {
+        const m = strctQrMatrix(value, ecc);
+        const bit = (r: number, c: number) => (m[r][c] ? 1 : 0);
+        const transposed = [
+          ...[0, 1, 2, 3, 4, 5].map((i) => bit(8, i)),
+          bit(8, 7),
+          bit(8, 8),
+          bit(7, 8),
+          ...[9, 10, 11, 12, 13, 14].map((i) => bit(14 - i, 8)),
+        ].reduce((acc, b, i) => acc | (b << i), 0);
+        cases++;
+        if (FORMAT_WORDS[ecc].includes(transposed)) valid++;
+      }
+    }
+    expect(cases).toBe(16);
+    expect(valid).toBe(0);
+  });
+
+  /**
+   * BUG-85-02. The encoder accepts versions 1–10 but wrote no version
+   * information at all, and did not reserve its cells either, so data modules
+   * landed in both blocks. An otpauth URI with an issuer is 130–180 bytes —
+   * version 7 or more at M, which is the whole reason this component exists.
+   */
+  it('carries the version information of versions 7 and up, in both blocks', () => {
+    const PUBLISHED: Record<number, number> = {
+      7: 0x07c94,
+      8: 0x085bc,
+      9: 0x09a99,
+      10: 0x0a4d3,
+    };
+    for (const [version, expected] of Object.entries(PUBLISHED)) {
+      const v = Number(version);
+      // Measured byte lengths that land on each version at L (v7 starts at
+      // 135 bytes, v8 at 155, v9 at 193, v10 at 231).
+      const sizes: Record<number, number> = { 7: 140, 8: 170, 9: 200, 10: 240 };
+      const m = strctQrMatrix('x'.repeat(sizes[v]), 'L');
+      const size = m.length;
+      expect((size - 17) / 4).toBe(v);
+
+      let topRight = 0;
+      let bottomLeft = 0;
+      for (let i = 0; i < 18; i++) {
+        const far = size - 11 + (i % 3);
+        const near = Math.floor(i / 3);
+        topRight |= (m[near][far] ? 1 : 0) << i;
+        bottomLeft |= (m[far][near] ? 1 : 0) << i;
+      }
+      expect(topRight).toBe(expected);
+      expect(bottomLeft).toBe(expected);
+    }
+  });
+
+  it('leaves versions 1–6 alone, where there is no version information', () => {
+    // The boundary: 134 bytes at L is still version 6, 135 is version 7.
+    expect((strctQrMatrix('x'.repeat(134), 'L').length - 17) / 4).toBe(6);
+    expect((strctQrMatrix('x'.repeat(135), 'L').length - 17) / 4).toBe(7);
   });
 
   it('refuses a value it cannot hold rather than emitting a broken code', () => {
