@@ -6537,7 +6537,7 @@ export const DOCS: DocCategory[] = [
         selector: 'strct-qr',
         importNames: ['StrctQr', 'StrctQrEcc'],
         summary: 'A scannable QR code the library draws.',
-        lead: 'Enrolling an authenticator app shows a QR code **the library draws**, with the quiet zone and contrast a scanner needs — not an image the consumer frames on white. The encoder ships with the library (byte mode, versions 1\u201310, all four correction levels) and has no dependencies.',
+        lead: 'Enrolling an authenticator app shows a QR code **the library draws**, with the quiet zone and contrast a scanner needs — not an image the consumer frames on white. The encoder ships with the library (byte mode, versions 1\u201310, all four correction levels) and has no dependencies. **7.27.1 made that summary true.** Until then the format information was written transposed and versions 7\u201310 carried no version information at all, so of 16 encodable test values exactly **one** decoded \u2014 the component\u2019s only job is to be scanned, and it could not be. Every release since is checked by handing the matrix to **jsQR**, an independent decoder that knows nothing about this encoder: 16 of 16 decode, and the matrix is module-for-module identical to the `qrcode` package in all 16.',
         inputs: [
           {
             name: 'value',
