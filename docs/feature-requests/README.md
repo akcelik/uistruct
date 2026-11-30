@@ -7,7 +7,10 @@ stays here until it goes quiet.
 
 ## Open
 
-**Nothing.** Everything filed so far has shipped.
+- [**`qr-unreadable-format-and-version.md`**](qr-unreadable-format-and-version.md) — BUG-85-01/02
+  (HyperStruct, 2026-11-30, high): `strct-qr` draws codes no reader can scan — the format bits are
+  transposed (1 of 15 test codes decode) and versions 7–10 carry no version information. Verified fix
+  inside: 15 of 15 decode, module-for-module identical to the `qrcode` package.
 
 ### Closed on 2026-11-24, and moved to [`archive/`](archive/)
 

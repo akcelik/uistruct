@@ -5,6 +5,73 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.27.1] - 2026-11-30
+
+### Fixed
+
+- **`strct-qr` drew codes no reader could scan.** Reported from the field by
+  HyperStruct (BUG-85-01 / BUG-85-02) on an authenticator enrolment screen:
+  Microsoft Authenticator and Apple Passwords both refused the code, so every
+  enrolment fell back to typing a 32-character key by hand. Reproduced here
+  before anything was changed — of 16 encodable test values, **one** decoded,
+  against 16 of 16 for the `qrcode` package on the same values.
+
+  - **The format information was transposed.** `writeFormat` was a port of a
+    reference written in `(x, y)` into a matrix indexed `m[row][col]`, with
+    the arguments left in their original order, so the first copy ran along
+    row 8 where ISO/IEC 18004 §7.9.1 puts it down column 8. A reader takes the
+    correction level and the mask from those bits, so the code was unreadable
+    at **every** version. (It is also why the second copy used to split 0–6 /
+    7–14 instead of the spec's 0–7 / 8–14: transposed, the eighth bit would
+    have landed on the dark module.)
+  - **Versions 7–10 carried no version information.** The encoder accepts
+    versions 1–10, but 7 and up must hold an 18-bit BCH(18,6) word in two
+    6 × 3 blocks. Neither block was written, and neither was reserved, so data
+    modules landed in both. An otpauth URI with an issuer is 130–180 bytes —
+    version 7 or more at M, which is the case this component exists for.
+
+  With both fixed, all 16 decode and the matrix is **module-for-module
+  identical** to `qrcode` 1.5.4 — same version, same mask — in **16 of 16**.
+
+### Changed
+
+- **Two tests agreed with the bug, and both are corrected.** `encoder.spec.ts`
+  asked only that the two copies of the format information _agree with each
+  other_; they did, in the wrong place. It now checks **where** the bits are,
+  against a format table built from ISO's own rule rather than from the
+  library's, and asserts that reading the old transposed way does **not**
+  produce a valid word (0 of 16 cases). `roundtrip.spec.ts` says in its own
+  header that it is written from the spec and not from the encoder, but it
+  read the format out of row 8 because that is where the encoder put it — a
+  hand-written reader that shares the encoder's misreading will always agree
+  with it. It now reads ISO's cells, requires the two copies to match,
+  reserves the version blocks, checks their published words, and covers
+  versions 7, 9 and 10, which none of its cases reached before.
+
+### Added
+
+- **`scan.spec.ts`: the matrix handed to a decoder that knows nothing about
+  this library.** jsQR joins the dev dependencies for it. Ten values across
+  versions 1–10 and all four correction levels, rendered black on white with
+  the 4-module quiet zone, decoded and compared with the input. It is the only
+  check here that could not have been written wrong in the same direction as
+  the encoder.
+
+### Measured
+
+|                                               |                                        |
+| --------------------------------------------- | -------------------------------------- |
+| decoded by jsQR, 7.27.0                       | **1** of 16 encodable values           |
+| decoded by jsQR, 7.27.1                       | **16** of 16                           |
+| `qrcode` 1.5.4 on the same values             | 16 of 16, before and after             |
+| module-for-module identical to `qrcode` 1.5.4 | 0 of 16 → **16 of 16** (versions 1–10) |
+| the QR suite run against the 7.27.0 encoder   | **21 of 34 tests fail**                |
+| the QR suite run against this one             | 34 of 34 pass                          |
+
+Published words confirmed against the tables rather than against the library's
+own: format `0x5e7c` for M/mask 2 and `0x77c4` for L/mask 0; version
+information `0x07c94`, `0x085bc`, `0x09a99`, `0x0a4d3` for versions 7–10.
+
 ## [7.27.0] - 2026-11-29
 
 ### Added

@@ -315,6 +315,9 @@ export function strctQrMatrix(value: string, ecc: StrctQrEcc = 'M'): boolean[][]
   const codewords = interleave(dataCodewords(bytes, version, ecc), version, ecc);
 
   const base = functionPatterns(size, version);
+  // Before `reserved` is taken, so the version blocks are both filled in and
+  // kept out of the data placement and the mask.
+  writeVersion(base, version);
   const reserved = base.map((row) => row.map((v) => v !== Cell.Empty));
 
   // Lay the data in the zig-zag, skipping the vertical timing column.
@@ -355,19 +358,61 @@ export function strctQrMatrix(value: string, ecc: StrctQrEcc = 'M'): boolean[][]
   return best!.map((row) => row.map((v) => v === Cell.Dark));
 }
 
-/** The 15 format bits, written in both of their places. */
+/**
+ * The 15 format bits, written in both of their places.
+ *
+ * BUG-85-01. This was a port of a reference written in `(x, y)` into a matrix
+ * indexed `m[row][col]`, with the arguments left in their original order — so
+ * every bit landed on the mirror cell and the first copy ran along row 8 where
+ * ISO/IEC 18004 §7.9.1 puts it down column 8. A reader takes the error
+ * correction level and the mask from these bits, so the code was unreadable at
+ * every version: 1 of 16 encodable test values decoded.
+ *
+ * The transposition also explains the split that used to be 0–6 / 7–14 in the
+ * second copy rather than the spec's 0–7 / 8–14 — transposed, the eighth bit
+ * would have landed on the dark module.
+ */
 function writeFormat(m: number[][], ecc: StrctQrEcc, mask: number): void {
   const size = m.length;
   const bits = FORMAT_BITS[ecc][mask];
   const at = (i: number) => (bits >> i) & 1;
-  for (let i = 0; i <= 5; i++) m[8][i] = at(i);
-  m[8][7] = at(6);
+  // First copy: bits 0–7 down column 8 (row 6 is the timing line), 8–14 along row 8.
+  for (let i = 0; i <= 5; i++) m[i][8] = at(i);
+  m[7][8] = at(6);
   m[8][8] = at(7);
-  m[7][8] = at(8);
-  for (let i = 9; i <= 14; i++) m[14 - i][8] = at(i);
-  for (let i = 0; i <= 6; i++) m[size - 1 - i][8] = at(i);
-  for (let i = 7; i <= 14; i++) m[8][size - 15 + i] = at(i);
+  m[8][7] = at(8);
+  for (let i = 9; i <= 14; i++) m[8][14 - i] = at(i);
+  // Second copy: bits 0–7 along row 8 from the right edge, 8–14 down column 8.
+  for (let i = 0; i <= 7; i++) m[8][size - 1 - i] = at(i);
+  for (let i = 8; i <= 14; i++) m[size - 15 + i][8] = at(i);
   m[size - 8][8] = 1; // the dark module, which is not a format bit
+}
+
+/**
+ * The version information of versions 7 and up (ISO/IEC 18004 §7.10).
+ *
+ * BUG-85-02. The encoder accepts versions 1–10 but wrote none of this, and
+ * `functionPatterns` did not reserve the cells either, so data modules landed
+ * in both blocks. An otpauth URI with an issuer is typically 130–180 bytes,
+ * which is version 7 or more at M — the exact case this component exists for.
+ *
+ * 18 bits: the version in the top 6, a BCH(18,6) remainder (generator 0x1F25)
+ * in the low 12, written as 6 × 3 blocks left of the top-right finder and
+ * above the bottom-left one.
+ */
+function writeVersion(m: number[][], version: number): void {
+  if (version < 7) return;
+  let rem = version;
+  for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
+  const bits = (version << 12) | rem;
+  const size = m.length;
+  for (let i = 0; i < 18; i++) {
+    const bit = (bits >> i) & 1;
+    const far = size - 11 + (i % 3);
+    const near = Math.floor(i / 3);
+    m[near][far] = bit; // left of the top-right finder
+    m[far][near] = bit; // above the bottom-left finder
+  }
 }
 
 /** Internals, exported for the vector tests only. */

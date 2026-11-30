@@ -6,6 +6,16 @@ import { strctQrMatrix } from './encoder';
  * worse than none. The reader below is written from the spec's own description
  * (format bits, mask, zig-zag, de-interleave, syndromes), not from the
  * encoder's code, so a layout mistake shows up as a failed round trip.
+ *
+ * BUG-85-01 is the counter-example that header did not survive. This reader
+ * took the format bits out of row 8 — where the encoder put them — rather than
+ * down column 8, where ISO/IEC 18004 §7.9.1 does. Both sides had read the spec
+ * the same wrong way, so the round trip closed on codes no real scanner could
+ * read. BUG-85-02 slipped past for a duller reason: `reservedMap` did not
+ * reserve the version blocks either, and no case here reached version 7.
+ *
+ * Both are corrected below. The lesson is in `scan.spec.ts`, which hands the
+ * matrix to a decoder that knows nothing about this file.
  */
 
 const EXP = new Uint8Array(512);
@@ -115,6 +125,16 @@ function reservedMap(size: number, version: number): boolean[][] {
   block(0, size - 8, 9, 8);
   block(size - 8, 0, 8, 9);
   for (let i = 0; i < size; i++) res[6][i] = res[i][6] = true;
+  // Versions 7 and up carry the version information in two 6 × 3 blocks, and
+  // a reader that does not skip them reads function modules as data.
+  if (version >= 7) {
+    for (let i = 0; i < 18; i++) {
+      const far = size - 11 + (i % 3);
+      const near = Math.floor(i / 3);
+      res[near][far] = true;
+      res[far][near] = true;
+    }
+  }
   const centres = ALIGNMENT[version - 1];
   for (const r of centres)
     for (const c of centres) {
@@ -131,16 +151,45 @@ function readQr(matrix: boolean[][]): { text: string; level: string; syndromesZe
   const version = (size - 17) / 4;
   const bitAt = (r: number, c: number) => (matrix[r][c] ? 1 : 0);
 
-  // Format information, from the copy beside the top-left finder.
+  // Format information, from the copy beside the top-left finder: bits 0–7
+  // down column 8 (row 6 is the timing line), 8–14 along row 8.
   let format = 0;
   const seq = [
-    ...[0, 1, 2, 3, 4, 5].map((i) => bitAt(8, i)),
-    bitAt(8, 7),
-    bitAt(8, 8),
+    ...[0, 1, 2, 3, 4, 5].map((i) => bitAt(i, 8)),
     bitAt(7, 8),
-    ...[9, 10, 11, 12, 13, 14].map((i) => bitAt(14 - i, 8)),
+    bitAt(8, 8),
+    bitAt(8, 7),
+    ...[9, 10, 11, 12, 13, 14].map((i) => bitAt(8, 14 - i)),
   ];
   for (let i = 0; i < 15; i++) format |= seq[i] << i;
+  // The second copy: bits 0–7 along row 8 from the right edge, 8–14 down
+  // column 8. A reader that only looks at one copy cannot tell a transposed
+  // write from a correct one, because both copies move together.
+  const mirror = [
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => bitAt(8, size - 1 - i)),
+    ...[8, 9, 10, 11, 12, 13, 14].map((i) => bitAt(size - 15 + i, 8)),
+  ].reduce<number>((acc, b, i) => acc | (b << i), 0);
+  expect(mirror).toBe(format);
+
+  // Versions 7 and up: both version blocks must hold the published word.
+  if (version >= 7) {
+    const PUBLISHED: Record<number, number> = {
+      7: 0x07c94,
+      8: 0x085bc,
+      9: 0x09a99,
+      10: 0x0a4d3,
+    };
+    let topRight = 0;
+    let bottomLeft = 0;
+    for (let i = 0; i < 18; i++) {
+      const far = size - 11 + (i % 3);
+      const near = Math.floor(i / 3);
+      topRight |= bitAt(near, far) << i;
+      bottomLeft |= bitAt(far, near) << i;
+    }
+    expect(topRight).toBe(PUBLISHED[version]);
+    expect(bottomLeft).toBe(PUBLISHED[version]);
+  }
   let level = '';
   let mask = -1;
   for (const [lvl, codes] of Object.entries(FORMAT_BITS)) {
@@ -213,6 +262,13 @@ describe('strctQrMatrix — round trip', () => {
     ['otpauth://totp/UIStruct:ada@example.com?secret=JBSWY3DPEHPK3PXP&issuer=UIStruct', 'M'],
     ['https://akcelik.github.io/uistruct/', 'L'],
     ['ıış çğü — unicode', 'H'],
+    // Version 7 and up, where the version information lives (BUG-85-02).
+    [
+      'otpauth://totp/UIStruct:ada@example.com?secret=JBSWY3DPEHPK3PXP&issuer=UIStruct&algorithm=SHA1&digits=6',
+      'M',
+    ],
+    ['x'.repeat(200), 'L'],
+    ['x'.repeat(200), 'M'],
   ];
 
   for (const [value, ecc] of cases) {
