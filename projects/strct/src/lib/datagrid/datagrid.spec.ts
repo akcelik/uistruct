@@ -3898,3 +3898,119 @@ describe('StrctDatagrid — a read that failed (FR-84)', () => {
     expect(spoken(el).length).toBe(0);
   });
 });
+
+/**
+ * BUG-86-01. The virtual window, both spacers and the whole scroll track come
+ * from one number, and until 7.28.0 that number was the constant 38 whenever
+ * `[virtual].rowHeight` was left out. No grid on the docs site renders a 38px
+ * row: the pitch is 35px compact, 39–43px ordinary, and 58px in the
+ * 20,000-row demo the performance page is built on. Measured in Chrome, that
+ * demo's track was 760,478px of a real 1,160,038px, and a viewport of
+ * scrolling moved 9.5 rows through a viewport showing 6.5 — three rows a page
+ * that a reader scrolling by pages never saw.
+ *
+ * jsdom has no layout, so these specs hand the rows their boxes and check what
+ * the component does with them. The browser-side claim is `scripts/perf-grid.mjs`,
+ * which asserts the track is the row count times the pitch it measures.
+ */
+describe('StrctDatagrid — the virtual window measures its own row height', () => {
+  const rows: StrctRow[] = Array.from({ length: 400 }, (_, i) => ({
+    id: String(i),
+    name: `host-${i}`,
+  }));
+  const cols: StrctDatagridColumn[] = [{ key: 'name', label: 'Name' }];
+
+  function make(virtual: Record<string, unknown>) {
+    const fixture = TestBed.createComponent(StrctDatagrid);
+    fixture.componentRef.setInput('columns', cols);
+    fixture.componentRef.setInput('rows', rows);
+    fixture.componentRef.setInput('rowId', 'id');
+    fixture.componentRef.setInput('virtual', virtual);
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
+
+  /** Give the rendered rows the boxes a browser would, at `pitch` apart. */
+  function layOut(el: HTMLElement, pitch: number): number {
+    const trs = [...el.querySelectorAll<HTMLElement>('.strct-dg__scroll tbody tr[aria-rowindex]')];
+    trs.forEach((tr, i) => {
+      tr.getBoundingClientRect = () =>
+        ({
+          top: i * pitch,
+          bottom: i * pitch + pitch,
+          height: pitch,
+          left: 0,
+          right: 120,
+          width: 120,
+          x: 0,
+          y: i * pitch,
+          toJSON: () => ({}),
+        }) as DOMRect;
+    });
+    return trs.length;
+  }
+
+  const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+  it('keeps the documented default where there is no layout to read', async () => {
+    const { fixture } = make({ viewportHeight: 380 });
+    await frame();
+    fixture.detectChanges();
+    // jsdom reports every box as zero, so nothing was measured and nothing
+    // was invented: 38 is what a server render and a unit test both see.
+    expect(fixture.componentInstance.rowHeight()).toBe(38);
+  });
+
+  it('takes the pitch the rows render at, and lengthens the track to match', async () => {
+    const { fixture, el } = make({ viewportHeight: 380 });
+    const inst = fixture.componentInstance;
+    await frame();
+    expect(layOut(el, 58)).toBeGreaterThan(1);
+    // Nudge anything the measurement depends on, so the effect runs again.
+    fixture.componentRef.setInput('singleLine', true);
+    fixture.detectChanges();
+    await frame();
+    fixture.detectChanges();
+    expect(inst.rowHeight()).toBe(58);
+  });
+
+  it('honours a row height the consumer gave, and says what it costs', async () => {
+    resetStrctDevWarnings();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { fixture, el } = make({ viewportHeight: 380, rowHeight: 38 });
+      await frame();
+      layOut(el, 58);
+      fixture.componentRef.setInput('singleLine', true);
+      fixture.detectChanges();
+      await frame();
+      fixture.detectChanges();
+      // The figure given is the figure used — the grid does not overrule it.
+      expect(fixture.componentInstance.rowHeight()).toBe(38);
+      const said = warn.mock.calls.map((c) => String(c[0])).join('\n');
+      expect(said).toContain('[virtual].rowHeight is 38px and the rows render at 58px');
+      expect(said).toContain('66%');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('says nothing when the height given is the height rendered', async () => {
+    resetStrctDevWarnings();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { fixture, el } = make({ viewportHeight: 380, rowHeight: 58 });
+      await frame();
+      layOut(el, 58);
+      fixture.componentRef.setInput('singleLine', true);
+      fixture.detectChanges();
+      await frame();
+      fixture.detectChanges();
+      expect(warn.mock.calls.map((c) => String(c[0])).join('\n')).not.toContain(
+        '[virtual].rowHeight',
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
