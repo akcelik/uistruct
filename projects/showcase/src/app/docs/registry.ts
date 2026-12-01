@@ -3913,6 +3913,25 @@ export const DOCS: DocCategory[] = [
         id: 'datagrid',
         measured: [
           {
+            gate: 'perf-grid',
+            claim:
+              'The virtual scroll track is as long as the rows really are, at the pitch they render at',
+            value: '20.000 rows × 58px = 1.160.038px of track (7.27.1: 760.478px)',
+            since: '7.28.0',
+          },
+          {
+            gate: 'perf-grid',
+            claim: 'A viewport of scrolling moves a viewport of rows, so paging skips none',
+            value: '7 rows advanced against 6.55 on screen (7.27.1: 9.5 against 6.55)',
+            since: '7.28.0',
+          },
+          {
+            gate: 'perf-grid',
+            claim: 'The DOM stays the same size after five far jumps, and holds different rows',
+            value: '19 of 20.000 rows mounted before and after; 433 nodes in the grid',
+            since: '7.28.0',
+          },
+          {
             gate: 'read-integrity',
             claim: 'A read that failed does not look like a read that found nothing',
             value: 'a different glyph and a different tone, 4.74:1 against the surface',
@@ -4103,9 +4122,9 @@ export const DOCS: DocCategory[] = [
           {
             name: 'virtual / viewportHeight / rowHeight',
             type: 'boolean / number / number',
-            default: 'false / 360 / 38',
+            default: 'false / 360 / measured',
             description:
-              'Virtual scrolling for large sets: only the rows in the viewport (plus a small overscan) are in the DOM — 20k+ rows stay smooth, with a sticky header. Assumes uniform row height; not combinable with `expandable`.',
+              'Virtual scrolling for large sets: only the rows in the viewport (plus a small overscan) are in the DOM — 20k+ rows stay smooth, with a sticky header. Not combinable with `expandable`.\n\n**`rowHeight` is measured, not assumed (7.28.0).** The window, both spacers and the whole scroll track are computed from one height, so a figure the rows contradict makes the track the wrong length: at 38px — the old default — this page’s own 20.000-row demo had a 760.478px track for 1.160.038px of rows, and a viewport of scrolling moved 9.5 rows past a viewport showing 6.5. The grid now takes the distance between two consecutive rows’ top edges and re-reads it when the density, the one-line rule, the columns or the rows change; 38 remains only as the figure to use before there is any layout to read. Pass `rowHeight` yourself and it is used exactly as given — a development build then says so if the rows disagree with it.',
           },
           {
             name: 'lazy / total',

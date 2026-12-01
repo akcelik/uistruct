@@ -702,8 +702,29 @@ export class StrctDatagrid {
   /** From `[virtual].viewportHeight`. */
   readonly viewportHeight = computed(() => this.virtualCfg().viewportHeight ?? 360);
 
-  /** From `[virtual].rowHeight`. */
-  readonly rowHeight = computed(() => this.virtualCfg().rowHeight ?? 38);
+  /**
+   * The height the virtual window is computed from: what `[virtual].rowHeight`
+   * says, or — when it says nothing — the pitch the rows are measured at.
+   *
+   * It was a flat 38 until 7.28.0, and 38 is a number no grid on the docs site
+   * renders: the row pitch there is 35px compact, 39–43px ordinary, and 58px in
+   * the 20,000-row demo this library's performance page is built on, whose
+   * cells carry a bar and two badges. The window and both spacers come from
+   * this figure, so when it is wrong the track is the wrong length and the
+   * content moves at the wrong speed — the 20k demo's track was 760,478px for
+   * 1,160,000px of rows, and one row of advance cost 38px of scrolling while
+   * the row was 58px tall. Rows were not skipped by a slow drag, but a
+   * viewport of scroll moved 9.5 rows through a viewport that shows 6.5
+   * (BUG-86-01).
+   *
+   * `38` survives only as the figure to use before anything has been rendered
+   * to measure, which is also what jsdom and the server see.
+   */
+  readonly rowHeight = computed(
+    () => this.virtualCfg().rowHeight ?? this.measuredRowHeight() ?? 38,
+  );
+  /** The measured pitch, or null until rows exist and a browser can lay them out. */
+  private readonly measuredRowHeight = signal<number | null>(null);
   /** From `[paging].lazy`. */
   readonly lazy = computed(() => this.pagingCfg().lazy ?? false);
   /** From `[paging].total`. */
@@ -1909,6 +1930,59 @@ export class StrctDatagrid {
   protected onScroll(event: Event): void {
     this.scrollTop.set((event.target as HTMLElement).scrollTop);
   }
+  /**
+   * The distance between two consecutive rows' top edges, in px.
+   *
+   * Two *consecutive* ones: a detail row or a group header between them would
+   * make a row's own height read as the pitch. Virtual mode gives every data
+   * row an `aria-rowindex`, and nothing else in the body has one, so a pair
+   * whose indices differ by 1 is a pair of neighbours. Returns null where
+   * there is no layout to read — jsdom, the server, a grid with one row.
+   */
+  private measureRowPitch(): number | null {
+    const rows = this.hostRef.nativeElement.querySelectorAll<HTMLElement>(
+      '.strct-dg__scroll tbody tr[aria-rowindex]',
+    );
+    for (let i = 1; i < rows.length; i++) {
+      const [a, b] = [rows[i - 1], rows[i]];
+      if (Number(b.getAttribute('aria-rowindex')) - Number(a.getAttribute('aria-rowindex')) !== 1)
+        continue;
+      const pitch = Math.round(b.getBoundingClientRect().top - a.getBoundingClientRect().top);
+      if (pitch > 0) return pitch;
+    }
+    return null;
+  }
+
+  /**
+   * Read the pitch and keep it, and say something when the consumer's own
+   * figure is contradicted by it.
+   *
+   * A change under 2px is ignored: subpixel layout and a zoom level can move
+   * a border by a fraction, and each change here re-computes the window.
+   */
+  private syncRowPitch(): void {
+    const pitch = this.measureRowPitch();
+    if (pitch === null) return;
+    const given = this.virtualCfg().rowHeight;
+    if (given == null) {
+      const held = this.measuredRowHeight();
+      if (held === null || Math.abs(held - pitch) >= 2) this.measuredRowHeight.set(pitch);
+      return;
+    }
+    // The consumer named a height, so it is used as given — but a track built
+    // on it is the wrong length, and that is worth one line in a dev build.
+    if (typeof ngDevMode !== 'undefined' && ngDevMode && Math.abs(given - pitch) >= 4) {
+      strctDevWarn(
+        'datagrid:rowheight',
+        `[strct-datagrid] [virtual].rowHeight is ${given}px and the rows render at ` +
+          `${pitch}px. The scroll track and the window are computed from the figure you ` +
+          `gave, so the track is ${Math.round((given / pitch) * 100)}% of the rows' real ` +
+          `height and the content moves at a different speed from the scrollbar. Pass the ` +
+          `height the rows actually have, or leave rowHeight out and the grid measures it.`,
+      );
+    }
+  }
+
   /** Visible index window incl. overscan (virtual mode). */
   private readonly vRange = computed(() => {
     const rh = Math.max(1, this.rowHeight());
@@ -2375,6 +2449,40 @@ export class StrctDatagrid {
         this.lazyLoad.emit(state);
       });
     });
+    // BUG-86-01. The window's row height is measured rather than assumed, so
+    // this reads it once the first window exists and again whenever something
+    // that decides a row's height has changed: the density, the one-line rule,
+    // the columns on screen, and the rows themselves. A frame is allowed to
+    // pass first — the measurement has to happen after the layout it is about,
+    // not during the change that caused it.
+    let pitchQueued = false;
+    let watched: readonly unknown[] = [];
+    effect(() => {
+      // Everything that can change a row's height, read so the effect runs
+      // again when any of it does — and compared, so a change detection pass
+      // that changed none of it schedules nothing.
+      const now = [
+        this.compact(),
+        this.singleLine(),
+        this.visibleColumns().length,
+        this.renderRows().length,
+        this.virtualCfg(),
+      ] as const;
+      const changed = now.some((v, i) => v !== watched[i]);
+      watched = now;
+      if (!changed || pitchQueued) return;
+      if (!untracked(() => this.virtual())) return;
+      if (typeof requestAnimationFrame === 'undefined') return;
+      pitchQueued = true;
+      requestAnimationFrame(() => {
+        pitchQueued = false;
+        // Back inside the zone, as the other observers here do: the frame
+        // callback is outside it, and the window has to re-render when the
+        // height changes.
+        this.zone.run(() => untracked(() => this.syncRowPitch()));
+      });
+    });
+
     // Below `paneTakeoverWidth` the pane replaces the list. The grid's own
     // width decides, not the viewport: the same grid is wide in a page and
     // narrow in a drawer.

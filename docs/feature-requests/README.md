@@ -7,10 +7,22 @@ stays here until it goes quiet.
 
 ## Open
 
-- [**`qr-unreadable-format-and-version.md`**](qr-unreadable-format-and-version.md) — BUG-85-01/02
-  (HyperStruct, 2026-11-30, high): `strct-qr` draws codes no reader can scan — the format bits are
-  transposed (1 of 15 test codes decode) and versions 7–10 carry no version information. Verified fix
-  inside: 15 of 15 decode, module-for-module identical to the `qrcode` package.
+Nothing open.
+
+### Closed on 2026-12-01, and moved to [`archive/`](archive/)
+
+- [**`archive/qr-unreadable-format-and-version.md`**](archive/qr-unreadable-format-and-version.md)
+  — BUG-85-01/02: `strct-qr` drew codes no reader could scan. The format information was transposed
+  (ISO/IEC 18004 §7.9.1 puts the first copy down column 8; it ran along row 8), and versions 7–10
+  carried none of the 18-bit version information they must. Of 16 encodable test values, **one**
+  decoded. Shipped in **v7.27.1** — **16 of 16** decode under jsQR, and the matrix is
+  module-for-module identical to the `qrcode` package at every version 1–10. Two of the library's
+  own tests had agreed with the bug: one asked only that the two copies of the format information
+  match each other, and the hand-written reader in the round trip read the bits out of the cells the
+  encoder wrote rather than the ones ISO names. Both are corrected, and `scan.spec.ts` now hands the
+  matrix to a decoder that knows nothing about this library. HyperStruct adopted 7.27.1 on
+  2026-12-01, deleted its temporary encoder, and reports its own ISO reader passing on both
+  `strctQrMatrix` and the rendered `strct-qr`.
 
 ### Closed on 2026-11-24, and moved to [`archive/`](archive/)
 

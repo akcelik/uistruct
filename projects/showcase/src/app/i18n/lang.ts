@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { COMPONENT_COUNT } from '../docs/registry';
+import { GATE_COUNT } from '../docs/self-counts';
 
 /** The site's two languages. Turkish is the default. */
 export type Lang = 'tr' | 'en';
@@ -125,7 +126,7 @@ const EN: Dict = {
       components: 'components',
       icons: 'icons',
       schemes: 'schemes — 3 palettes × 2 themes',
-      measured: 'specs and 19 measurement gates, every release',
+      measured: `specs and ${GATE_COUNT} measurement gates, every release`,
     },
     featuresHeading: 'Why UIStruct',
     features: [
@@ -213,7 +214,7 @@ const TR: Dict = {
       components: 'bileşen',
       icons: 'ikon',
       schemes: 'şema — 3 palet × 2 tema',
-      measured: 'spec ve 19 ölçüm kapısı, her sürümde',
+      measured: `spec ve ${GATE_COUNT} ölçüm kapısı, her sürümde`,
     },
     featuresHeading: 'Neden UIStruct',
     features: [

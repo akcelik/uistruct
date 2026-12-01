@@ -123,3 +123,9 @@ every value at L, M, Q and H (versions 1–10) once the two fixes above are appl
 (`web/hyperstruct-ui/src/app/core/auth/qr-encoder.ts`, drawn by `app-otp-qr`) and the ISO reader as its test
 (`core/auth/otp-qr.spec.ts`). It is removed as soon as a fixed `strct-qr` ships: please release the fix as a patch
 (7.27.1) with the corrected round-trip test; HyperStruct then adopts it and keeps its own reader as the decode check.
+
+**Adopted in HyperStruct (2026-12-01).** HyperStruct is on 7.27.1. The temporary encoder and `app-otp-qr` are deleted;
+both enrolment screens draw `strct-qr` again. HyperStruct's ISO reader (`core/auth/otp-qr.spec.ts`) now decodes the
+library's `strctQrMatrix` at L, M, Q and H for every test value (versions 1–10), and also the code as `strct-qr` draws
+it: the matrix rebuilt from the rendered `rect.strct-qr__module` runs equals `strctQrMatrix` and reads back. All pass.
+Nothing further is asked here; ready to archive.
