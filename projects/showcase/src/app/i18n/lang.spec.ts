@@ -26,9 +26,11 @@ describe('site copy', () => {
     const count = String(COMPONENT_COUNT);
     const walk = (value: unknown, path: string, out: string[]): void => {
       if (typeof value === 'string') {
-        // A three-digit run that is not today's count is a number that was
-        // right once. Years and version numbers are allowed through.
-        for (const m of value.matchAll(/\b(\d{3})\b/g)) {
+        // A three- or four-digit run that is not today's count is a number
+        // that was right once. Years and version numbers are allowed through.
+        // Four digits were outside this net until 7.27.2, which is how the
+        // landing page kept offering "1452 specs" over a suite of 1521.
+        for (const m of value.matchAll(/\b(\d{3,4})\b/g)) {
           const n = m[1];
           if (n === count) continue;
           if (/^(19|20)\d\d$/.test(n)) continue;

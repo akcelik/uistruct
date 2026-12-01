@@ -15,9 +15,11 @@ import {
   StrctTreeNodeData,
 } from 'strct';
 import { COMPONENT_COUNT, DOCS, PACKAGE_NAME } from '../docs/registry';
+import { SPEC_COUNT } from '../docs/self-counts';
 import { LangService } from '../i18n/lang';
 
-const ICON_COUNT = STRCT_ICON_GROUPS.reduce((n, g) => n + g.names.length, 0);
+/** Both counted from the library itself, so neither can be typed wrong. */
+export const ICON_COUNT = STRCT_ICON_GROUPS.reduce((n, g) => n + g.names.length, 0);
 
 interface Feature {
   icon: string;
@@ -129,7 +131,8 @@ interface Feature {
         <strong>6</strong><span>{{ t().landing.facts.schemes }}</span>
       </div>
       <div class="fact fact--lead">
-        <strong>1452</strong><span>{{ t().landing.facts.measured }}</span>
+        <strong>{{ specCount }}</strong
+        ><span>{{ t().landing.facts.measured }}</span>
       </div>
     </section>
 
@@ -519,6 +522,7 @@ export class LandingPage {
     return this.t().groups[cat.id] ?? cat.label;
   }
   protected readonly iconCount = ICON_COUNT;
+  protected readonly specCount = SPEC_COUNT;
   protected readonly copied = signal(false);
 
   /** The four icons are the design; the words come from the dictionary. */
