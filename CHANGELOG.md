@@ -5,6 +5,52 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.29.0] - 2026-12-07
+
+A fly-out inside a menu opens because someone asked for it. Until now a parent
+entry opened its submenu on `mouseenter` and closed it on `mouseleave`, so the
+one entry in a menu that needs a decision was the only one that acted on a
+pointer merely passing over it.
+
+### Changed
+
+- **A menu fly-out opens on a click, not on hover** — in the data-driven
+  `[strctContextMenu]` / `StrctMenuService` menus (`strct-menu-panel`, and so
+  also `strct-menubar` and `strct-split-button`) and in `strct-submenu` inside
+  a `strct-dropdown`. The pointer's only job is now to mark the row it is on;
+  the gesture that opens a fly-out is the one that opens everything else in
+  the menu. A second click on the parent shuts it, as do Escape, ←, a click
+  outside and any arrow key that moves the mark. **The keyboard is unchanged**
+  (Enter / Space / → open, ← / Escape close), and no input, output or selector
+  changed.
+
+  What hover cost, measured in Chrome by the new gate below: crossing `Power`
+  on the way to the entry under it threw a 180px panel over the page beside
+  the menu and took it away again, flipping `aria-expanded` from `false` to
+  `true` and back for a reader who never asked for the panel; keeping the
+  panel on screen meant holding the pointer still on the one row that had
+  summoned it; and a click while the pointer rested on the parent **closed**
+  what hover had opened, so the gesture that opens everything else in the menu
+  looked like it did nothing.
+
+  Consumers who relied on hover to open a submenu have no migration to do —
+  the fly-out is reached by click, tap or keyboard — but a test that drove a
+  submenu open with a synthetic `mouseenter` now needs a `click`.
+
+### Added
+
+- **`scripts/menu-flyout.mjs`** — the 30th gate CI runs, and the first to
+  drive a menu with a real pointer. jsdom has no layout and its `mouseenter`
+  is a dispatched object, so the question goes to Chrome over CDP: real mouse
+  moves and key events on the docs site's own right-click demo, 24 checks over
+  what opens, what `aria-expanded` says, where the panel lands, whether an
+  open panel survives the pointer leaving, the keyboard path, and whether a
+  pick inside the fly-out still reports. **Nine of the 24 fail against the
+  hover version that shipped up to 7.28.0.**
+- Three measured facts on the context menu's page, citing that gate, and eight
+  specs across `menu.spec.ts` and `submenu.spec.ts` — four of which fail if
+  either file goes back to opening on hover.
+
 ## [7.28.0] - 2026-12-01
 
 Four numbers this project published about itself were wrong, two gates backing
