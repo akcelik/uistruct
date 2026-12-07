@@ -13,10 +13,17 @@ import { focusFirstIn } from '../overlay/focus';
 
 /**
  * A nested fly-out inside a `strct-dropdown` (data-driven `[strctContextMenu]`
- * menus nest through item `children` instead). Opens on
- * hover, click/tap, or the keyboard (Enter / Space / → — focus then moves into
+ * menus nest through item `children` instead). Opens on a click/tap of its
+ * trigger, or from the keyboard (Enter / Space / → — focus then moves into
  * the fly-out, ← / Escape hand it back to the trigger), and flips to the left
  * near the right edge of the viewport, upward near the bottom edge.
+ *
+ * It does **not** open on hover, and has not since 7.29.0. A panel that
+ * appears because the pointer passed over a row was never asked for: it
+ * covers the page beside the menu, it goes again as soon as the pointer
+ * moves on — so reading it meant holding the pointer still — and a click on
+ * the trigger while the pointer rested there closed what hover had opened.
+ * The pointer marks a row; a click opens it.
  * Reuse `strct-dropdown-item` for entries.
  *   <strct-submenu label="Power">
  *     <strct-dropdown-item>Power on</strct-dropdown-item>
@@ -29,7 +36,7 @@ import { focusFirstIn } from '../overlay/focus';
   encapsulation: ViewEncapsulation.None,
   imports: [StrctIcon],
   template: `
-    <div class="strct-submenu" (mouseenter)="setOpen(true)" (mouseleave)="open.set(false)">
+    <div class="strct-submenu">
       <div
         #trigger
         class="strct-submenu__trigger"

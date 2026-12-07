@@ -134,3 +134,57 @@ describe('StrctSubmenu — hinted items (FR-42-01)', () => {
     expect(reset.getAttribute('title')).toBe('Guest is suspended.');
   });
 });
+
+/**
+ * The fly-out opened on `mouseenter` and closed on `mouseleave`. Both halves
+ * were wrong in the same way: a panel the reader never asked for covered the
+ * page beside the menu, and the only way to keep it on screen was to keep the
+ * pointer on the one row that had summoned it. The pointer now marks; the
+ * click opens.
+ */
+describe('StrctSubmenu — the fly-out opens on a click, not on hover', () => {
+  function setupHover() {
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const wrap = el.querySelector<HTMLElement>('.strct-submenu')!;
+    const trigger = el.querySelector<HTMLElement>('.strct-submenu__trigger')!;
+    const panel = () => el.querySelector<HTMLElement>('.strct-submenu__panel');
+    const pointer = (type: string) => {
+      wrap.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+      fixture.detectChanges();
+    };
+    const click = () => {
+      trigger.click();
+      fixture.detectChanges();
+    };
+    return { fixture, trigger, panel, pointer, click };
+  }
+
+  it('stays shut while the pointer is over it', () => {
+    const { panel, pointer, trigger } = setupHover();
+    pointer('mouseenter');
+    expect(panel()).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('opens on a click and shuts on the next one', () => {
+    const { panel, click, trigger } = setupHover();
+    click();
+    expect(panel()).not.toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    click();
+    expect(panel()).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('stays open when the pointer leaves it', () => {
+    const { panel, pointer, click } = setupHover();
+    click();
+    expect(panel()).not.toBeNull();
+    // What used to happen: mouseleave shut it, so reading a fly-out meant
+    // never moving the pointer off the row that opened it.
+    pointer('mouseleave');
+    expect(panel()).not.toBeNull();
+  });
+});

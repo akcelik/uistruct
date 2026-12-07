@@ -6788,6 +6788,27 @@ export const DOCS: DocCategory[] = [
         importNames: ['StrctContextMenuTrigger', 'StrctMenuItem', 'StrctMenuService'],
         summary: 'Data-driven right-click menu with submenus.',
         lead: 'The `[strctContextMenu]="items"` directive — attach a `StrctMenuItem[]` to any element; the menu portals into the body (no clipping), positions by its real size, supports full keyboard navigation and nested submenus (item `children`), and runs each item\'s `action`. `StrctMenuService.open()` opens the same menu from code. (The content-projection `strct-context-menu` element was removed in 6.0 — see `docs/migration-6.md`.)',
+        measured: [
+          {
+            gate: 'menu-flyout',
+            claim: 'A pointer crossing a parent entry opens nothing — only a click does',
+            value:
+              'aria-expanded stays false across a real mouse move over the row (7.28.0: true, then false again as the pointer moved on)',
+            since: '7.29.0',
+          },
+          {
+            gate: 'menu-flyout',
+            claim: 'An open fly-out stays open while the pointer moves to another entry',
+            value: 'still on screen with the pointer two rows away (7.28.0: gone)',
+            since: '7.29.0',
+          },
+          {
+            gate: 'menu-flyout',
+            claim: 'A fly-out opens beside the menu, so it covers no entry of its own menu',
+            value: 'menu x 734–914, panel x 911–1091 — 3px of overlap on a 180px panel',
+            since: '7.29.0',
+          },
+        ],
         inputs: [
           {
             name: 'strctContextMenu',

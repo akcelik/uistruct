@@ -25,12 +25,14 @@
 
 /**
  * Specs in `npm test` — both projects, as the runner counts them. 1521 at the
- * moment the drift was found; 1528 once this release's own specs were written.
+ * moment the drift was found; 1528 once that release's own specs were written;
+ * 1536 with the eight that hold a menu fly-out shut until it is clicked.
  */
-export const SPEC_COUNT = 1528;
+export const SPEC_COUNT = 1536;
 
 /**
  * Gate scripts a workflow runs: every script in `scripts/` except the
  * `migrate-6` codemod, which is shipped for consumers rather than run here.
+ * 30 with the browser gate that drives a menu fly-out with a real pointer.
  */
-export const GATE_COUNT = 29;
+export const GATE_COUNT = 30;

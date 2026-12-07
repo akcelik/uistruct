@@ -225,6 +225,14 @@ jobs:
       # jump — and no timing is asserted, because CI's hardware is not a claim.
       - name: Assert the datagrid still virtualises what it claims to
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/perf-grid.mjs
+      # A fly-out inside a menu opens on a click and not on a pointer passing
+      # over the row. jsdom has no layout and its mouseenter is a dispatched
+      # object, so the question has to be put to Chrome: real mouse moves and
+      # key events over the docs site's own right-click demo, which also
+      # measures where the panel lands. 24 checks; 9 of them fail against the
+      # hover version that shipped up to 7.28.0.
+      - name: Assert a menu fly-out opens on a click, not on hover
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/menu-flyout.mjs
       - run: npx ng build showcase --configuration development
       - name: Assert the showcase logs no [strct] diagnostics
         run: node scripts/dev-warnings.mjs

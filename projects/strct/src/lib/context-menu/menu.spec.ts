@@ -202,12 +202,13 @@ describe('StrctMenuPanel — item hint (FR-42-01)', () => {
     expect(document.activeElement).toBe(byLabel('Open'));
   });
 
-  it('a disabled parent does not open its submenu, by hover or ArrowRight', () => {
-    const { el, fixture, key } = make([
+  it('a disabled parent does not open its submenu, by click or ArrowRight', () => {
+    const { el, fixture, byLabel, key } = make([
       { label: 'Move to', disabled: true, hint: 'No other cluster.', children: [{ label: 'x' }] },
     ]);
-    el.querySelector('.strct-menu__wrap')!.dispatchEvent(new MouseEvent('mouseenter'));
+    byLabel('Move to').click();
     fixture.detectChanges();
+    expect(el.querySelector('.strct-menu__subpanel')).toBeNull();
     key('ArrowRight');
     expect(el.querySelector('.strct-menu__subpanel')).toBeNull();
   });
@@ -332,5 +333,111 @@ describe('StrctMenuPanel — anchored placement (FR-48-10)', () => {
     } finally {
       restore();
     }
+  });
+});
+
+/**
+ * A fly-out used to open on `mouseenter` and close on `mouseleave`, so a
+ * parent entry threw a panel over the page beside the menu simply because the
+ * pointer crossed the row on the way down — and the panel vanished again as
+ * soon as the pointer left, so reading it meant holding the pointer still.
+ * The pointer now marks a row and nothing more; the gesture that opens a
+ * fly-out is the gesture that opens everything else in this menu.
+ *
+ * jsdom has no layout, so these specs ask what opens and what `aria-expanded`
+ * says, not where the panel lands: `scripts/menu-flyout.mjs` measures that in
+ * Chrome with real mouse and key events.
+ *
+ * The keyboard is unchanged (Enter / Space / → open, ← / Escape close) and has
+ * its own specs above.
+ */
+describe('StrctMenuPanel — a fly-out opens on a click, not on hover', () => {
+  const ITEMS: StrctMenuItem[] = [
+    { label: 'Move to', children: [{ label: 'cluster-2' }, { label: 'cluster-3' }] },
+    { label: 'Rename' },
+    { label: 'Delete', critical: true },
+  ];
+
+  function make(items: StrctMenuItem[] = ITEMS) {
+    const fixture = TestBed.createComponent(StrctMenuPanel);
+    fixture.componentRef.setInput('items', items);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const row = (label: string) =>
+      [...el.querySelectorAll<HTMLButtonElement>('.strct-menu__item')].find(
+        (b) => b.querySelector('.strct-menu__label')?.textContent?.trim() === label,
+      )!;
+    const wrapOf = (label: string) => row(label).closest('.strct-menu__wrap')!;
+    const hover = (label: string) => {
+      wrapOf(label).dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+      fixture.detectChanges();
+    };
+    const click = (label: string) => {
+      row(label).click();
+      fixture.detectChanges();
+    };
+    const panel = () => el.querySelector('.strct-menu__subpanel');
+    return { fixture, el, row, hover, click, panel };
+  }
+
+  it('leaves the fly-out shut when the pointer only passes over its parent', () => {
+    const { hover, panel, row } = make();
+    hover('Move to');
+    expect(panel()).toBeNull();
+    // The row is still marked, and still says it has a fly-out that is shut.
+    expect(row('Move to').classList).toContain('strct-menu__item--active');
+    expect(row('Move to').getAttribute('aria-haspopup')).toBe('menu');
+    expect(row('Move to').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('opens on a click of the parent, and the same click again shuts it', () => {
+    const { click, panel, row } = make();
+    click('Move to');
+    expect(panel()).not.toBeNull();
+    expect(row('Move to').getAttribute('aria-expanded')).toBe('true');
+    expect(panel()!.textContent).toContain('cluster-2');
+    click('Move to');
+    expect(panel()).toBeNull();
+    expect(row('Move to').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('keeps an open fly-out open while the pointer moves to another entry', () => {
+    const { click, hover, panel, row } = make();
+    click('Move to');
+    expect(panel()).not.toBeNull();
+    // What used to happen here: mouseleave on the parent shut the panel, so a
+    // fly-out could not be read without keeping the pointer on its parent.
+    hover('Delete');
+    expect(panel()).not.toBeNull();
+    expect(row('Move to').getAttribute('aria-expanded')).toBe('true');
+    // The mark follows the pointer even so — the two are separate jobs.
+    expect(row('Delete').classList).toContain('strct-menu__item--active');
+  });
+
+  it('shuts one fly-out by opening another', () => {
+    const { click, panel } = make([
+      { label: 'Move to', children: [{ label: 'cluster-2' }] },
+      { label: 'Power', children: [{ label: 'Reset' }] },
+    ]);
+    click('Move to');
+    expect(panel()!.textContent).toContain('cluster-2');
+    click('Power');
+    expect(panel()!.textContent).toContain('Reset');
+    expect(document.querySelectorAll('.strct-menu__subpanel').length).toBe(1);
+  });
+
+  it('a click on a leaf entry still picks it rather than opening anything', () => {
+    const fixture = TestBed.createComponent(StrctMenuPanel);
+    fixture.componentRef.setInput('items', ITEMS);
+    const picked: string[] = [];
+    fixture.componentInstance.select.subscribe((i: StrctMenuItem) => picked.push(i.label ?? ''));
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    [...el.querySelectorAll<HTMLButtonElement>('.strct-menu__item')]
+      .find((b) => b.textContent?.trim() === 'Rename')!
+      .click();
+    fixture.detectChanges();
+    expect(picked).toEqual(['Rename']);
+    expect(el.querySelector('.strct-menu__subpanel')).toBeNull();
   });
 });
