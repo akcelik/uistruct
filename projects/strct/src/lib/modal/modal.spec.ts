@@ -1,5 +1,14 @@
-import { Component, ChangeDetectionStrategy, OnDestroy, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  HostListener,
+  OnDestroy,
+  inject,
+  signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { StrctModal, StrctModalContent } from './modal';
 import { resetStrctDevWarnings } from '../util/dev-warn';
 
@@ -440,5 +449,122 @@ describe('StrctModal — an Escape something else used', () => {
     escapeFrom(el.querySelector('.strct-modal__dialog')!);
     fixture.detectChanges();
     expect(fixture.componentInstance.open()).toBe(false);
+  });
+});
+
+/**
+ * BUG-87-01. The dialog carried `(click)="$event.stopPropagation()"`, so no
+ * click inside a modal ever reached `document` — and thirteen components in
+ * this library close their popup from a `@HostListener('document:click')`.
+ * A combobox, select, dropdown, datepicker, cascade-select, tree-select,
+ * popover, signpost, colour picker, speed dial, menubar, notification centre
+ * or datagrid overlay opened inside a modal could not be closed by clicking
+ * elsewhere in the dialog. For a `multiple` combobox, which keeps its list
+ * open while picking by design, there was no pointer way out at all.
+ *
+ * `onBackdrop` already ignores anything that did not start on the overlay
+ * itself, so the stop was buying nothing. These specs stand in for all
+ * thirteen with the same listener they use.
+ */
+@Component({
+  selector: 'test-popup',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `@if (open()) {
+    <div class="pop">the list</div>
+  }`,
+})
+class TestPopup {
+  readonly open = signal(false);
+  private readonly host = inject(ElementRef<HTMLElement>);
+
+  // The listener every one of the thirteen uses, copied in shape.
+  @HostListener('document:click', ['$event'])
+  protected onDocClick(event: MouseEvent): void {
+    if (this.open() && !(this.host.nativeElement as HTMLElement).contains(event.target as Node))
+      this.open.set(false);
+  }
+}
+
+@Component({
+  imports: [StrctModal, TestPopup],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `
+    <strct-modal [(open)]="open" [dismissible]="true">
+      <test-popup />
+      <p class="elsewhere">Scope</p>
+      <input class="field" />
+    </strct-modal>
+  `,
+})
+class PopupInModalHost {
+  open = true;
+}
+
+describe('StrctModal — a popup inside the dialog closes on a click elsewhere in it', () => {
+  function setup() {
+    const fixture = TestBed.createComponent(PopupInModalHost);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const popup = fixture.debugElement.query(By.directive(TestPopup))
+      .componentInstance as TestPopup;
+    popup.open.set(true);
+    fixture.detectChanges();
+    return {
+      fixture,
+      host: fixture.componentInstance,
+      popup,
+      el,
+      elsewhere: el.querySelector('p.elsewhere') as HTMLElement,
+      dialog: el.querySelector('.strct-modal__dialog') as HTMLElement,
+      overlay: el.querySelector('.strct-modal__overlay') as HTMLElement,
+    };
+  }
+
+  it('lets a click in the dialog reach document, so the popup closes', () => {
+    const { fixture, popup, elsewhere } = setup();
+    expect(popup.open()).toBe(true);
+    elsewhere.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(popup.open()).toBe(false);
+  });
+
+  it('leaves the popup open when the click is inside the popup itself', () => {
+    const { fixture, popup, el } = setup();
+    (el.querySelector('.pop') as HTMLElement).dispatchEvent(
+      new MouseEvent('click', { bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(popup.open()).toBe(true);
+  });
+
+  it('does not close the modal itself on that click — only the popup', () => {
+    const { fixture, host, elsewhere } = setup();
+    elsewhere.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(host.open).toBe(true);
+  });
+
+  it('still closes the modal on a real backdrop click, and the popup with it', () => {
+    const { fixture, host, popup, overlay } = setup();
+    overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(host.open).toBe(false);
+    expect(popup.open()).toBe(false);
+  });
+
+  it('carries no click-swallowing handler on the dialog', () => {
+    const { dialog, elsewhere } = setup();
+    // Measured rather than read off the template: a click from inside the
+    // dialog arrives at the document, which is the whole fix.
+    let sawIt: EventTarget | null = null;
+    const spy = (e: Event) => (sawIt = e.target);
+    document.addEventListener('click', spy);
+    try {
+      elsewhere.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    } finally {
+      document.removeEventListener('click', spy);
+    }
+    expect(sawIt).toBe(elsewhere);
+    expect(dialog.contains(elsewhere)).toBe(true);
   });
 });

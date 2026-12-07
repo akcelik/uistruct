@@ -73,13 +73,12 @@ export interface StrctCommandItem {
     @if (open()) {
       <!-- Backdrop: pointer-only dismiss (Escape covers keyboard). -->
       <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
-      <div class="strct-cmdp__backdrop" (click)="close()">
+      <div class="strct-cmdp__backdrop" (click)="onBackdrop($event)">
         <div
           class="strct-cmdp"
           role="dialog"
           aria-modal="true"
           [attr.aria-label]="placeholder()"
-          (click)="$event.stopPropagation()"
           (keydown)="onKey($event)"
         >
           <div class="strct-cmdp__search">
@@ -532,6 +531,24 @@ export class StrctCommandPalette {
   protected pick(item: StrctCommandItem): void {
     this.close();
     this.picked.emit(item);
+  }
+
+  /**
+   * A click on the backdrop itself closes the palette; one that bubbled up
+   * from the panel does not.
+   *
+   * The panel used to stop every click instead, which closed the palette just
+   * as well but also kept the click away from `document` — and thirteen
+   * components in this library close their popup from a
+   * `@HostListener('document:click')`, so anything with a popup placed inside
+   * a surface that swallows clicks could not be closed by clicking elsewhere
+   * in it (BUG-87-01, reported against `strct-modal`, which had the same
+   * pattern). Asking where the click started costs one comparison and leaves
+   * the event alone.
+   */
+  protected onBackdrop(event: Event): void {
+    if (event.target !== event.currentTarget) return;
+    this.close();
   }
 
   protected close(): void {

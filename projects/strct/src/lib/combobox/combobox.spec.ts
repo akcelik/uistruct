@@ -394,3 +394,125 @@ describe('StrctCombobox compareWith + disabled', () => {
     expect(el.querySelector<HTMLInputElement>('.strct-cbx__input')!.disabled).toBe(true);
   });
 });
+
+/**
+ * BUG-87-03. The caret is the one mark on the control that says "this opens
+ * and closes", and it is where the operator reached first — but it was
+ * `pointer-events: none`, so the click landed on the field, whose handler
+ * calls `focusInput()`: nothing at all when the input already had focus,
+ * which it always does while the list is open. A native select closes on a
+ * second click on its trigger.
+ *
+ * jsdom has no layout, so the click here is dispatched on the caret and these
+ * specs ask what the handler does with it. That the caret *receives* a real
+ * click at all is a `pointer-events` question, and `scripts/combobox-multi.mjs`
+ * asks it of Chrome at the caret's own coordinates.
+ */
+describe('StrctCombobox — a click on the caret closes an open list', () => {
+  function make(multiple = false) {
+    const fixture = TestBed.createComponent(StrctCombobox);
+    fixture.componentRef.setInput('options', OPTIONS);
+    fixture.componentRef.setInput('multiple', multiple);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return {
+      fixture,
+      cmp: fixture.componentInstance,
+      el,
+      caret: el.querySelector('.strct-cbx__caret') as HTMLElement,
+      field: el.querySelector('.strct-cbx__field') as HTMLElement,
+    };
+  }
+
+  it('closes the list when the caret is clicked', () => {
+    const { fixture, cmp, caret } = make();
+    cmp.openList();
+    fixture.detectChanges();
+    expect(cmp.open()).toBe(true);
+    caret.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(cmp.open()).toBe(false);
+  });
+
+  it('closes a multiple list the same way — the one with no pointer way out before', () => {
+    const { fixture, cmp, caret } = make(true);
+    cmp.openList();
+    fixture.detectChanges();
+    caret.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(cmp.open()).toBe(false);
+  });
+
+  it('is not declared pointer-events: none any more', () => {
+    const { el } = make();
+    // Read off the component's own stylesheet: jsdom applies no layout, but it
+    // does parse the rules, and this one is the whole of BUG-87-03.
+    const rules = [...document.styleSheets]
+      .flatMap((sheet) => {
+        try {
+          return [...sheet.cssRules];
+        } catch {
+          return [];
+        }
+      })
+      .filter((r): r is CSSStyleRule => r instanceof CSSStyleRule)
+      .filter((r) => r.selectorText === '.strct-cbx__caret');
+    expect(rules.length).toBeGreaterThan(0);
+    expect(rules.map((r) => r.style.pointerEvents)).not.toContain('none');
+    expect(el.querySelector('.strct-cbx__caret')).toBeTruthy();
+  });
+
+  it('leaves a click on the field focusing the input, as before', () => {
+    const { fixture, cmp, field, el } = make();
+    const input = el.querySelector<HTMLInputElement>('.strct-cbx__input')!;
+    field.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(input);
+    expect(cmp.open()).toBe(true);
+  });
+
+  it('does not close a shut list on a caret click — it opens through the input', () => {
+    const { fixture, cmp, caret, el } = make();
+    expect(cmp.open()).toBe(false);
+    caret.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    // The caret handler only closes; focusInput() ran, and the input's own
+    // focus handler is what opens the list.
+    expect(document.activeElement).toBe(el.querySelector('.strct-cbx__input'));
+    expect(cmp.open()).toBe(true);
+  });
+});
+
+/**
+ * BUG-87-02. `.strct-control:not(textarea)` sets `height: var(--control-h)`
+ * and `padding-block: 0` at specificity (0,1,1); the multiple field's own
+ * class is (0,1,0), so the field stood at one line's height with no block
+ * padding. A second row of chips wrapped *outside* it, over whatever followed
+ * (in a `strct-field`, over the hint), and the chips touched the border.
+ *
+ * What that costs is a layout fact, and jsdom has no layout: the field's real
+ * height with seven chips in it is measured by `scripts/combobox-multi.mjs`
+ * in Chrome. What can be asked here is that the rule which fixes it exists,
+ * and that it outranks the one that broke it.
+ */
+describe('StrctCombobox — the multiple field grows from the control height', () => {
+  it('declares a floor rather than a fixed height, at a specificity that wins', () => {
+    TestBed.createComponent(StrctCombobox).detectChanges();
+    const rules = [...document.styleSheets]
+      .flatMap((sheet) => {
+        try {
+          return [...sheet.cssRules];
+        } catch {
+          return [];
+        }
+      })
+      .filter((r): r is CSSStyleRule => r instanceof CSSStyleRule);
+    const fix = rules.find((r) => r.selectorText === '.strct-control.strct-cbx__field--multi');
+    expect(fix).toBeTruthy();
+    expect(fix!.style.height).toBe('auto');
+    expect(fix!.style.minHeight).toBe('var(--control-h)');
+    expect(fix!.style.paddingBlock).toBe('4px');
+    // Two classes (0,2,0) against one class plus a type selector (0,1,1).
+    expect(fix!.selectorText.split('.').length - 1).toBe(2);
+  });
+});

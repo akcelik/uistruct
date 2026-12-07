@@ -88,7 +88,6 @@ export class StrctModalContent {
           [attr.aria-labelledby]="title() && !chromeless() ? titleId : null"
           [attr.aria-label]="chromeless() ? title() || null : null"
           tabindex="-1"
-          (click)="$event.stopPropagation()"
           (keydown.tab)="onTab($event)"
           (keydown.shift.tab)="onTab($event)"
         >
@@ -417,6 +416,14 @@ export class StrctModal {
     // Only act on interactions that originated on the overlay itself — a real
     // backdrop click, or Enter/Space while the backdrop is focused. Ignore events
     // that bubbled up from a child (e.g. a space typed in an input/textarea).
+    //
+    // This test is the whole reason the dialog needs no `stopPropagation` of
+    // its own, and it must not get one: until 7.29.0 the dialog stopped every
+    // click, so no click inside a modal ever reached `document`, and the
+    // thirteen components that close their popup from a
+    // `@HostListener('document:click')` could not close it while the modal was
+    // open (BUG-87-01). A click in the dialog now travels as it should and is
+    // ignored here, where it was already being ignored.
     if (event && event.target !== event.currentTarget) return;
     if (this.closeOnBackdrop() ?? this.dismissible()) this.close();
   }

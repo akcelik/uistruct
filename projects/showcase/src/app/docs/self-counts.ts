@@ -26,13 +26,15 @@
 /**
  * Specs in `npm test` — both projects, as the runner counts them. 1521 at the
  * moment the drift was found; 1528 once that release's own specs were written;
- * 1536 with the eight that hold a menu fly-out shut until it is clicked.
+ * 1536 with the eight that hold a menu fly-out shut until it is clicked;
+ * 1551 with the fifteen for the three defects a dialog's popups had.
  */
-export const SPEC_COUNT = 1536;
+export const SPEC_COUNT = 1551;
 
 /**
  * Gate scripts a workflow runs: every script in `scripts/` except the
  * `migrate-6` codemod, which is shipped for consumers rather than run here.
- * 30 with the browser gate that drives a menu fly-out with a real pointer.
+ * 30 with the browser gate that drives a menu fly-out with a real pointer;
+ * 31 with the one that asks a dialog's own popups to close.
  */
-export const GATE_COUNT = 30;
+export const GATE_COUNT = 31;

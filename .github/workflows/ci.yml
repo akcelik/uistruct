@@ -233,6 +233,13 @@ jobs:
       # hover version that shipped up to 7.28.0.
       - name: Assert a menu fly-out opens on a click, not on hover
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/menu-flyout.mjs
+      # Three defects HyperStruct met in one dialog: a popup that no click
+      # inside a modal could close, a wrapping chip field held at one line's
+      # height, and a caret no pointer could reach. Two are layout and the
+      # third is what a real pointer at real coordinates hits, so none can be
+      # asked of jsdom. 29 checks; 10 of them fail against 7.28.0.
+      - name: Assert popups close and a chip field grows inside a dialog
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/combobox-multi.mjs
       - run: npx ng build showcase --configuration development
       - name: Assert the showcase logs no [strct] diagnostics
         run: node scripts/dev-warnings.mjs
