@@ -21,6 +21,7 @@ import {
 import { StrctIcon } from '../icon/icon';
 import { StrctSpinner } from '../spinner/spinner';
 import { StrctValidationState, strctValidationIcon } from '../validation/validation';
+import { STRCT_CONTROL_INVALID } from './control-invalid';
 
 let fieldCounter = 0;
 
@@ -105,6 +106,9 @@ export class StrctFieldGroup {}
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   imports: [StrctIcon, StrctSpinner, NgTemplateOutlet],
+  // The control inside hands its own verdict here; the field is the only
+  // writer of aria-invalid on it. See STRCT_CONTROL_INVALID.
+  providers: [{ provide: STRCT_CONTROL_INVALID, useFactory: () => signal(false) }],
   template: `
     @if (label()) {
       <label class="strct-field__label" [attr.for]="controlId() || null">
@@ -524,6 +528,12 @@ export class StrctField {
   protected readonly isInvalid = computed(
     () => !!this.errorText() || this.stateStatus() === 'error',
   );
+  /**
+   * The control's own verdict on itself, which the field ORs into
+   * `aria-invalid` — see {@link STRCT_CONTROL_INVALID}. The field provides it,
+   * so this is the same signal the control inside writes to.
+   */
+  private readonly controlInvalid = inject(STRCT_CONTROL_INVALID);
 
   constructor() {
     afterNextRender(() => {
@@ -654,7 +664,9 @@ export class StrctField {
       .join(' ');
     if (describedBy) el.setAttribute('aria-describedby', describedBy);
     else el.removeAttribute('aria-describedby');
-    if (this.isInvalid()) el.setAttribute('aria-invalid', 'true');
+    // The field's own error, or the control saying it holds something out of
+    // range. One writer, both reasons.
+    if (this.isInvalid() || this.controlInvalid()) el.setAttribute('aria-invalid', 'true');
     else el.removeAttribute('aria-invalid');
   }
 }

@@ -4,19 +4,41 @@ import {
   ViewEncapsulation,
   booleanAttribute,
   computed,
+  effect,
   forwardRef,
+  inject,
   input,
   signal,
 } from '@angular/core';
 import { StrctControlSize, strctControlHeight, strctIconSize } from '../control-size';
-import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import {
+  AbstractControl,
+  ControlValueAccessor,
+  NG_VALIDATORS,
+  NG_VALUE_ACCESSOR,
+  ValidationErrors,
+  Validator,
+} from '@angular/forms';
 import { StrctIcon } from '../icon/icon';
+import { STRCT_CONTROL_INVALID } from '../forms/control-invalid';
 
 /**
  * Numeric stepper input: − / + buttons flanking a text field. The value is
  * `number | null` (null = empty); typing is free-form (intermediate states
- * like "-" are kept), committed values clamp to `min`/`max` on blur, and the
- * buttons + keyboard always clamp immediately.
+ * like "-" are kept), text the operator typed clamps to `min`/`max` on blur,
+ * and the buttons + keyboard always clamp immediately.
+ *
+ * **What the form holds is what the field shows.** A value written by the
+ * form is displayed as written, even outside `[min, max]`, and the control
+ * then reports itself invalid — `aria-invalid="true"` plus a `min`/`max`
+ * error through `NG_VALIDATORS`, in Angular's own shape. Until 7.30.0
+ * `writeValue` clamped silently and told the form nothing, so a stored value
+ * the catalogue later put out of range showed the bound while the form held
+ * the original: under a field reading a valid `500` sat the error "Enter a
+ * value from 1 to 500", and the operator could not see what to change
+ * (BUG-88-02, from HyperStruct — three screens met it). Clamping stays where
+ * the operator acts, because that is where it is a correction rather than a
+ * silent edit of data they never touched.
  *
  *   <strct-number [min]="0" [max]="64" [step]="4" [(ngModel)]="vcpus" />
  *
@@ -31,6 +53,7 @@ import { StrctIcon } from '../icon/icon';
   imports: [StrctIcon],
   providers: [
     { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => StrctNumber), multi: true },
+    { provide: NG_VALIDATORS, useExisting: forwardRef(() => StrctNumber), multi: true },
   ],
   template: `
     <div class="strct-num__wrap">
@@ -52,6 +75,7 @@ import { StrctIcon } from '../icon/icon';
         [attr.aria-valuemin]="min()"
         [attr.aria-valuemax]="max()"
         [attr.aria-valuenow]="value()"
+        [attr.aria-invalid]="fieldVerdict ? null : outOfRange() || null"
         [placeholder]="placeholder()"
         [value]="text()"
         [disabled]="isDisabled()"
@@ -120,7 +144,7 @@ import { StrctIcon } from '../icon/icon';
     `,
   ],
 })
-export class StrctNumber implements ControlValueAccessor {
+export class StrctNumber implements ControlValueAccessor, Validator {
   /**
    * Control size — the shared scale, so this lines up with the buttons and
    * fields beside it. Left unset it follows an enclosing [strctControlSize],
@@ -178,11 +202,60 @@ export class StrctNumber implements ControlValueAccessor {
     return v !== null && m !== null && v >= m;
   });
 
+  /**
+   * The value sits outside `[min, max]`. Only a value the *form* wrote can be
+   * here: every path the operator takes clamps. It drives `aria-invalid`,
+   * which the library already styles — `.strct-control[aria-invalid='true']`
+   * in `styles/_forms.scss` draws the critical border — so the field looks
+   * wrong in the same way every other wrong field does.
+   */
+  protected readonly outOfRange = computed(() => {
+    const v = this.value();
+    if (v === null) return false;
+    const lo = this.min();
+    const hi = this.max();
+    return (lo !== null && v < lo) || (hi !== null && v > hi);
+  });
+
+  /**
+   * The operator has typed into the field since the form last wrote to it.
+   * `onBlur` clamps only their text: tabbing through a field holding a value
+   * from the form must not rewrite that value, which is the whole of
+   * BUG-88-02 on the way out.
+   */
+  private readonly typed = signal(false);
+
+  /**
+   * The verdict slot of the enclosing `strct-field`, or null outside one. The
+   * field owns `aria-invalid` on its control, so inside one this component
+   * states its verdict and the field writes the attribute; outside one it
+   * writes the attribute itself. Both write the same mark, which is what
+   * `styles/_forms.scss` draws the critical border from.
+   */
+  protected readonly fieldVerdict = inject(STRCT_CONTROL_INVALID, { optional: true });
+
   private onChange: (value: number | null) => void = () => {};
   protected onTouched: () => void = () => {};
+  private onValidatorChange: () => void = () => {};
+
+  constructor() {
+    // The bounds are inputs, so a catalogue that narrows a range after load
+    // changes the verdict without the value moving. Angular caches a
+    // control's validity until something tells it to ask again.
+    effect(() => {
+      this.min();
+      this.max();
+      this.onValidatorChange();
+    });
+    // Hand the field the verdict rather than writing aria-invalid underneath
+    // it: with two writers, clearing the field's error stripped this mark and
+    // the out-of-range value sat there looking fine (measured).
+    effect(() => this.fieldVerdict?.set(this.outOfRange()));
+  }
 
   protected onInput(event: Event): void {
     const raw = (event.target as HTMLInputElement).value;
+    this.typed.set(true);
     this.text.set(raw);
     const trimmed = raw.trim();
     if (trimmed === '') {
@@ -235,8 +308,19 @@ export class StrctNumber implements ControlValueAccessor {
     }
   }
 
-  /** Commit the pending text on blur: parse, clamp, restore on garbage. */
+  /**
+   * Commit the pending text on blur: parse, clamp, restore on garbage — but
+   * only if there *is* pending text. A field the operator merely passed
+   * through still holds what the form wrote, and blurring it must leave that
+   * alone; clamping here is what used to make a stored out-of-range value
+   * disappear on the first Tab (BUG-88-02).
+   */
   protected onBlur(): void {
+    if (!this.typed()) {
+      this.onTouched();
+      return;
+    }
+    this.typed.set(false);
     const trimmed = this.text().trim();
     if (trimmed === '') {
       if (this.value() !== null) {
@@ -296,9 +380,13 @@ export class StrctNumber implements ControlValueAccessor {
 
   writeValue(value: number | null): void {
     const parsed = value === null || value === undefined ? null : Number(value);
-    const v = parsed !== null && Number.isFinite(parsed) ? this.clamp(parsed) : null;
+    // Not clamped. The field says what the form holds; `outOfRange` and
+    // `validate` say that it is wrong. Clamping here would show one number
+    // while the form held another, with nothing on screen admitting it.
+    const v = parsed !== null && Number.isFinite(parsed) ? parsed : null;
     this.value.set(v);
     this.text.set(v === null ? '' : String(v));
+    this.typed.set(false);
   }
   registerOnChange(fn: (value: number | null) => void): void {
     this.onChange = fn;
@@ -308,5 +396,27 @@ export class StrctNumber implements ControlValueAccessor {
   }
   setDisabledState(isDisabled: boolean): void {
     this.cvaDisabled.set(isDisabled);
+  }
+
+  /**
+   * `{ min: { min, actual } }` / `{ max: { max, actual } }` — the shape
+   * `Validators.min` and `Validators.max` use, so a form that already handles
+   * those errors needs no new branch, and a form cannot submit the value
+   * without noticing.
+   */
+  validate(control: AbstractControl): ValidationErrors | null {
+    const raw = control.value;
+    if (raw === null || raw === undefined || raw === '') return null;
+    const v = Number(raw);
+    if (!Number.isFinite(v)) return null;
+    const lo = this.min();
+    const hi = this.max();
+    if (lo !== null && v < lo) return { min: { min: lo, actual: v } };
+    if (hi !== null && v > hi) return { max: { max: hi, actual: v } };
+    return null;
+  }
+
+  registerOnValidatorChange(fn: () => void): void {
+    this.onValidatorChange = fn;
   }
 }

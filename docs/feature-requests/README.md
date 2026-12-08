@@ -7,18 +7,21 @@ stays here until it goes quiet.
 
 ## Open
 
-- [**`sparkline-gaps-and-number-shows-what-it-holds.md`**](sparkline-gaps-and-number-shows-what-it-holds.md)
+Nothing open.
+
+### Closed on 2026-12-08, and moved to [`archive/`](archive/)
+
+- [**`archive/sparkline-gaps-and-number-shows-what-it-holds.md`**](archive/sparkline-gaps-and-number-shows-what-it-holds.md)
   — FR-88-01 / BUG-88-02, filed 2026-12-08 while HyperStruct was making every table and chart in the
-  app say when a reading **failed** instead of drawing it as empty or zero. Both items come from one
+  app say when a reading **failed** instead of drawing it as empty or zero. Both items came from one
   rule the app keeps everywhere: a value that was not read is never drawn as 0, and the screen never
-  shows a value the form does not hold. `strct-chart` already keeps the first half —
-  `data: (number | null)[]`, with the line breaking at a gap. `strct-sparkline` takes
-  `input.required<number[]>()`, so `null` counts as 0 (a dip to a reading nobody made), `NaN` erases
-  the whole line, and leaving gaps out spaces the rest evenly so ten silent minutes vanish.
-  `StrctNumber.writeValue` clamps a model value into `[min, max]` and shows the bound without
-  telling the form, so a field reading a valid `500` can sit above the error "Enter a value from 1
-  to 500" — the operator cannot see what to change. Neither is a crash; each puts a number on the
-  screen that is not the number the app holds.
+  shows a value the form does not hold. Shipped in **7.30.0**: `strct-sparkline` (and
+  `strct-metric-tile`) take `(number | null)[]` and break the line at a gap, sharing one definition
+  of a gap with `strct-chart`; a lone reading is drawn as a dot. `StrctNumber.writeValue` no longer
+  clamps — the field shows what the form holds and reports a `min`/`max` error through
+  `NG_VALIDATORS` — and `aria-invalid` on a field's control has a single writer again, which is what
+  had been stripping the mark when a field error cleared. The pixel claims (a gap paints nothing, a
+  lone reading paints a dot) are held by a browser gate, because both come from CSS no spec sees.
 
 ### Closed on 2026-12-07, and moved to [`archive/`](archive/)
 
