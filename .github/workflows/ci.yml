@@ -223,6 +223,14 @@ jobs:
       # other at the inherited line box. 192 pointer reads plus 9 checks.
       - name: Assert every column is its own target and the ring reads
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/bar-interaction.mjs
+      # FR-89-01: a grid carries its row's type. Every claim here is a claim
+      # about `ng build` — a misspelt cell, a handler typed with the wrong row
+      # — so the gate compiles fixtures and reads the compiler's own
+      # diagnostics. Six compilations' worth of claims in two runs: on the
+      # previous commit the typed fixture collects 10 errors and `row.nmae`
+      # compiles clean.
+      - name: Assert the row type reaches the cells and the handlers
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/typed-rows.mjs
       # Weight carries rank, a field is a recess, severity rides on surface and
       # a card groups by tone — FR-67-04/05/06/08, read from the rendered page.
       # 19 of its 28 checks fail on 6.5.0.

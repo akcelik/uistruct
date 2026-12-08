@@ -92,3 +92,40 @@ describe('StrctTable cell context', () => {
     );
   });
 });
+
+// FR-89-01 — `strctCellOf` exists so that a projected template can be told the
+// grid's row type, and the request's promise is that nothing changes at run
+// time. The type half is `scripts/typed-rows.mjs`, which compiles fixtures and
+// reads the compiler's diagnostics; this half is the promise: an input the
+// component never reads must not change what is drawn.
+@Component({
+  imports: [StrctTable, StrctCellDef],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `
+    <strct-table [columns]="cols" [rows]="rows">
+      <ng-template strctCell="name" [strctCellOf]="rows" let-row let-value="value">
+        {{ value }}/{{ row.name }}
+      </ng-template>
+    </strct-table>
+  `,
+})
+class TypedHost {
+  readonly cols = [{ key: 'name', label: 'Name' }];
+  readonly rows: { name: string }[] = [{ name: 'sql-prd-01' }];
+}
+
+describe('StrctTable — the row type carrier', () => {
+  it('draws the same cell whether or not the template asks for the type', () => {
+    const typed = TestBed.createComponent(TypedHost);
+    typed.detectChanges();
+    expect(typed.nativeElement.querySelector('tbody td').textContent.trim()).toBe(
+      'sql-prd-01/sql-prd-01',
+    );
+
+    // The same template without the carrier, for the comparison.
+    const plain = TestBed.createComponent(HostComponent);
+    plain.componentInstance.rows = [{ name: 'sql-prd-01' }];
+    plain.detectChanges();
+    expect(plain.nativeElement.querySelector('tbody td').textContent.trim()).toBe('sql-prd-01');
+  });
+});

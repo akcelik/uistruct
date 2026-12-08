@@ -53,6 +53,14 @@ import {
 } from 'strct';
 import { DemoBlock, PageHeader } from '../ui/demo';
 
+/** A row type the way an app writes one: an interface, with no index signature. */
+interface ShowcaseVm {
+  id: string;
+  name: string;
+  memoryGb: number;
+  powered: boolean;
+}
+
 @Component({
   selector: 'app-data-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -405,6 +413,34 @@ import { DemoBlock, PageHeader } from '../ui/demo';
             </strct-stack>
           </ng-template>
         </strct-datagrid>
+      </div>
+    </app-demo>
+
+    <app-demo
+      anchor="datagrid-typed"
+      owner="datagrid"
+      heading="A grid that knows what its rows are"
+      description="FR-89-01. Bind [rows] to Vm[] and the compiler follows the type all the way out: (selectionChange) hands back Vm[], (rowActivate) a Vm, and a typed column's sortValue is asked about a Vm — no cast anywhere, and a handler typed with some other row stops the build. A projected template cannot see the grid's type, so [strctCellOf] carries it in, the way ngForOf does: with it, let-row is a Vm and row.nmae is a compile error; without it the row is unchecked exactly as before, so every template written against earlier versions still builds. Nothing changes at run time — this grid draws what the one above it draws."
+      code='<strct-datagrid [columns]="cols" [rows]="vms()" (selectionChange)="pick($event)">&#10;  <ng-template strctCell="name" [strctCellOf]="vms()" let-row> … row.name … </ng-template>&#10;</strct-datagrid>'
+    >
+      <div class="dg-wrap">
+        <strct-datagrid
+          style="width: 100%;"
+          [columns]="vmCols"
+          [rows]="vms()"
+          [rowId]="vmId"
+          [selection]="{ enabled: true }"
+          (selectionChange)="pickVms($event)"
+          (rowActivate)="openVm($event)"
+        >
+          <ng-template strctCell="name" [strctCellOf]="vms()" let-row>
+            <strct-badge [status]="row.powered ? 'success' : 'neutral'">{{ row.name }}</strct-badge>
+          </ng-template>
+          <ng-template strctCell="memoryGb" [strctCellOf]="vms()" let-row>
+            {{ row.memoryGb }} GB
+          </ng-template>
+        </strct-datagrid>
+        <span class="echo">{{ vmEcho() }}</span>
       </div>
     </app-demo>
 
@@ -1802,6 +1838,35 @@ mtu = 9000`;
 
   protected cpuStatus(v: number): 'accent' | 'warning' | 'critical' {
     return v >= 90 ? 'critical' : v >= 70 ? 'warning' : 'accent';
+  }
+
+  // FR-89-01. A plain interface — no index signature — is what an app's row
+  // type actually looks like, so it is what the demo binds.
+  protected readonly vms = signal<ShowcaseVm[]>([
+    { id: 'vm-01', name: 'sql-prd-01', memoryGb: 64, powered: true },
+    { id: 'vm-02', name: 'erp-app-01', memoryGb: 48, powered: true },
+    { id: 'vm-03', name: 'build-agent-7', memoryGb: 8, powered: false },
+  ]);
+  protected readonly vmCols: StrctDatagridColumn<ShowcaseVm>[] = [
+    { key: 'name', label: 'VM', sortable: true, sortValue: (row) => row.name },
+    {
+      key: 'memoryGb',
+      label: 'Memory',
+      sortable: true,
+      align: 'end',
+      comparator: (a, b) => a.memoryGb - b.memoryGb,
+    },
+  ];
+  protected readonly vmId = (row: ShowcaseVm) => row.id;
+  protected readonly vmEcho = signal('Nothing picked');
+  /** The parameter is `ShowcaseVm[]`, and no cast gets it there. */
+  protected pickVms(rows: ShowcaseVm[]): void {
+    this.vmEcho.set(
+      rows.length === 0 ? 'Nothing picked' : `Picked ${rows.map((r) => r.name).join(', ')}`,
+    );
+  }
+  protected openVm(row: ShowcaseVm): void {
+    this.vmEcho.set(`Opened ${row.name} (${row.memoryGb} GB)`);
   }
 
   /** Seeds [initialSelection] — the rows the picker opens with already checked. */

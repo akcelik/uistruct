@@ -19,19 +19,67 @@ export interface StrctColumn {
   width?: string;
 }
 
-/** Shorthand for a record-shaped table/datagrid row. */
+/**
+ * Shorthand for a record-shaped table/datagrid row, and the default row type
+ * everywhere a grid takes one.
+ *
+ * A grid's own `T` is constrained to `object`, not to this: an app's row type
+ * is usually an `interface`, and an interface has no index signature, so
+ * TypeScript does not consider it a `Record<string, unknown>`. Constraining
+ * `T` to this type would have made every consumer add `[key: string]:
+ * unknown` to every row interface before the grid would take it — measured
+ * against a plain `interface Vm`, which the constraint rejected (FR-89-01).
+ * Reads by key therefore go through a cast in one place per component.
+ */
 export type StrctRow = Record<string, unknown>;
 
-/** Context passed to a per-column cell template. */
-export interface StrctCellContext {
+/**
+ * The row type a grid *reports*: `T` once the consumer has stated one, and
+ * `StrctRow` while they have not.
+ *
+ * A grid's `T` is constrained to `object`, so that a plain interface — which
+ * has no index signature and is therefore not a `Record<string, unknown>` —
+ * can be a row. That also makes `object` the type TypeScript falls back to
+ * wherever the class is used as a value rather than in a template, as in
+ * `TestBed.createComponent(StrctDatagrid)`; and against `object`, every
+ * handler already written as `(rows: StrctRow[]) => …` stops compiling. That
+ * was 50 errors in this library's own specs, measured, and it would be the
+ * same arithmetic in any app's. So the one case where nobody stated a row
+ * type reports the type it always reported (FR-89-01).
+ */
+export type StrctRowOf<T> = object extends T ? StrctRow : T;
+
+/**
+ * `any` until the row type is asked for, `unknown` once it is. A cell's value
+ * cannot be derived from a string key, so in a typed template it is `unknown`
+ * and the template says what it is — but before `strctCellOf` this whole
+ * context was unchecked, and a template that never asked for types has to go
+ * on compiling: `[value]="value"` is in every app that has a progress bar in
+ * a cell. (`0 extends 1 & T` is the one thing that can tell `any` apart from
+ * every other type.)
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- that is the point
+type StrctCellValue<T> = 0 extends 1 & T ? any : unknown;
+
+// The parameter above is deliberately unconstrained. `any` passed to a
+// *constrained* parameter stops satisfying `0 extends 1 & T`, so the context
+// came out `unknown` and `[value]="value"` broke in every app that has a
+// progress bar in a cell — measured, after the constraint was tried.
+
+/**
+ * Context passed to a per-column cell template, carrying the grid's row type.
+ * `T` defaults to `StrctRow`, so a template that does not ask for the type
+ * reads `row['key']` exactly as before (FR-89-01).
+ */
+export interface StrctCellContext<T = StrctRow> {
   /** The row object — `let-row`. */
-  $implicit: StrctRow;
+  $implicit: T;
   /** The row object again, by name — so `let-row="row"` works too. Without it
    *  that spelling bound `undefined` silently, because `value` and `column`
    *  ARE named properties and `row` looked like one of them. */
-  row: StrctRow;
+  row: T;
   /** The raw value for this column (`row[column.key]`). */
-  value: unknown;
+  value: StrctCellValue<T>;
   /** The column definition. */
   column: StrctColumn;
 }
@@ -43,12 +91,44 @@ export interface StrctCellContext {
  *   <ng-template strctCell="status" let-row let-value="value">   (let-row="row" also works)
  *     <strct-badge [status]="row['success'] ? 'success' : 'critical'">{{ value }}</strct-badge>
  *   </ng-template>
+ *
+ * A projected template cannot see its grid's row type, so `strctCellOf`
+ * carries it in — the same trick `ngForOf` uses. Pass the row array the grid
+ * is bound to and `let-row` is that row type, misspelt properties and all:
+ *
+ *   <ng-template strctCell="name" [strctCellOf]="vms()" let-row>
+ *     {{ row.name }}          <!-- row.nmae fails `ng build` -->
+ *   </ng-template>
+ *
+ * Without it the row keeps the type it has always had — unchecked — so every
+ * template written before this compiles untouched, `let-row` with a dot and
+ * all. The type arrives only when the template asks for it. That is what the
+ * `any` default below is for: narrowing it would reject templates that
+ * compile today, which is the one thing this must not do.
  */
 @Directive({ selector: '[strctCell]' })
-export class StrctCellDef {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see the note above
+export class StrctCellDef<T = any> {
   /** Key. */
   readonly key = input.required<string>({ alias: 'strctCell' });
-  readonly template = inject<TemplateRef<StrctCellContext>>(TemplateRef);
+  /**
+   * The rows this cell belongs to. Nothing reads the value — it is here so
+   * the template type checker can infer the row type from the same array the
+   * grid is bound to.
+   */
+  readonly of = input<readonly T[] | null>(null, { alias: 'strctCellOf' });
+  readonly template = inject<TemplateRef<StrctCellContext<T>>>(TemplateRef);
+
+  /** Narrows `let-row` to the inferred row type. */
+  /* eslint-disable @typescript-eslint/no-unused-vars -- a context guard's
+     parameters are read by the template type checker, not by its body. */
+  static ngTemplateContextGuard<T>(
+    _def: StrctCellDef<T>,
+    _ctx: unknown,
+  ): _ctx is StrctCellContext<T> {
+    return true;
+  }
+  /* eslint-enable @typescript-eslint/no-unused-vars */
 }
 
 /**
@@ -93,12 +173,12 @@ export class StrctCellDef {
                       [ngTemplateOutletContext]="{
                         $implicit: row,
                         row,
-                        value: row[col.key],
+                        value: cellOf(row, col.key),
                         column: col,
                       }"
                     />
                   } @else {
-                    {{ row[col.key] }}
+                    {{ cellOf(row, col.key) }}
                   }
                 </td>
               }
@@ -211,11 +291,15 @@ export class StrctCellDef {
     `,
   ],
 })
-export class StrctTable {
+export class StrctTable<T extends object = object> {
   /** Column definitions. */
   readonly columns = input.required<StrctColumn[]>();
-  /** Data rows. */
-  readonly rows = input.required<StrctRow[]>();
+  /** Data rows. Their type reaches the cell templates through `strctCellOf`. */
+  readonly rows = input.required<StrctRowOf<T>[], T[]>({
+    // See `StrctDatagrid.rows`: `T[]` drives the inference, the reported type
+    // is what everything else speaks.
+    transform: (rows) => rows as unknown as StrctRowOf<T>[],
+  });
   /** Enable zebra-striping. */
   readonly striped = input(false, { transform: booleanAttribute });
   /** Highlight rows on hover. */
@@ -229,12 +313,18 @@ export class StrctTable {
 
   private readonly cellDefs = contentChildren(StrctCellDef);
   private readonly cellMap = computed(() => {
-    const m = new Map<string, TemplateRef<StrctCellContext>>();
-    for (const d of this.cellDefs()) m.set(d.key(), d.template);
+    const m = new Map<string, TemplateRef<StrctCellContext<StrctRowOf<T>>>>();
+    for (const d of this.cellDefs())
+      m.set(d.key(), d.template as TemplateRef<StrctCellContext<StrctRowOf<T>>>);
     return m;
   });
 
-  protected cellTemplate(key: string): TemplateRef<StrctCellContext> | null {
+  /** One key off a row. A cast in one place — see {@link StrctRow}. */
+  protected cellOf(row: StrctRowOf<T>, key: string): unknown {
+    return (row as StrctRow)[key];
+  }
+
+  protected cellTemplate(key: string): TemplateRef<StrctCellContext<StrctRowOf<T>>> | null {
     return this.cellMap().get(key) ?? null;
   }
 }

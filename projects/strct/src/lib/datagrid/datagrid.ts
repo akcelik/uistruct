@@ -36,7 +36,7 @@ import { StrctSpinner } from '../spinner/spinner';
 import { StrctEmptyState } from '../empty-state/empty-state';
 import { StrctNumber } from '../number/number';
 import { StrctButton, StrctButtonGroup } from '../button/button';
-import { StrctCellContext, StrctCellDef, StrctRow } from '../table/table';
+import { StrctCellContext, StrctCellDef, StrctRow, StrctRowOf } from '../table/table';
 import { StrctMenuItem, StrctMenuService } from '../context-menu/menu';
 import { StrctOverlay } from '../overlay/overlay';
 import { focusFirstIn, restoreFocus } from '../overlay/focus';
@@ -120,8 +120,8 @@ export class StrctGroupHeaderDef {
 }
 
 /** One rendered tbody item: a data row, or a group header. */
-interface DgItem {
-  row?: StrctRow;
+interface DgItem<T extends object = StrctRow> {
+  row?: T;
   group?: {
     key: unknown;
     label: string;
@@ -154,13 +154,46 @@ function utilFloor(key: string): number {
 /** Fallback width for a sticky column without an explicit px width. */
 const STICKY_FALLBACK_W = 120;
 
+/** Context of the row-detail template: the row, twice over. */
+export interface StrctRowDetailContext<T = StrctRow> {
+  /** `let-row`. */
+  $implicit: T;
+  /** `let-row="row"`. */
+  row: T;
+}
+
 /**
  * Marks the expandable-row detail template. The row is the template's implicit
  * context (`let-row`, or `let-row="row"`): `<ng-template strctRowDetail let-row> … {{ row['name'] }} … </ng-template>`.
+ *
+ * As with `strctCell`, a projected template cannot see its grid's row type;
+ * `strctRowDetailOf` carries it in, and without it the row keeps the
+ * unchecked type it has always had:
+ *
+ *   <ng-template strctRowDetail [strctRowDetailOf]="vms()" let-row>
+ *     {{ row.name }}
+ *   </ng-template>
  */
 @Directive({ selector: '[strctRowDetail]' })
-export class StrctRowDetailDef {
-  readonly template = inject(TemplateRef);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see StrctCellDef
+export class StrctRowDetailDef<T = any> {
+  /**
+   * The rows this detail belongs to. Nothing reads the value — it is here so
+   * the template type checker can infer the row type.
+   */
+  readonly of = input<readonly T[] | null>(null, { alias: 'strctRowDetailOf' });
+  readonly template = inject<TemplateRef<StrctRowDetailContext<T>>>(TemplateRef);
+
+  /** Narrows `let-row` to the inferred row type. */
+  /* eslint-disable @typescript-eslint/no-unused-vars -- a context guard's
+     parameters are read by the template type checker, not by its body. */
+  static ngTemplateContextGuard<T>(
+    _def: StrctRowDetailDef<T>,
+    _ctx: unknown,
+  ): _ctx is StrctRowDetailContext<T> {
+    return true;
+  }
+  /* eslint-enable @typescript-eslint/no-unused-vars */
 }
 
 /** Muted note inside the action bar, before the buttons. */
@@ -238,11 +271,27 @@ export function provideStrctDatagridDefaults(defaults: StrctDatagridDefaults): P
   },
   styleUrl: './datagrid.css',
 })
-export class StrctDatagrid {
+/**
+ * `T` is the row type. It defaults to `object` rather than to `StrctRow`
+ * on purpose: `object` is also the type TypeScript falls back to where the
+ * class is used as a value instead of in a template
+ * (`TestBed.createComponent(StrctDatagrid)`), so a bare `StrctDatagrid`
+ * written by hand and one inferred there are the same type. What the grid
+ * *reports* in that case is `StrctRow`, exactly as before — see
+ * {@link StrctRowOf}.
+ */
+export class StrctDatagrid<T extends object = object> {
   /** Column definitions. */
-  readonly columns = input.required<StrctDatagridColumn[]>();
+  readonly columns = input.required<StrctDatagridColumn<StrctRowOf<T>>[]>();
   /** Data rows. */
-  readonly rows = input.required<StrctRow[]>();
+  readonly rows = input.required<StrctRowOf<T>[], T[]>({
+    // The write type is `T[]`, because this binding is the one the template
+    // type checker infers the row type *from*, and inference cannot see
+    // through a conditional type. The read type is what everything else
+    // speaks, so that `grid.rows()` reads back as it always did. The
+    // transform is identity: the array is the consumer's own.
+    transform: (rows) => rows as unknown as StrctRowOf<T>[],
+  });
   /** Expand a row in place to reveal its detail template below it. */
   readonly expandable = input(false, { transform: booleanAttribute });
   /** Collapse the grid to a single column and open a side detail pane for the
@@ -322,7 +371,7 @@ export class StrctDatagrid {
    * data so selection, expansion and the active detail row survive re-fetches
    * that replace the row objects. Defaults to object identity.
    */
-  readonly rowId = input<StrctRowId | null>(null);
+  readonly rowId = input<StrctRowId<StrctRowOf<T>> | null>(null);
   /**
    * How many rows a user may pick. `selectable` remains the boolean for
    * `multiple`, so nothing changes for a grid that already uses it; picking
@@ -352,7 +401,7 @@ export class StrctDatagrid {
    * column with a vertical-dots (kebab) button that opens this row's menu.
    *   [rowActions]="(row) => [{ label: 'Open', action: () => open(row) }, …]"
    */
-  readonly rowActions = input<((row: StrctRow) => StrctMenuItem[]) | null>(null);
+  readonly rowActions = input<((row: StrctRowOf<T>) => StrctMenuItem[]) | null>(null);
   /**
    * Seed the row selection. Each value is a row id (matching {@link rowId}); the
    * grid checks those rows when this input is set or changes. Requires
@@ -463,21 +512,21 @@ export class StrctDatagrid {
    * The row was opened: a double-click, or Enter on the focused row in grid
    * mode. Selection is "which rows do I mean"; activation is "go".
    */
-  readonly rowActivate = output<StrctRow>();
+  readonly rowActivate = output<StrctRowOf<T>>();
   /** Emitted when the selection changes. */
-  readonly selectionChange = output<StrctRow[]>();
+  readonly selectionChange = output<StrctRowOf<T>[]>();
   /** Emitted when the refresh button is clicked. */
   readonly syncChange = output<void>();
   /** Emitted when a row's action-menu item is chosen. */
-  readonly rowAction = output<{ row: StrctRow; item: StrctMenuItem }>();
+  readonly rowAction = output<{ row: StrctRowOf<T>; item: StrctMenuItem }>();
   /** Server-side data request (lazy mode): load this page / sort and set `rows`. */
   readonly lazyLoad = output<StrctDatagridLazyState>();
   /** An editable cell was committed (Enter / blur, or choosing in a `select`
    *  editor). The grid does not mutate rows — apply the value to your data and
    *  pass the updated array back in. */
   readonly cellEdit = output<{
-    row: StrctRow;
-    column: StrctDatagridColumn;
+    row: StrctRowOf<T>;
+    column: StrctDatagridColumn<StrctRowOf<T>>;
     /** The committed value as text — what a `text` editor produces. */
     value: string;
     /**
@@ -635,7 +684,7 @@ export class StrctDatagrid {
   }
 
   /** How rows are picked — replaces six flat inputs. */
-  readonly selectionCfg = input<StrctDatagridSelection>({}, { alias: 'selection' });
+  readonly selectionCfg = input<StrctDatagridSelection<StrctRowOf<T>>>({}, { alias: 'selection' });
   /** The detail pane — replaces three. `[pane]` on its own turns it on. */
   readonly paneInput = input<boolean | StrctDatagridPane, boolean | '' | StrctDatagridPane>(false, {
     alias: 'pane',
@@ -759,8 +808,9 @@ export class StrctDatagrid {
   protected readonly actionBarCaptionDef = contentChild(StrctDatagridActionBarCaption);
   private readonly cellDefs = contentChildren(StrctCellDef);
   private readonly cellMap = computed(() => {
-    const m = new Map<string, TemplateRef<StrctCellContext>>();
-    for (const d of this.cellDefs()) m.set(d.key(), d.template);
+    const m = new Map<string, TemplateRef<StrctCellContext<StrctRowOf<T>>>>();
+    for (const d of this.cellDefs())
+      m.set(d.key(), d.template as TemplateRef<StrctCellContext<StrctRowOf<T>>>);
     return m;
   });
 
@@ -846,7 +896,7 @@ export class StrctDatagrid {
    * (BUG-62-01) — and the table may then be wider than its container, which
    * is the one case where it scrolls, because an operator asked for it.
    */
-  protected headerWidth(col: StrctDatagridColumn): string | null {
+  protected headerWidth(col: StrctDatagridColumn<StrctRowOf<T>>): string | null {
     const dragged = this.columnWidths().get(col.key);
     if (dragged != null) return `${dragged}px`;
     if (this.anyDragged()) {
@@ -1076,7 +1126,7 @@ export class StrctDatagrid {
     const order = this.columnOrder();
     if (!order?.length) return cols;
     const byKey = new Map(cols.map((c) => [c.key, c]));
-    const out: StrctDatagridColumn[] = [];
+    const out: StrctDatagridColumn<StrctRowOf<T>>[] = [];
     for (const key of order) {
       const c = byKey.get(key);
       if (c) {
@@ -1146,7 +1196,7 @@ export class StrctDatagrid {
     this.collapsedGroups.set([...next]);
   }
   /** What tbody renders: plain (virtual/paged) rows, or groups + their rows. */
-  protected readonly displayItems = computed<DgItem[]>(() => {
+  protected readonly displayItems = computed<DgItem<StrctRowOf<T>>[]>(() => {
     const g = this.groupBy();
     if (g && this.virtual() && typeof ngDevMode !== 'undefined' && ngDevMode) {
       // Grouping and virtual scrolling cannot both be honoured: the window is
@@ -1161,9 +1211,9 @@ export class StrctDatagrid {
       );
     }
     if (!g || this.virtual()) return this.renderRows().map((row) => ({ row }));
-    const map = new Map<unknown, StrctRow[]>();
+    const map = new Map<unknown, StrctRowOf<T>[]>();
     for (const row of this.sorted()) {
-      const key = row[g];
+      const key = this.cellOf(row, g);
       const bucket = map.get(key);
       if (bucket) bucket.push(row);
       else map.set(key, [row]);
@@ -1178,7 +1228,7 @@ export class StrctDatagrid {
       ...[...map.keys()].filter((k) => !byValue.has(k)),
     ];
     const collapsedSet = this.collapsedSet();
-    const out: DgItem[] = [];
+    const out: DgItem<StrctRowOf<T>>[] = [];
     for (const key of order) {
       const rows = map.get(key) ?? [];
       const def = byValue.get(key);
@@ -1199,7 +1249,7 @@ export class StrctDatagrid {
     }
     return out;
   });
-  protected itemKey(it: DgItem): unknown {
+  protected itemKey(it: DgItem<StrctRowOf<T>>): unknown {
     return it.group ? `strct-group:${String(it.group.key)}` : this.rowKey(it.row!);
   }
 
@@ -1350,17 +1400,17 @@ export class StrctDatagrid {
 
   // ── Tree-grid state ────────────────────────────────────────────
   private readonly expandedTree = signal<Set<unknown>>(new Set());
-  protected treeDepth(row: StrctRow): number {
+  protected treeDepth(row: StrctRowOf<T>): number {
     return this.treeFlat().meta.get(this.rowKey(row))?.depth ?? 0;
   }
-  protected treeHasChildren(row: StrctRow): boolean {
+  protected treeHasChildren(row: StrctRowOf<T>): boolean {
     return this.treeFlat().meta.get(this.rowKey(row))?.hasChildren ?? false;
   }
-  protected treeExpanded(row: StrctRow): boolean {
+  protected treeExpanded(row: StrctRowOf<T>): boolean {
     return this.treeFlat().meta.get(this.rowKey(row))?.expanded ?? false;
   }
   /** Expand / collapse one tree row. */
-  toggleTreeRow(row: StrctRow): void {
+  toggleTreeRow(row: StrctRowOf<T>): void {
     const key = this.rowKey(row);
     const next = new Set(this.expandedTree());
     if (next.has(key)) next.delete(key);
@@ -1377,7 +1427,7 @@ export class StrctDatagrid {
   /** Roving-tabindex target (row key); defaults to the first rendered row. */
   private readonly activeTreeRow = signal<unknown>(null);
 
-  protected treeRowTabindex(row: StrctRow): number {
+  protected treeRowTabindex(row: StrctRowOf<T>): number {
     const rows = this.renderRows();
     if (!rows.length) return -1;
     const active = this.activeTreeRow();
@@ -1386,7 +1436,7 @@ export class StrctDatagrid {
     return current === this.rowKey(row) ? 0 : -1;
   }
 
-  protected onTreeRowKeydown(row: StrctRow, event: KeyboardEvent): void {
+  protected onTreeRowKeydown(row: StrctRowOf<T>, event: KeyboardEvent): void {
     // Text inputs (cell editing, the selection checkbox) own their arrow keys.
     if ((event.target as HTMLElement | null)?.tagName === 'INPUT') return;
     const rows = this.renderRows();
@@ -1424,7 +1474,7 @@ export class StrctDatagrid {
   /** The row the grid's single tab stop is on. */
   private readonly cursorRow = signal<unknown>(null);
 
-  protected gridRowTabindex(row: StrctRow): number {
+  protected gridRowTabindex(row: StrctRowOf<T>): number {
     const rows = this.renderRows();
     if (!rows.length) return -1;
     const cursor = this.cursorRow();
@@ -1442,7 +1492,7 @@ export class StrctDatagrid {
     ].filter((el) => el.tagName !== 'TR');
   }
 
-  protected onGridRowKeydown(row: StrctRow, event: KeyboardEvent): void {
+  protected onGridRowKeydown(row: StrctRowOf<T>, event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null;
     const rowEl = (target?.closest('tr') ?? null) as HTMLElement | null;
     const onRow = target?.tagName === 'TR';
@@ -1532,7 +1582,7 @@ export class StrctDatagrid {
    * pane where there is one — a row click that shows the row is what every
    * console does — and always tells the consumer.
    */
-  protected onRowActivate(row: StrctRow): void {
+  protected onRowActivate(row: StrctRowOf<T>): void {
     if (this.lockedReason(row) !== null) return;
     if (this.canDetail()) this.openDetail(row);
     this.rowActivate.emit(row);
@@ -1556,7 +1606,7 @@ export class StrctDatagrid {
   private readonly zone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly editing = signal<{ rowKey: unknown; colKey: string } | null>(null);
-  protected isEditingCell(row: StrctRow, col: StrctDatagridColumn): boolean {
+  protected isEditingCell(row: StrctRowOf<T>, col: StrctDatagridColumn<StrctRowOf<T>>): boolean {
     const e = this.editing();
     return !!e && e.rowKey === this.rowKey(row) && e.colKey === col.key;
   }
@@ -1576,15 +1626,16 @@ export class StrctDatagrid {
    */
   protected readonly editHintId = `strct-dg-edithint-${++datagridCounter}`;
   /** The cell that currently holds the grid's editable-cell tab stop. */
-  private readonly activeEditCell = signal<{ row: StrctRow; col: StrctDatagridColumn } | null>(
-    null,
-  );
+  private readonly activeEditCell = signal<{
+    row: StrctRowOf<T>;
+    col: StrctDatagridColumn<StrctRowOf<T>>;
+  } | null>(null);
   private readonly editableColumns = computed(() =>
     this.visibleColumns().filter((c) => c.editable),
   );
   protected readonly hasEditableColumn = computed(() => this.editableColumns().length > 0);
 
-  protected editCellTabindex(row: StrctRow, col: StrctDatagridColumn): number {
+  protected editCellTabindex(row: StrctRowOf<T>, col: StrctDatagridColumn<StrctRowOf<T>>): number {
     const active = this.activeEditCell();
     if (active) {
       const rows = this.renderRows();
@@ -1600,7 +1651,7 @@ export class StrctDatagrid {
       : -1;
   }
 
-  protected onEditCellFocus(row: StrctRow, col: StrctDatagridColumn): void {
+  protected onEditCellFocus(row: StrctRowOf<T>, col: StrctDatagridColumn<StrctRowOf<T>>): void {
     this.activeEditCell.set({ row, col });
   }
 
@@ -1625,7 +1676,11 @@ export class StrctDatagrid {
   }
 
   /** Commit whatever the open editor holds, by the kind of editor it is. */
-  private commitOpenEditor(row: StrctRow, col: StrctDatagridColumn, event: Event): void {
+  private commitOpenEditor(
+    row: StrctRowOf<T>,
+    col: StrctDatagridColumn<StrctRowOf<T>>,
+    event: Event,
+  ): void {
     switch (col.editor ?? 'text') {
       case 'number':
         this.commitDraft(row, col, event);
@@ -1639,7 +1694,11 @@ export class StrctDatagrid {
     }
   }
 
-  protected onEditCellKeydown(row: StrctRow, col: StrctDatagridColumn, event: KeyboardEvent): void {
+  protected onEditCellKeydown(
+    row: StrctRowOf<T>,
+    col: StrctDatagridColumn<StrctRowOf<T>>,
+    event: KeyboardEvent,
+  ): void {
     const cell = event.currentTarget as HTMLElement;
     if (this.isEditingCell(row, col)) {
       // Enter and Escape belong to the editor; only Tab is the grid's.
@@ -1679,14 +1738,17 @@ export class StrctDatagrid {
   }
 
   /** A column's choices, asked per row when the column gives a function. */
-  protected editorOptionsFor(row: StrctRow, col: StrctDatagridColumn): StrctOption[] {
+  protected editorOptionsFor(
+    row: StrctRowOf<T>,
+    col: StrctDatagridColumn<StrctRowOf<T>>,
+  ): StrctOption[] {
     const opts = col.editorOptions;
     return typeof opts === 'function' ? opts(row) : (opts ?? []);
   }
 
-  protected startEdit(row: StrctRow, col: StrctDatagridColumn): void {
+  protected startEdit(row: StrctRowOf<T>, col: StrctDatagridColumn<StrctRowOf<T>>): void {
     this.editing.set({ rowKey: this.rowKey(row), colKey: col.key });
-    this.editDraft.set(row[col.key]);
+    this.editDraft.set(this.cellOf(row, col.key));
     setTimeout(() => {
       const editor = this.hostRef.nativeElement.querySelector<HTMLElement>(
         '.strct-dg__editinput, .strct-dg__editselect, .strct-dg__editnumber',
@@ -1708,26 +1770,30 @@ export class StrctDatagrid {
   protected readonly captionId = `strct-dg-caption-${++datagridCounter}`;
 
   /** Whether a cell has nothing to show and the column says what to show then. */
-  protected isBlank(row: StrctRow, col: StrctDatagridColumn): boolean {
+  protected isBlank(row: StrctRowOf<T>, col: StrctDatagridColumn<StrctRowOf<T>>): boolean {
     if (!col.emptyText) return false;
-    const v = row[col.key];
+    const v = this.cellOf(row, col.key);
     return v === null || v === undefined || v === '';
   }
 
   /** A select column reads as its option's label, not as the stored value. */
-  protected displayValue(row: StrctRow, col: StrctDatagridColumn): unknown {
-    const raw = row[col.key];
+  protected displayValue(row: StrctRowOf<T>, col: StrctDatagridColumn<StrctRowOf<T>>): unknown {
+    const raw = this.cellOf(row, col.key);
     if (col.editor !== 'select') return raw;
     // Per-row options: this row's own choices decide what its value reads as.
     return this.editorOptionsFor(row, col).find((o) => o.value === raw)?.label ?? raw;
   }
 
   /** Close the editor and emit `cellEdit` when the value actually changed. */
-  protected commitValue(row: StrctRow, col: StrctDatagridColumn, raw: unknown): void {
+  protected commitValue(
+    row: StrctRowOf<T>,
+    col: StrctDatagridColumn<StrctRowOf<T>>,
+    raw: unknown,
+  ): void {
     if (!this.isEditingCell(row, col)) return;
     this.editing.set(null);
     const value = this.clampToColumn(col, raw);
-    const previous = row[col.key];
+    const previous = this.cellOf(row, col.key);
     if (previous === value) return;
     this.cellEdit.emit({
       row,
@@ -1739,7 +1805,11 @@ export class StrctDatagrid {
   }
 
   /** Enter / blur on a typed editor commits what it currently holds. */
-  protected commitDraft(row: StrctRow, col: StrctDatagridColumn, event?: Event): void {
+  protected commitDraft(
+    row: StrctRowOf<T>,
+    col: StrctDatagridColumn<StrctRowOf<T>>,
+    event?: Event,
+  ): void {
     event?.stopPropagation();
     this.commitValue(row, col, this.editDraft());
     if (event && event.type !== 'focusout') this.refocusCell(event.target);
@@ -1750,7 +1820,7 @@ export class StrctDatagrid {
    * holds, and `strct-number` only clamps on blur, so the grid clamps here
    * rather than letting an out-of-range value reach `cellEdit`.
    */
-  private clampToColumn(col: StrctDatagridColumn, value: unknown): unknown {
+  private clampToColumn(col: StrctDatagridColumn<StrctRowOf<T>>, value: unknown): unknown {
     if (col.editor !== 'number' || typeof value !== 'number' || !Number.isFinite(value))
       return value;
     const min = col.editorMin;
@@ -1765,18 +1835,26 @@ export class StrctDatagrid {
    * A number editor is a field between two stepper buttons, so focus moves
    * inside it — only a move that actually leaves the editor is a blur.
    */
-  protected commitOnLeave(row: StrctRow, col: StrctDatagridColumn, event: FocusEvent): void {
+  protected commitOnLeave(
+    row: StrctRowOf<T>,
+    col: StrctDatagridColumn<StrctRowOf<T>>,
+    event: FocusEvent,
+  ): void {
     const editor = event.currentTarget as HTMLElement;
     const next = event.relatedTarget;
     if (next instanceof Node && editor.contains(next)) return;
     this.commitDraft(row, col, event);
   }
-  protected commitEdit(row: StrctRow, col: StrctDatagridColumn, event: Event): void {
+  protected commitEdit(
+    row: StrctRowOf<T>,
+    col: StrctDatagridColumn<StrctRowOf<T>>,
+    event: Event,
+  ): void {
     if (!this.isEditingCell(row, col)) return; // Escape/Enter already closed it
     const value = (event.target as HTMLInputElement).value;
     this.editing.set(null);
     if (event.type !== 'blur') this.refocusCell(event.target);
-    const previous = row[col.key];
+    const previous = this.cellOf(row, col.key);
     if (String(previous ?? '') !== value)
       this.cellEdit.emit({ row, column: col, value, typedValue: value, previous });
   }
@@ -1814,24 +1892,24 @@ export class StrctDatagrid {
 
   private readonly quickTerm = computed(() => this.quickFilter().trim().toLowerCase());
 
-  private matchesQuick(row: StrctRow): boolean {
+  private matchesQuick(row: StrctRowOf<T>): boolean {
     const term = this.quickTerm();
     if (!term) return true;
     const fields = this.quickFilterFields() ?? this.columns().map((c) => c.key);
     return fields.some((key) =>
-      String(row[key] ?? '')
+      String(this.cellOf(row, key) ?? '')
         .toLowerCase()
         .includes(term),
     );
   }
 
-  private matchesFilters(row: StrctRow): boolean {
+  private matchesFilters(row: StrctRowOf<T>): boolean {
     return (
       this.matchesQuick(row) &&
       this.activeFilters().every(([key, v]) =>
         Array.isArray(v)
-          ? v.some((opt) => opt === row[key])
-          : String(row[key] ?? '')
+          ? v.some((opt) => opt === this.cellOf(row, key))
+          : String(this.cellOf(row, key) ?? '')
               .toLowerCase()
               .includes(String(v).trim().toLowerCase()),
       )
@@ -1852,23 +1930,24 @@ export class StrctDatagrid {
 
   /** Tree mode: flattened visible rows + per-row depth/children/expanded meta. */
   private readonly treeFlat = computed<{
-    rows: StrctRow[];
+    rows: StrctRowOf<T>[];
     meta: Map<unknown, { depth: number; hasChildren: boolean; expanded: boolean }>;
   }>(() => {
     const ck = this.childrenKey()!;
     const { key, dir } = this.sort();
     const sign = dir === 'asc' ? 1 : -1;
-    const sortRows = (rs: StrctRow[]) => {
+    const sortRows = (rs: StrctRowOf<T>[]) => {
       const c = [...rs];
       if (key) c.sort((a, b) => this.compareRows(a, b, key, sign));
       return c;
     };
     const filtering = this.activeFilters().length > 0 || this.quickTerm() !== '';
-    const kidsOf = (r: StrctRow) => (r[ck] as StrctRow[] | undefined) ?? [];
-    const survives = (r: StrctRow): boolean => this.matchesFilters(r) || kidsOf(r).some(survives);
+    const kidsOf = (r: StrctRowOf<T>) => (this.cellOf(r, ck) as StrctRowOf<T>[] | undefined) ?? [];
+    const survives = (r: StrctRowOf<T>): boolean =>
+      this.matchesFilters(r) || kidsOf(r).some(survives);
     const meta = new Map<unknown, { depth: number; hasChildren: boolean; expanded: boolean }>();
-    const rowsOut: StrctRow[] = [];
-    const walk = (rs: StrctRow[], depth: number) => {
+    const rowsOut: StrctRowOf<T>[] = [];
+    const walk = (rs: StrctRowOf<T>[], depth: number) => {
       for (const r of sortRows(rs)) {
         const kids = filtering ? kidsOf(r).filter(survives) : kidsOf(r);
         // Filtering force-expands so matches are never hidden under a fold.
@@ -2015,7 +2094,7 @@ export class StrctDatagrid {
   }
 
   /** 1 is the header row, so data rows start at 2. */
-  protected ariaRowIndex(row: StrctRow): number | null {
+  protected ariaRowIndex(row: StrctRowOf<T>): number | null {
     if (this.ariaRowCount() === null) return null;
     const offset = this.virtual() ? this.vRange().start : 0;
     const at = this.renderRows().indexOf(row);
@@ -2051,7 +2130,7 @@ export class StrctDatagrid {
     return x;
   }
   /** Effective px width of a column (resize override → declared px → fallback). */
-  private colPx(col: StrctDatagridColumn): number {
+  private colPx(col: StrctDatagridColumn<StrctRowOf<T>>): number {
     const resized = this.columnWidths().get(col.key);
     if (resized != null) return resized;
     const m = /^(\d+(?:\.\d+)?)px$/.exec(col.width ?? '');
@@ -2072,7 +2151,7 @@ export class StrctDatagrid {
   protected stickyLeft(key: string): number | null {
     return this.stickyOffsets().get(key) ?? null;
   }
-  protected isSticky(col: StrctDatagridColumn): boolean {
+  protected isSticky(col: StrctDatagridColumn<StrctRowOf<T>>): boolean {
     return !!col.sticky && this.stickyActive();
   }
   /** The last frozen column carries the edge shadow. */
@@ -2104,8 +2183,8 @@ export class StrctDatagrid {
 
   /** Dev-mode check that row identities can do their job (see util/dev-warn). */
   private diagnoseIdentity(
-    rowId: StrctRowId | null,
-    rows: readonly StrctRow[],
+    rowId: StrctRowId<StrctRowOf<T>> | null,
+    rows: readonly StrctRowOf<T>[],
     init: readonly unknown[] | null,
     lazy: boolean,
   ): void {
@@ -2119,7 +2198,7 @@ export class StrctDatagrid {
       const dupes = new Set<unknown>();
       let unresolved = 0;
       for (const r of rows) {
-        const raw = typeof rowId === 'function' ? rowId(r) : r[rowId];
+        const raw = typeof rowId === 'function' ? rowId(r) : this.cellOf(r, rowId);
         if (raw == null) unresolved++;
         else if (seen.has(raw)) dupes.add(raw);
         else seen.add(raw);
@@ -2191,7 +2270,7 @@ export class StrctDatagrid {
    * locked candidate is still worth reading — and stays reachable, so the
    * reason can be read.
    */
-  lockedReason(row: StrctRow): string | null {
+  lockedReason(row: StrctRowOf<T>): string | null {
     const fn = this.rowSelectable();
     if (!fn) return null;
     const verdict = fn(row);
@@ -2200,7 +2279,7 @@ export class StrctDatagrid {
   }
 
   /** Click anywhere on the row picks it, in single mode only. */
-  protected onRowPick(row: StrctRow): void {
+  protected onRowPick(row: StrctRowOf<T>): void {
     if (this.gridMode()) {
       // The cursor follows the pointer, or Tab would return to a row the user
       // has not looked at since.
@@ -2213,7 +2292,7 @@ export class StrctDatagrid {
   }
 
   /** Pick exactly this row. `selectionChange` still fires, with one element. */
-  selectSingle(row: StrctRow): void {
+  selectSingle(row: StrctRowOf<T>): void {
     if (this.mode() !== 'single' || this.lockedReason(row) !== null) return;
     const id = this.idOf(row);
     this.selectedId.set(id);
@@ -2221,10 +2300,10 @@ export class StrctDatagrid {
   }
 
   /** Rows of one group that are actually pickable. */
-  private groupRows(key: unknown): StrctRow[] {
+  private groupRows(key: unknown): StrctRowOf<T>[] {
     const g = this.groupBy();
     if (!g) return [];
-    return this.sorted().filter((r) => r[g] === key && this.lockedReason(r) === null);
+    return this.sorted().filter((r) => this.cellOf(r, g) === key && this.lockedReason(r) === null);
   }
   protected groupAllSelected(key: unknown): boolean {
     const rows = this.groupRows(key);
@@ -2246,10 +2325,10 @@ export class StrctDatagrid {
 
   /** Resolve a row's stable identity: its `rowId` value, or the row object
    *  itself when there is no `rowId` or it resolves to null/undefined. */
-  private idOf(row: StrctRow): unknown {
+  private idOf(row: StrctRowOf<T>): unknown {
     const id = this.rowId();
     if (id == null) return row;
-    const resolved = typeof id === 'function' ? id(row) : row[id];
+    const resolved = typeof id === 'function' ? id(row) : this.cellOf(row, id);
     // An unresolvable id must not collapse rows onto one another: a Set holds
     // `undefined` once, so every row missing the field would share one
     // identity — select one, select them all. `??`, not `||`: 0 and '' are
@@ -2257,11 +2336,16 @@ export class StrctDatagrid {
     return resolved ?? row;
   }
 
-  protected rowKey(row: StrctRow): unknown {
+  protected rowKey(row: StrctRowOf<T>): unknown {
     return this.idOf(row);
   }
 
-  protected cellTemplate(key: string): TemplateRef<StrctCellContext> | null {
+  /** One key off a row. A cast in one place — see {@link StrctRow}. */
+  protected cellOf(row: StrctRowOf<T>, key: string): unknown {
+    return (row as StrctRow)[key];
+  }
+
+  protected cellTemplate(key: string): TemplateRef<StrctCellContext<StrctRowOf<T>>> | null {
     return this.cellMap().get(key) ?? null;
   }
 
@@ -2607,7 +2691,7 @@ export class StrctDatagrid {
    * rather than seeding `columnState` and reaching into the library's storage
    * key to keep from overriding what the operator chose.
    */
-  private applyDeclaredHidden(cols: readonly StrctDatagridColumn[]): void {
+  private applyDeclaredHidden(cols: readonly StrctDatagridColumn<StrctRowOf<T>>[]): void {
     if (this.declaredHiddenApplied || this.hiddenDecidedByState) return;
     this.declaredHiddenApplied = true;
     const declared = cols.filter((c) => c.hidden).map((c) => c.key);
@@ -2644,8 +2728,8 @@ export class StrctDatagrid {
    * value. A templated cell shows "2 h 15 m" and stored 8100; without this the
    * export carries the seconds, an enum code or a bare `true`.
    */
-  private exportValueOf(row: StrctRow, col: StrctDatagridColumn): unknown {
-    return col.exportValue ? col.exportValue(row) : row[col.key];
+  private exportValueOf(row: StrctRowOf<T>, col: StrctDatagridColumn<StrctRowOf<T>>): unknown {
+    return col.exportValue ? col.exportValue(row) : this.cellOf(row, col.key);
   }
 
   /**
@@ -2703,7 +2787,7 @@ export class StrctDatagrid {
   }
 
   /** One tab stop for the list while a pane can be opened from it. */
-  protected paneRowTabindex(row: StrctRow): number {
+  protected paneRowTabindex(row: StrctRowOf<T>): number {
     const rows = this.renderRows();
     if (!rows.length) return -1;
     const active = this.activeRow();
@@ -2716,7 +2800,7 @@ export class StrctDatagrid {
    * the row's pane, the arrows move the active row while it is open, and
    * Escape closes the pane and leaves focus on the row it came from.
    */
-  protected onPaneRowKeydown(row: StrctRow, event: KeyboardEvent): void {
+  protected onPaneRowKeydown(row: StrctRowOf<T>, event: KeyboardEvent): void {
     if (!this.canDetail()) return;
     if ((event.target as HTMLElement | null)?.closest('input, button, select, textarea')) return;
     const rows = this.renderRows();
@@ -2751,7 +2835,7 @@ export class StrctDatagrid {
   }
 
   /** Whether this row's pane is the open one — the » button's whole state. */
-  protected detailOpen(row: StrctRow): boolean {
+  protected detailOpen(row: StrctRowOf<T>): boolean {
     return row === this.activeRow();
   }
 
@@ -2768,7 +2852,7 @@ export class StrctDatagrid {
    * with. `event` is optional because the method is public API and was called
    * without one before.
    */
-  openDetail(row: StrctRow, event?: Event): void {
+  openDetail(row: StrctRowOf<T>, event?: Event): void {
     event?.stopPropagation();
     const id = this.idOf(row);
     this.activeRowId.set(this.activeRowId() === id ? null : id);
@@ -2785,7 +2869,7 @@ export class StrctDatagrid {
   }
 
   /** Open the row-action menu next to the clicked kebab button. */
-  protected openRowMenu(row: StrctRow, event: MouseEvent): void {
+  protected openRowMenu(row: StrctRowOf<T>, event: MouseEvent): void {
     event.stopPropagation();
     const fn = this.rowActions();
     if (!fn) return;
@@ -2879,11 +2963,11 @@ export class StrctDatagrid {
 
   /** Distinct aria label per row checkbox: the base label + this row's
    *  identifier (its `rowId` value, falling back to the 1-based row index). */
-  protected selectRowLabel(row: StrctRow): string {
+  protected selectRowLabel(row: StrctRowOf<T>): string {
     return this.L().selectRowFor(this.rowIdentifier(row));
   }
 
-  private rowIdentifier(row: StrctRow): string {
+  private rowIdentifier(row: StrctRowOf<T>): string {
     if (this.rowId() != null) {
       const id = this.idOf(row);
       if (typeof id === 'string' || typeof id === 'number') return String(id);
@@ -2891,15 +2975,15 @@ export class StrctDatagrid {
     return String(this.rows().indexOf(row) + 1);
   }
 
-  protected isSelected(row: StrctRow): boolean {
+  protected isSelected(row: StrctRowOf<T>): boolean {
     return this.selected().has(this.idOf(row));
   }
 
-  protected isExpanded(row: StrctRow): boolean {
+  protected isExpanded(row: StrctRowOf<T>): boolean {
     return this.expandedRows().has(this.idOf(row));
   }
 
-  toggleExpand(row: StrctRow): void {
+  toggleExpand(row: StrctRowOf<T>): void {
     const id = this.idOf(row);
     const next = new Set(this.expandedRows());
     if (next.has(id)) {
@@ -2927,7 +3011,7 @@ export class StrctDatagrid {
    * box's new state across every row between the anchor and this one — so a
    * Shift-click selects a block, and Shift-clicking a checked box clears one.
    */
-  toggleRow(row: StrctRow): void {
+  toggleRow(row: StrctRowOf<T>): void {
     if (this.lockedReason(row) !== null) return;
     const id = this.idOf(row);
     const select = !this.selected().has(id);
@@ -2980,7 +3064,7 @@ export class StrctDatagrid {
   /** Last known row object per selected id — selections made on one page stay
    *  in the payload when the data set no longer contains them (lazy paging),
    *  so `selectionChange` and `selectedCount` never disagree. */
-  private readonly selectedRowCache = new Map<unknown, StrctRow>();
+  private readonly selectedRowCache = new Map<unknown, StrctRowOf<T>>();
 
   /** Emit every selected row: fresh objects from the latest data where
    *  available, the last known snapshot otherwise (off-page lazy rows). */
@@ -3002,7 +3086,7 @@ export class StrctDatagrid {
     const offData = [...next]
       .filter((id) => !freshIds.has(id))
       .map((id) => this.selectedRowCache.get(id))
-      .filter((r): r is StrctRow => !!r);
+      .filter((r): r is StrctRowOf<T> => !!r);
     this.selectionChange.emit([...fresh, ...offData]);
   }
 
@@ -3012,17 +3096,21 @@ export class StrctDatagrid {
    * puts it before "900 GB"; a date written by toLocaleString sorts across
    * days and AM/PM by its characters.
    */
-  private sortKeyOf(row: StrctRow, col: StrctDatagridColumn | undefined, key: string): unknown {
-    return col?.sortValue ? col.sortValue(row) : row[key];
+  private sortKeyOf(
+    row: StrctRowOf<T>,
+    col: StrctDatagridColumn<StrctRowOf<T>> | undefined,
+    key: string,
+  ): unknown {
+    return col?.sortValue ? col.sortValue(row) : this.cellOf(row, key);
   }
 
   /** The column a key belongs to — the comparator and the sort key need it. */
-  private columnOf(key: string): StrctDatagridColumn | undefined {
+  private columnOf(key: string): StrctDatagridColumn<StrctRowOf<T>> | undefined {
     return this.columns().find((c) => c.key === key);
   }
 
   /** Compare two rows by a column, honouring its comparator and nulls-last. */
-  private compareRows(a: StrctRow, b: StrctRow, key: string, sign: number): number {
+  private compareRows(a: StrctRowOf<T>, b: StrctRowOf<T>, key: string, sign: number): number {
     const col = this.columnOf(key);
     if (col?.comparator) return sign * col.comparator(a, b);
     const av = this.sortKeyOf(a, col, key);
