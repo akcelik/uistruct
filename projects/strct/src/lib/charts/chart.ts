@@ -33,6 +33,9 @@ export type StrctChartCurve = 'smooth' | 'linear' | 'step';
 export type StrctChartSlot =
   'chart-1' | 'chart-2' | 'chart-3' | 'chart-4' | 'chart-5' | 'chart-6' | 'chart-7' | 'chart-8';
 
+/** Per-category emphasis: `'muted'` steps a category back without recolouring it. */
+export type StrctChartEmphasis = 'normal' | 'muted';
+
 /** A series color role: a semantic status, or a categorical palette slot. */
 export type StrctChartColor = StrctChartStatus | StrctChartSlot;
 
@@ -116,6 +119,24 @@ export interface StrctChartSummaryInfo {
  */
 const THR_LABEL_H = 16;
 
+/**
+ * How much of its own colour a muted mark keeps, mixed with the plot surface.
+ *
+ * Measured, and the measurement changed the design. A muted column is still
+ * data — it is part of the answer, because it too is shorter than the
+ * threshold — so WCAG's 3:1 floor for a graphical object applies to it. But
+ * reducing contrast is the whole of what muting *is*: at this share the fill
+ * reads 1.60–2.45:1 against `--bg-1` across the six palette × mode schemes,
+ * and even at a 95% share the quietest role only reaches 2.98. No share of a
+ * mix satisfies both.
+ *
+ * So the fill is not what carries the shape. A muted column keeps a 1px edge
+ * in its own undimmed colour, which is 3.2–5.5:1 on every scheme, and WCAG is
+ * satisfied by a graphical object whose boundary is discernible. The fill is
+ * free to be quiet, which is what the request actually asked for.
+ */
+const MUTED_MIX = 45;
+
 interface Pt {
   x: number;
   y: number;
@@ -126,6 +147,7 @@ const COLOR: Record<StrctChartStatus, string> = {
   success: 'var(--success)',
   warning: 'var(--warning)',
   critical: 'var(--critical)',
+  neutral: 'var(--chart-neutral)',
 };
 
 /** Fallback width (px) before the element is measured. */
@@ -377,7 +399,9 @@ interface SeriesRender {
                 [attr.y]="b.y"
                 [attr.width]="b.w"
                 [attr.height]="b.h"
-                [attr.fill]="color()"
+                [attr.fill]="b.fill"
+                [attr.stroke]="b.stroke"
+                [attr.stroke-width]="b.stroke ? 1 : null"
               />
             }
           } @else {
@@ -1060,6 +1084,16 @@ export class StrctChart {
   readonly axisFormat = input<((v: number) => string) | null>(null);
   /** Horizontal reference / threshold lines. */
   readonly thresholds = input<StrctChartThreshold[]>([]);
+  /**
+   * Per-category emphasis, aligned with `labels` / `data`. A `'muted'`
+   * category steps back — drawn at reduced contrast against the plot's own
+   * surface — without changing colour, so what its colour *means* is
+   * untouched. It stays in the picture because it is part of the answer (a
+   * member that takes nothing is still shorter than the threshold), and it
+   * stays hoverable, selectable and announced. Shorter than `data` or empty:
+   * the rest are normal (FR-90-04).
+   */
+  readonly emphasis = input<StrctChartEmphasis[]>([]);
   /** Text shown when there is no data. */
   readonly emptyText = input<string>('No data');
   /** Formatter for the live-mode "Xs ago" tooltip line (receives seconds). */
@@ -1469,20 +1503,55 @@ export class StrctChart {
     const last = Math.min(e, d.length - 1);
     const slot = this.bandSlot();
     const w = slot * 0.6;
-    const out: { x: number; y: number; w: number; h: number }[] = [];
+    const out: {
+      i: number;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      fill: string;
+      stroke: string | null;
+    }[] = [];
     for (let i = s; i <= last; i++) {
       const v = d[i];
       if (!isVal(v)) continue;
       const h = ((Math.max(0, v) - this.yMin()) / (this.yMax() - this.yMin() || 1)) * this.chartH();
       out.push({
+        i,
         x: this.bandOf(i) - w / 2,
         y: base - Math.max(0, h),
         w,
         h: Math.max(0, h),
+        fill: this.emphasisFill(this.color(), i),
+        stroke: this.emphasisEdge(this.color(), i),
       });
     }
     return out;
   });
+
+  /**
+   * A mark's fill, stepped back when its category is muted.
+   *
+   * `color-mix` against the plot's own surface, not opacity: an alpha fill
+   * shows whatever happens to be behind it, which is a different colour in
+   * each theme and different again under a hovered band — the "opacity trick
+   * that only works on white" the request rules out. Mixing produces a real
+   * colour that is the same wherever it is drawn (FR-90-04).
+   */
+  protected emphasisFill(color: string, i: number): string {
+    return this.emphasis()[i] === 'muted'
+      ? `color-mix(in oklab, ${color} ${MUTED_MIX}%, var(--bg-1))`
+      : color;
+  }
+
+  /**
+   * The edge that keeps a muted mark's shape readable — see {@link MUTED_MIX}.
+   * Its own colour, undimmed; nothing for a normal mark, which does not need
+   * one because its fill already clears the floor.
+   */
+  protected emphasisEdge(color: string, i: number): string | null {
+    return this.emphasis()[i] === 'muted' ? color : null;
+  }
 
   // ── Axes ───────────────────────────────────────────────────────
   /** Horizontal gridlines — one per y tick, so they line up with the axis labels. */

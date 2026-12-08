@@ -56,3 +56,38 @@ ships hover values, which satisfies the relief rule.
 
 Changing any value requires re-running the validator for that palette × mode —
 the palette is computed, not eyeballed.
+
+## `--chart-neutral` — the quiet role
+
+Not a categorical slot, and deliberately outside the set above: the slots exist
+to be told apart from each other, and this one exists to recede. It is for the
+part of a picture that is context rather than news — "what is left free" beside
+"what arrives" on a capacity chart — and it is the one role that must not read
+as a verdict, which is why it is not one of the four statuses.
+
+Opt in as a status: `{ data, label, color: 'neutral' }`, or
+`{ value, status: 'neutral' }` on a threshold.
+
+| Scheme       | `--bg-1`  | `--chart-neutral` | Contrast |
+| ------------ | --------- | ----------------- | -------- |
+| arctic dark  | `#1c2028` | `#686e7a`         | 3.19     |
+| arctic light | `#ffffff` | `#909090`         | 3.19     |
+| ember dark   | `#211e1a` | `#736c62`         | 3.20     |
+| ember light  | `#fffefc` | `#958f83`         | 3.19     |
+| sage dark    | `#1a211e` | `#61716a`         | 3.19     |
+| sage light   | `#fdfffe` | `#81948a`         | 3.20     |
+
+Computed, like the rest: each value keeps its scheme's surface hue at low
+saturation and is placed at the lightness that clears **3.2:1 against that
+scheme's `--bg-1`** — WCAG 1.4.11's floor for a graphical object, which is the
+right floor for a filled area and not AA's 4.5 for text. `scripts/a11y-smoke.mjs`
+re-measures all six in the browser and fails under 3:1, so the values cannot
+drift away from the surfaces they are drawn on.
+
+**Muting is not this.** `emphasis: 'muted'` steps a category back by mixing its
+own colour with the plot surface (`color-mix(in oklab, … 45%, var(--bg-1))`).
+That cannot clear 3:1 — reducing contrast is what muting is, and even a 95%
+share leaves the quietest role at 2.98 — so a muted mark keeps a 1px edge in
+its own undimmed colour and WCAG is satisfied by its boundary instead. Opacity
+is not used: an alpha fill shows whatever is behind it, which differs by theme
+and again under a hovered band.

@@ -8,14 +8,24 @@ import {
 } from '@angular/core';
 import { isVal, segs } from './gaps';
 
-/** Chart / gauge / sparkline status colors. */
-export type StrctChartStatus = 'accent' | 'success' | 'warning' | 'critical';
+/**
+ * Chart / gauge / sparkline colour roles.
+ *
+ * Four of them carry health meaning. `neutral` carries none on purpose: it is
+ * for the part of a picture that is context rather than news — "what is left
+ * free" beside "what arrives" — and it is the one role that must not read as a
+ * verdict. It comes from `--chart-neutral`, computed per palette and mode at
+ * 3.2:1 against that theme's `--bg-1` (WCAG non-text), which is the floor a
+ * filled area has to clear; see docs/chart-palette.md (FR-90-04).
+ */
+export type StrctChartStatus = 'accent' | 'success' | 'warning' | 'critical' | 'neutral';
 
 const STROKE: Record<StrctChartStatus, string> = {
   accent: 'var(--acc)',
   success: 'var(--success)',
   warning: 'var(--warning)',
   critical: 'var(--critical)',
+  neutral: 'var(--chart-neutral)',
 };
 
 /**

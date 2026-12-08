@@ -310,6 +310,20 @@ const { result: contrastResult } = await send('Runtime.evaluate', {
             ratio: +ratio(fg, bg).toFixed(2),
           });
         }
+        // FR-90-04: --chart-neutral is a FILL, not text — "what is left free"
+        // beside "what arrives" — so its floor is WCAG 1.4.11's 3:1 for a
+        // graphical object, not AA's 4.5 for text. It is computed per palette
+        // and mode against that theme's --bg-1, so nothing but a gate keeps
+        // the six values in step with the surfaces they are drawn on.
+        {
+          const fg = over(parse(cs.getPropertyValue('--chart-neutral')), bg);
+          out.push({
+            scheme: palette + '/' + mode,
+            token: '--chart-neutral on --bg-1',
+            ratio: +ratio(fg, bg).toFixed(2),
+            kind: 'graphic',
+          });
+        }
         // BUG-58-04: the text tokens on every surface text is set on — the
         // pane (--bg-1), the page (--bg-2), a table cell (--bg-3) and a
         // hovered row (--bg-h). --t3 was 3.94 on a hovered row in sage dark
@@ -422,7 +436,10 @@ const contrasts = [
   ...pairResults,
 ];
 const AA = 4.5;
-const belowAA = contrasts.filter((c) => c.ratio < AA);
+/** WCAG 1.4.11: a graphical object's floor, for the tokens that are fills. */
+const GRAPHIC = 3;
+const floorOf = (c) => (c.kind === 'graphic' ? GRAPHIC : AA);
+const belowAA = contrasts.filter((c) => c.ratio < floorOf(c));
 const worst = new Map();
 for (const c of contrasts) {
   const seen = worst.get(c.token);
@@ -432,7 +449,8 @@ console.log(
   `\n${belowAA.length ? '✗' : '✓'} text contrast (worst of six schemes): ` +
     [...worst.values()].map((c) => `${c.token} ${c.ratio} (${c.scheme})`).join(' · '),
 );
-for (const c of belowAA) console.log(`   ✗ ${c.token} is ${c.ratio} in ${c.scheme}`);
+for (const c of belowAA)
+  console.log(`   ✗ ${c.token} is ${c.ratio} in ${c.scheme} (floor ${floorOf(c)})`);
 failures += belowAA.length;
 if (!contrasts.length) {
   console.log('✗ contrast check produced no readings');

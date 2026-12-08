@@ -774,3 +774,79 @@ describe('StrctChart — a threshold stays in the picture', () => {
     expect((floor - Math.min(...bars)) / (floor - top)).toBeGreaterThan(0.85);
   });
 });
+
+/**
+ * FR-90-04. A capacity picture needs a colour that means "context, not news"
+ * — what is left free beside what arrives — and a way to let the members that
+ * take nothing step back without being removed from the answer.
+ */
+describe('StrctChart — a neutral role and categories that step back', () => {
+  const bars = (el: HTMLElement) => [...el.querySelectorAll('.strct-chart__bar')];
+
+  it('resolves the neutral role to its theme token, not to a status colour', () => {
+    const el = build({ type: 'bar', data: [3, 2], labels: ['a', 'b'], status: 'neutral' });
+    expect(bars(el)[0].getAttribute('fill')).toBe('var(--chart-neutral)');
+  });
+
+  it('offers neutral to a threshold as well as to a series', () => {
+    const el = build({
+      type: 'bar',
+      data: [3, 2],
+      labels: ['a', 'b'],
+      thresholds: [{ value: 4, label: 'quiet', status: 'neutral' }],
+    });
+    expect(el.querySelector('.strct-chart__threshold')!.getAttribute('stroke')).toBe(
+      'var(--chart-neutral)',
+    );
+  });
+
+  it('mutes a category by mixing with the plot surface, not by going transparent', () => {
+    const el = build({
+      type: 'bar',
+      data: [3, 2, 4],
+      labels: ['a', 'b', 'c'],
+      status: 'success',
+      emphasis: ['normal', 'muted', 'normal'],
+    });
+    const [a, b, c] = bars(el);
+    expect(a.getAttribute('fill')).toBe('var(--success)');
+    expect(c.getAttribute('fill')).toBe('var(--success)');
+    // A real colour mixed against the surface — an alpha fill would show
+    // whatever is behind it, which differs by theme and under a hover band.
+    expect(b.getAttribute('fill')).toBe('color-mix(in oklab, var(--success) 45%, var(--bg-1))');
+    expect(b.getAttribute('fill-opacity')).toBeNull();
+    expect(b.getAttribute('opacity')).toBeNull();
+  });
+
+  it('keeps a muted column readable by its edge, which the fill cannot do', () => {
+    // Measured: at 45% the fill reads 1.60–2.45:1 against --bg-1 on the six
+    // schemes, under WCAG's 3:1 for a graphical object — and no mix share
+    // fixes that, because reducing contrast is what muting is. The edge keeps
+    // its own undimmed colour so the shape stays discernible.
+    const el = build({
+      type: 'bar',
+      data: [3, 2],
+      labels: ['a', 'b'],
+      status: 'success',
+      emphasis: ['normal', 'muted'],
+    });
+    const [a, b] = bars(el);
+    expect(a.getAttribute('stroke')).toBeNull();
+    expect(b.getAttribute('stroke')).toBe('var(--success)');
+    expect(b.getAttribute('stroke-width')).toBe('1');
+  });
+
+  it('treats a short or missing emphasis list as all normal', () => {
+    const el = build({
+      type: 'bar',
+      data: [3, 2, 4],
+      labels: ['a', 'b', 'c'],
+      status: 'success',
+      emphasis: ['muted'],
+    });
+    const fills = bars(el).map((b) => b.getAttribute('fill'));
+    expect(fills[0]).toContain('color-mix');
+    expect(fills[1]).toBe('var(--success)');
+    expect(fills[2]).toBe('var(--success)');
+  });
+});
