@@ -850,3 +850,122 @@ describe('StrctChart — a neutral role and categories that step back', () => {
     expect(fills[2]).toBe('var(--success)');
   });
 });
+
+/**
+ * FR-90-01. Bars were drawn only for a single series, so `type="bar"` with
+ * `series` fell through to lines and a capacity card could not show what
+ * arrives on top of what is left free.
+ */
+describe('StrctChart — stacked bars', () => {
+  const capacity = {
+    type: 'bar',
+    stacked: true,
+    labels: ['hv-1', 'hv-2', 'hv-3'],
+    width: 880,
+    height: 240,
+    min: 0,
+    max: 100,
+    series: [
+      { data: [40, 20, null], label: 'arriving', color: 'success' },
+      { data: [20, 30, null], label: 'left free', color: 'neutral' },
+    ],
+  };
+  const segs = (el: HTMLElement) =>
+    [...el.querySelectorAll('.strct-chart__bar--seg')].map((r) => ({
+      x: parseFloat(r.getAttribute('x')!),
+      y: parseFloat(r.getAttribute('y')!),
+      h: parseFloat(r.getAttribute('height')!),
+      fill: r.getAttribute('fill'),
+    }));
+
+  it('draws one segment per series per category, bottom-up in series order', () => {
+    const el = segs(build(capacity));
+    // Two categories have data, two series each; the all-null third draws
+    // nothing but keeps its slot (its label is still rendered below).
+    expect(el).toHaveLength(4);
+
+    const col1 = el.filter((s) => Math.abs(s.x - el[0].x) < 0.5);
+    expect(col1).toHaveLength(2);
+    // Series order is bottom-up: 'arriving' sits under 'left free', so the
+    // first series' rect is the lower one (larger y).
+    expect(col1[0].y).toBeGreaterThan(col1[1].y);
+    expect(col1[0].fill).toBe('var(--success)');
+    expect(col1[1].fill).toBe('var(--chart-neutral)');
+  });
+
+  it('builds the column from the sum, so a stack of 40+20 is twice a stack of 20+10', () => {
+    const el = segs(
+      build({
+        ...capacity,
+        series: [
+          { data: [40, 20], label: 'a', color: 'success' },
+          { data: [20, 10], label: 'b', color: 'neutral' },
+        ],
+      }),
+    );
+    const colH = (x: number) =>
+      el.filter((s) => Math.abs(s.x - x) < 0.5).reduce((t, s) => t + s.h, 0);
+    const xs = [...new Set(el.map((s) => s.x))].sort((a, b) => a - b);
+    // 60 against 30 on a 0–100 scale. The hairline gaps between segments come
+    // out of the total, so this is a ratio with a pixel of slack, not an
+    // identity.
+    expect(colH(xs[0]) / colH(xs[1])).toBeGreaterThan(1.9);
+    expect(colH(xs[0]) / colH(xs[1])).toBeLessThan(2.1);
+  });
+
+  it('closes the stack over a null rather than crediting it as zero', () => {
+    const el = segs(
+      build({
+        ...capacity,
+        series: [
+          { data: [40, 40], label: 'a', color: 'success' },
+          { data: [null, 20], label: 'b', color: 'neutral' },
+        ],
+      }),
+    );
+    const xs = [...new Set(el.map((s) => s.x))].sort((a, b) => a - b);
+    const col1 = el.filter((s) => Math.abs(s.x - xs[0]) < 0.5);
+    const col2 = el.filter((s) => Math.abs(s.x - xs[1]) < 0.5);
+    // One segment where the second series reported nothing, two where it did.
+    expect(col1).toHaveLength(1);
+    expect(col2).toHaveLength(2);
+    // And the one that reported is the same height in both columns: a null is
+    // not a zero segment pushed under it.
+    expect(Math.abs(col1[0].h - col2[0].h)).toBeLessThan(1.5);
+  });
+
+  it('keeps a slot for a category whose every segment is null', () => {
+    const el = build(capacity);
+    // Three labels, three bands, four rects.
+    expect([...el.querySelectorAll('.strct-chart__labels span')]).toHaveLength(3);
+    expect(segs(el)).toHaveLength(4);
+  });
+
+  it('leaves a hairline of plot surface between segments', () => {
+    const el = segs(build(capacity));
+    const col1 = el.filter((s) => Math.abs(s.x - el[0].x) < 0.5);
+    const upperBottom = col1[1].y + col1[1].h;
+    // The lower segment's top edge sits below the upper segment's bottom edge:
+    // colour alone cannot say where one ends, measured at 1.56–2.00:1 for
+    // neutral against success.
+    expect(col1[0].y - upperBottom).toBeGreaterThan(0);
+    expect(col1[0].y - upperBottom).toBeLessThanOrEqual(1.01);
+  });
+
+  it('puts the stack on the band centre, like the labels', () => {
+    const el = build(capacity);
+    const xs = [...new Set(segs(el).map((s) => s.x))].sort((a, b) => a - b);
+    const w = parseFloat(el.querySelector('.strct-chart__bar--seg')!.getAttribute('width')!);
+    const labels = [...el.querySelectorAll<HTMLElement>('.strct-chart__labels span')].map((s) =>
+      parseFloat(s.style.left),
+    );
+    expect(Math.abs(xs[0] + w / 2 - labels[0])).toBeLessThan(0.5);
+  });
+
+  it('still falls through to lines for a multi-series bar chart that is not stacked', () => {
+    // Grouped bars are out of scope, so this keeps the behaviour it had.
+    const el = build({ ...capacity, stacked: false });
+    expect(el.querySelectorAll('.strct-chart__bar--seg')).toHaveLength(0);
+    expect(el.querySelectorAll('.strct-chart__line').length).toBeGreaterThan(0);
+  });
+});

@@ -137,6 +137,13 @@ const THR_LABEL_H = 16;
  */
 const MUTED_MIX = 45;
 
+/**
+ * The hairline of plot surface left between two stacked segments. Colour
+ * cannot carry that boundary on its own: `neutral` beside `success` measures
+ * 1.56–2.00:1, well under the 3:1 two adjacent areas need (FR-90-01).
+ */
+const SEG_GAP = 1;
+
 interface Pt {
   x: number;
   y: number;
@@ -391,18 +398,33 @@ interface SeriesRender {
             />
           }
 
-          @if (type() === 'bar' && !isMulti()) {
-            @for (b of bars(); track $index) {
-              <rect
-                class="strct-chart__bar"
-                [attr.x]="b.x"
-                [attr.y]="b.y"
-                [attr.width]="b.w"
-                [attr.height]="b.h"
-                [attr.fill]="b.fill"
-                [attr.stroke]="b.stroke"
-                [attr.stroke-width]="b.stroke ? 1 : null"
-              />
+          @if (isBand()) {
+            @if (isMulti()) {
+              @for (seg of stackedBars(); track seg.key) {
+                <rect
+                  class="strct-chart__bar strct-chart__bar--seg"
+                  [attr.x]="seg.x"
+                  [attr.y]="seg.y"
+                  [attr.width]="seg.w"
+                  [attr.height]="seg.h"
+                  [attr.fill]="seg.fill"
+                  [attr.stroke]="seg.stroke"
+                  [attr.stroke-width]="seg.stroke ? 1 : null"
+                />
+              }
+            } @else {
+              @for (b of bars(); track $index) {
+                <rect
+                  class="strct-chart__bar"
+                  [attr.x]="b.x"
+                  [attr.y]="b.y"
+                  [attr.width]="b.w"
+                  [attr.height]="b.h"
+                  [attr.fill]="b.fill"
+                  [attr.stroke]="b.stroke"
+                  [attr.stroke-width]="b.stroke ? 1 : null"
+                />
+              }
             }
           } @else {
             <g [attr.clip-path]="'url(#' + clipId + ')'">
@@ -1410,6 +1432,82 @@ export class StrctChart {
   );
 
   // ── Multi-series geometry ─────────────────────────────────────
+  /**
+   * Stacked bar segments: one rect per series per category, bottom-up in
+   * series order, each in its series' colour (FR-90-01).
+   *
+   * A null segment draws nothing and the stack closes over it — the column is
+   * the sum of its real segments, so a member that reported nothing for one
+   * series is not credited with a zero. A category whose segments are all null
+   * keeps its slot and draws nothing, the same gap rule as everywhere else.
+   *
+   * The y domain already came from column totals rather than from individual
+   * segments: `visibleValues` has summed stacks since stacked lines shipped,
+   * and a bar stack is the same arithmetic.
+   */
+  protected readonly stackedBars = computed(() => {
+    const ser = this.seriesResolved();
+    if (!ser || !this.stacked() || this.type() !== 'bar') return [];
+    const [s, e] = this.domain();
+    const N = this.nx();
+    const base = this.height() - PAD.b;
+    const slot = this.bandSlot();
+    const w = slot * 0.6;
+    const lo = this.yMin();
+    const span = this.yMax() - lo || 1;
+    const h = this.chartH();
+    const out: {
+      key: string;
+      i: number;
+      si: number;
+      label: string;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      fill: string;
+      stroke: string | null;
+    }[] = [];
+    const last = Math.min(e, N - 1);
+    for (let gi = s; gi <= last; gi++) {
+      let acc = 0;
+      let drawn = 0;
+      for (let si = 0; si < ser.length; si++) {
+        const data = ser[si].data ?? [];
+        const offset = N - data.length;
+        const li = gi - offset;
+        const v = li >= 0 && li < data.length ? data[li] : null;
+        // Negative values are out of scope for a stack: they would have to
+        // grow downwards and the request says so.
+        if (!isVal(v) || v <= 0) continue;
+        const yBottom = base - ((acc - lo) / span) * h;
+        acc += v;
+        const yTop = base - ((acc - lo) / span) * h;
+        const full = yBottom - yTop;
+        // A hairline of plot surface between segments. Measured and needed:
+        // `neutral` against `success` is only 1.56–2.00:1, so colour alone
+        // cannot say where one segment ends and the next begins. Capped at a
+        // third of the segment so a thin one does not vanish into its own gap.
+        const gap = drawn > 0 ? Math.min(SEG_GAP, full / 3) : 0;
+        const color = colorOf(ser[si].color ?? ser[si].status ?? this.status());
+        out.push({
+          key: gi + ':' + si,
+          i: gi,
+          si,
+          label: ser[si].label ?? '',
+          x: this.bandOf(gi) - w / 2,
+          y: yTop,
+          w,
+          h: Math.max(0, full - gap),
+          fill: this.emphasisFill(color, gi),
+          stroke: this.emphasisEdge(color, gi),
+        });
+        drawn++;
+      }
+    }
+    return out;
+  });
+
   protected readonly multiSeries = computed<SeriesRender[]>(() => {
     const s = this.seriesResolved();
     if (!s) return [];
@@ -1887,7 +1985,16 @@ export class StrctChart {
    * labels by `chartW / (n−1)`, so in a 784px chart they were 183.5px and
    * 244.7px apart and only a two-category chart could line up.
    */
-  protected readonly isBand = computed(() => this.type() === 'bar' && !this.isMulti());
+  /**
+   * The x axis is a set of bands rather than a line of points: labels, hover
+   * and the crosshair all belong on a band's centre. True for a single-series
+   * bar chart and for a stacked one. A multi-series bar chart that is *not*
+   * stacked would be grouped bars, which the request puts out of scope, so it
+   * keeps falling through to lines as it always has.
+   */
+  protected readonly isBand = computed(
+    () => this.type() === 'bar' && (!this.isMulti() || this.stacked()),
+  );
 
   /** One category's slot, in px. */
   protected bandSlot(): number {
