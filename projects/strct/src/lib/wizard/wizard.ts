@@ -674,6 +674,11 @@ export class StrctWizard {
   private readonly defaults = inject(STRCT_WIZARD_DEFAULTS, { optional: true });
   readonly steps = contentChildren(StrctStep);
   protected readonly asideDef = contentChild(StrctWizardAside);
+  /**
+   * The step being shown, by position in `steps`. Two-way: the footer's
+   * Back / Next write to it, and a host can jump the wizard by setting it.
+   * A step the path skipped is not a target — see `StrctStep.skipped`.
+   */
   readonly current = model(0);
   /**
    * Vertical mode: steps become a left rail with dashed-ring states, a

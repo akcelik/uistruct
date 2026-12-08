@@ -19,6 +19,12 @@
  * the parentheses, so a run where one project did not report at all fails
  * here instead of quietly halving the figure.
  *
+ * It also holds the same figure where CONTRIBUTING.md states it. That line
+ * said "1 271 library + 2 showcase tests" until 2026-12-08, against a real
+ * 1558 + 11: the 2026-12-01 pass that found the landing page's count wrong
+ * corrected the landing page and never looked at the contributor's first
+ * page. A figure is only held where something reads it.
+ *
  * Usage: node scripts/spec-count.mjs <path to the test log>
  */
 import { readFileSync } from 'node:fs';
@@ -54,10 +60,22 @@ if (lines.length === PROJECTS && total !== SPEC_COUNT)
       `projects/showcase/src/app/docs/self-counts.ts to ${total}`,
   );
 
+// The same total, stated for contributors. Read against SPEC_COUNT rather
+// than the log, so this still checks out when the log is the one being fixed.
+const CONTRIBUTING = resolve('CONTRIBUTING.md');
+const stated = readFileSync(CONTRIBUTING, 'utf8').match(/both projects — ([\d\s]+?) specs/);
+if (!stated)
+  problems.push(
+    `CONTRIBUTING.md no longer states the spec total where this gate reads it ` +
+      `("both projects — N specs")`,
+  );
+else if (Number(stated[1].replace(/\s/g, '')) !== SPEC_COUNT)
+  problems.push(`CONTRIBUTING.md says ${stated[1].trim()} specs; the site publishes ${SPEC_COUNT}`);
+
 if (problems.length) {
   for (const p of problems) console.error(`✗ ${p}`);
   process.exit(1);
 }
 console.log(
-  `✓ the site publishes ${SPEC_COUNT} specs and the suite ran ${total} (${lines.join(' + ')}).`,
+  `✓ the site and CONTRIBUTING.md publish ${SPEC_COUNT} specs and the suite ran ${total} (${lines.join(' + ')}).`,
 );

@@ -63,10 +63,6 @@ describe('StrctCascadeSelect', () => {
     fixture.detectChanges();
     const cmp = fixture.componentInstance;
 
-    expect(typeof cmp.writeValue).toBe('function');
-    expect(typeof cmp.registerOnChange).toBe('function');
-    expect(typeof cmp.registerOnTouched).toBe('function');
-
     let emitted: unknown;
     cmp.registerOnChange((v: unknown) => (emitted = v));
     cmp.pick('leaf-value');

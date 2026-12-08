@@ -118,6 +118,9 @@ hold. Chrome/Chromium is auto-detected; override with `CHROME_BIN=/path/to/chrom
   DOM, a track that matches the rows, near-frame-budget window swaps, and
   linear-but-fast client sorting.
 - The a11y story is verified the same way: `scripts/a11y-smoke.mjs` runs
-  axe-core over **21** routes in CI and fails on serious/critical findings.
-  (This page said "twelve" until 7.28.0 — the route list had grown nine times
-  without the sentence beside it being read again.)
+  axe-core over **22** routes in CI and fails on serious/critical findings.
+  (This page said "twelve" until 7.28.0, and then "21" against a real 20 until
+  7.29.1 — the sentence was recounted by hand twice and got it wrong twice.
+  `scripts/check-docs.mjs` now counts the gate's own route list and fails on
+  the difference, here and in CONTRIBUTING.md, which was never corrected at
+  all and still said twelve.)

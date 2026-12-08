@@ -319,6 +319,11 @@ export interface StrctHeaderActionConfig {
  */
 @Directive({ selector: '[strctHeaderAction]' })
 export class StrctHeaderAction {
+  /**
+   * What the action is and where it goes, bound through the directive's own
+   * selector: `<ng-container *strctHeaderAction="{ priority: 'primary' }">`.
+   * Required, because an action with no config has no place to be put.
+   */
   readonly config = input.required<StrctHeaderActionConfig>({ alias: 'strctHeaderAction' });
   readonly template = inject<TemplateRef<unknown>>(TemplateRef);
 }

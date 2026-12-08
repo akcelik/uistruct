@@ -1,10 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 import { StrctRange } from './range';
 describe('StrctRange', () => {
-  it('renders the host element', () => {
+  it('is a native range carrying the bounds it was given', () => {
     const fixture = TestBed.createComponent(StrctRange);
     fixture.detectChanges();
-    expect(fixture.nativeElement).toBeTruthy();
+    const cmp = fixture.componentInstance;
+    const input = fixture.nativeElement.querySelector(
+      'input.strct-range__input',
+    ) as HTMLInputElement;
+    expect(input.type).toBe('range');
+    // Read the bounds off the component rather than typing them here, so this
+    // spec checks that they reach the DOM, not what the defaults happen to be.
+    expect(input.min).toBe(String(cmp.min()));
+    expect(input.max).toBe(String(cmp.max()));
+    expect(input.step).toBe(String(cmp.step()));
   });
 
   it('contains the strct-range__input class in its template', () => {
@@ -13,13 +22,22 @@ describe('StrctRange', () => {
     expect(fixture.nativeElement.querySelector('.strct-range__input')).toBeTruthy();
   });
 
-  it('implements CVA', () => {
+  it('reports a dragged value to the form as a number, not the DOM string', () => {
     const fixture = TestBed.createComponent(StrctRange);
     const cmp = fixture.componentInstance;
     fixture.detectChanges();
-    expect(typeof cmp.writeValue).toBe('function');
-    expect(typeof cmp.registerOnChange).toBe('function');
-    expect(typeof cmp.registerOnTouched).toBe('function');
+    let reported: unknown = null;
+    cmp.registerOnChange((v: number) => (reported = v));
+    const input = fixture.nativeElement.querySelector(
+      'input.strct-range__input',
+    ) as HTMLInputElement;
+    input.value = '42';
+    input.dispatchEvent(new Event('input'));
+    // `HTMLInputElement.value` is always a string. A form bound to a range
+    // expects a number, and `'42' !== 42` for every comparison a validator
+    // or a save button makes — so this `typeof` is the one worth keeping.
+    expect(reported).toBe(42);
+    expect(typeof reported).toBe('number');
   });
 
   it('merges the static disabled input with the CVA disabled state', () => {

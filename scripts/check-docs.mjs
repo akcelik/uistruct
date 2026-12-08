@@ -8,6 +8,19 @@
  *   consumers' code, so a stale name there is a compile error for them
  *   (6.0.1 found `StrctContextMenu` still listed after 6.0 removed it).
  *
+ * - every published count of the a11y gate's routes matches how many routes
+ *   that gate actually visits. Two documents state the figure in prose, and
+ *   on 2026-12-08 both were wrong at once: `docs/performance.md` said 21
+ *   against 20 real routes, and `CONTRIBUTING.md` still said 12 — the
+ *   7.28.0 pass that corrected the first number never saw the second. The
+ *   site's spec and gate counts are each held by a gate for exactly this
+ *   reason; this one was not.
+ *
+ * - the workspace root's version matches the library's. The root package is
+ *   private and nothing reads its version, which is how it sat at 7.13.0
+ *   while the package published 7.29.0 — sixteen minor releases apart, and
+ *   the first number anyone cloning the repository sees.
+ *
  * Reads `projects/strct/src/public-api.ts`, follows its `export *` chain and
  * collects every exported declaration name (classes, interfaces, types,
  * consts, functions, enums, and `export { … }` lists). The registry is loaded
@@ -66,13 +79,52 @@ for (const c of ALL_COMPONENTS) {
   // number, and nothing says where to go and re-run it.
   for (const m of c.measured ?? []) {
     if (!existsSync(join('scripts', `${m.gate}.mjs`)))
-      problems.push(
-        `${c.id}: a measured fact cites scripts/${m.gate}.mjs, which does not exist`,
-      );
+      problems.push(`${c.id}: a measured fact cites scripts/${m.gate}.mjs, which does not exist`);
     if (!/^\d+\.\d+\.\d+$/.test(m.since))
       problems.push(`${c.id}: a measured fact has no release ("${m.since}")`);
   }
 }
+
+/**
+ * How many routes the a11y gate actually visits. Parsed rather than imported:
+ * importing the gate would launch Chrome.
+ */
+function a11yRouteCount() {
+  const src = readFileSync(resolve('scripts/a11y-smoke.mjs'), 'utf8');
+  const block = src.match(/const ROUTES = \[([\s\S]*?)\n\];/);
+  if (!block) throw new Error('scripts/a11y-smoke.mjs: no ROUTES array to count');
+  // Half of that array is comments saying why each route is there, and those
+  // comments quote paths.
+  const code = block[1].replace(/\/\/[^\n]*/g, '');
+  return [...code.matchAll(/'(\/[^']*)'/g)].length;
+}
+
+// A claim whose wording changed is as bad as a wrong number: the gate would
+// stop reading it and say nothing. So a missing match is a problem too.
+const ROUTE_CLAIMS = [
+  { file: 'docs/performance.md', re: /axe-core over \*\*(\d+)\*\* routes/ },
+  { file: 'CONTRIBUTING.md', re: /axe-core gate over (\d+) key routes/ },
+];
+const routes = a11yRouteCount();
+for (const claim of ROUTE_CLAIMS) {
+  const m = readFileSync(resolve(claim.file), 'utf8').match(claim.re);
+  if (!m) {
+    problems.push(
+      `${claim.file}: no longer states the a11y route count where this gate reads it (${claim.re})`,
+    );
+  } else if (Number(m[1]) !== routes) {
+    problems.push(`${claim.file}: says ${m[1]} a11y routes; the gate visits ${routes}`);
+  }
+}
+
+// One version, stated twice: the root is private, so this is the only thing
+// that keeps the two in step.
+const rootPkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
+const libPkg = JSON.parse(readFileSync(resolve('projects/strct/package.json'), 'utf8'));
+if (rootPkg.version !== libPkg.version)
+  problems.push(
+    `package.json is ${rootPkg.version}; projects/strct/package.json ships ${libPkg.version}`,
+  );
 
 if (problems.length) {
   console.error(`✗ ${problems.length} docs problem(s):`);
@@ -80,5 +132,5 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${ALL_COMPONENTS.length} docs pages, unique ids, every import name exported (${api.size} public names).`,
+  `✓ ${ALL_COMPONENTS.length} docs pages, unique ids, every import name exported (${api.size} public names), ${routes} a11y routes as published, root and library both ${libPkg.version}.`,
 );

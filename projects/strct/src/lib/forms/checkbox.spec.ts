@@ -2,10 +2,17 @@ import { TestBed } from '@angular/core/testing';
 import { StrctCheckbox } from './checkbox';
 
 describe('StrctCheckbox', () => {
-  it('renders the host element', () => {
+  it('is a native checkbox inside its label, with no role of its own', () => {
     const fixture = TestBed.createComponent(StrctCheckbox);
     fixture.detectChanges();
-    expect(fixture.nativeElement).toBeTruthy();
+    const label = fixture.nativeElement.querySelector('label.strct-cb') as HTMLElement;
+    const native = label.querySelector('input.strct-cb__native') as HTMLInputElement;
+    expect(native.type).toBe('checkbox');
+    // A native checkbox needs no ARIA role, and giving it one would override
+    // the state the browser already reports.
+    expect(native.getAttribute('role')).toBeNull();
+    expect(native.checked).toBe(false);
+    expect(native.indeterminate).toBe(false);
   });
 
   it('contains the strct-cb class in its template', () => {
@@ -18,10 +25,6 @@ describe('StrctCheckbox', () => {
     const fixture = TestBed.createComponent(StrctCheckbox);
     fixture.detectChanges();
     const cmp = fixture.componentInstance;
-
-    expect(typeof cmp.writeValue).toBe('function');
-    expect(typeof cmp.registerOnChange).toBe('function');
-    expect(typeof cmp.registerOnTouched).toBe('function');
 
     let emitted = false;
     cmp.registerOnChange((v: boolean) => (emitted = v));

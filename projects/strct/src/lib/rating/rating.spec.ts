@@ -2,10 +2,15 @@ import { TestBed } from '@angular/core/testing';
 import { StrctRating } from './rating';
 
 describe('StrctRating', () => {
-  it('renders the host element', () => {
+  it('is a radiogroup whose stars are the tab stops, not the group', () => {
     const fixture = TestBed.createComponent(StrctRating);
     fixture.detectChanges();
-    expect(fixture.nativeElement).toBeTruthy();
+    const group = fixture.nativeElement.querySelector('.strct-rating') as HTMLElement;
+    expect(group.getAttribute('role')).toBe('radiogroup');
+    // The group takes arrow keys as they bubble; it is never focused itself.
+    expect(group.hasAttribute('tabindex')).toBe(false);
+    const stars = group.querySelectorAll('button');
+    expect(stars.length).toBe(fixture.componentInstance.max());
   });
 
   it('contains the strct-rating class in its template', () => {
@@ -18,10 +23,6 @@ describe('StrctRating', () => {
     const fixture = TestBed.createComponent(StrctRating);
     fixture.detectChanges();
     const cmp = fixture.componentInstance;
-
-    expect(typeof cmp.writeValue).toBe('function');
-    expect(typeof cmp.registerOnChange).toBe('function');
-    expect(typeof cmp.registerOnTouched).toBe('function');
 
     let emitted = 0;
     cmp.registerOnChange((v: number) => (emitted = v));

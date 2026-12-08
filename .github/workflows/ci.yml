@@ -39,6 +39,15 @@ jobs:
       # a citation to a gate that does not exist; existing is not running.
       - name: Assert every gate runs and every citation goes somewhere
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/gate-coverage.mjs
+      # docs/api-review.md froze the API at 1.0 and ended with "Conventions
+      # (codified, enforced going forward)". Nothing enforced them: the
+      # surface went from the 327 members that review read to 963, and the
+      # only thing holding the rules was whoever wrote the next component
+      # remembering them. They did — the first run found four members with no
+      # doc comment and nothing else — which is the cheapest moment to start
+      # checking rather than the moment after a drift.
+      - name: Assert the public API keeps the conventions 1.0 froze
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/api-conventions.mjs
 
   test:
     runs-on: ubuntu-latest

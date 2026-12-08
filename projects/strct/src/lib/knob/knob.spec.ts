@@ -1,10 +1,17 @@
 import { TestBed } from '@angular/core/testing';
 import { StrctKnob } from './knob';
 describe('StrctKnob', () => {
-  it('renders the host element', () => {
+  it('is a focusable slider that reports its range and position', () => {
     const fixture = TestBed.createComponent(StrctKnob);
     fixture.detectChanges();
-    expect(fixture.nativeElement).toBeTruthy();
+    const cmp = fixture.componentInstance;
+    const knob = fixture.nativeElement.querySelector('.strct-knob') as HTMLElement;
+    expect(knob.getAttribute('role')).toBe('slider');
+    // A slider with no tab stop and no values is a picture of a knob.
+    expect(knob.getAttribute('tabindex')).toBe('0');
+    expect(knob.getAttribute('aria-valuemin')).toBe(String(cmp.min()));
+    expect(knob.getAttribute('aria-valuemax')).toBe(String(cmp.max()));
+    expect(knob.getAttribute('aria-valuenow')).toBe(String(cmp.value()));
   });
 
   it('contains the strct-knob class in its template', () => {
@@ -13,13 +20,18 @@ describe('StrctKnob', () => {
     expect(fixture.nativeElement.querySelector('.strct-knob')).toBeTruthy();
   });
 
-  it('implements CVA', () => {
+  it('moves to what the form writes, on the value a reader is told', () => {
     const fixture = TestBed.createComponent(StrctKnob);
     const cmp = fixture.componentInstance;
     fixture.detectChanges();
-    expect(typeof cmp.writeValue).toBe('function');
-    expect(typeof cmp.registerOnChange).toBe('function');
-    expect(typeof cmp.registerOnTouched).toBe('function');
+    // Pick a value inside whatever the default bounds are, so this measures
+    // that writeValue reaches the DOM rather than what the defaults are.
+    const mid = Math.round((cmp.min() + cmp.max()) / 2);
+    cmp.writeValue(mid);
+    fixture.detectChanges();
+    const knob = fixture.nativeElement.querySelector('.strct-knob') as HTMLElement;
+    expect(cmp.value()).toBe(mid);
+    expect(knob.getAttribute('aria-valuenow')).toBe(String(mid));
   });
 
   it('binds the label input to aria-label', () => {

@@ -1,10 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { StrctToggle } from './toggle';
 describe('StrctToggle', () => {
-  it('renders the host element', () => {
+  it('is a native checkbox announced as a switch, inside its label', () => {
     const fixture = TestBed.createComponent(StrctToggle);
     fixture.detectChanges();
-    expect(fixture.nativeElement).toBeTruthy();
+    const label = fixture.nativeElement.querySelector('label.strct-tg') as HTMLElement;
+    const native = label.querySelector('input.strct-tg__native') as HTMLInputElement;
+    // A real checkbox carries the keyboard and the form; role="switch" is the
+    // only thing that makes it read as a switch rather than a tick box.
+    expect(native.type).toBe('checkbox');
+    expect(native.getAttribute('role')).toBe('switch');
+    expect(native.checked).toBe(false);
   });
 
   it('contains the strct-tg class in its template', () => {
@@ -22,13 +28,25 @@ describe('StrctToggle', () => {
     expect(native?.checked).toBe(true);
   });
 
-  it('implements CVA', () => {
+  it('reports a flip to the form, and a blur as touched', () => {
     const fixture = TestBed.createComponent(StrctToggle);
     const cmp = fixture.componentInstance;
     fixture.detectChanges();
-    expect(typeof cmp.writeValue).toBe('function');
-    expect(typeof cmp.registerOnChange).toBe('function');
-    expect(typeof cmp.registerOnTouched).toBe('function');
+    let reported: boolean | null = null;
+    let touched = false;
+    cmp.registerOnChange((v: boolean) => (reported = v));
+    cmp.registerOnTouched(() => (touched = true));
+    const native = fixture.nativeElement.querySelector(
+      'input.strct-tg__native',
+    ) as HTMLInputElement;
+    native.checked = true;
+    native.dispatchEvent(new Event('change'));
+    expect(reported).toBe(true);
+    // Untouched until the operator leaves it: that is what decides whether a
+    // form shows this field's error yet.
+    expect(touched).toBe(false);
+    native.dispatchEvent(new Event('blur'));
+    expect(touched).toBe(true);
   });
 
   it('merges the static disabled input with the CVA disabled state', () => {

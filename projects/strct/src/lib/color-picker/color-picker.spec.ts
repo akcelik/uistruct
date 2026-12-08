@@ -13,10 +13,6 @@ describe('StrctColorPicker', () => {
     fixture.detectChanges();
     const cmp = fixture.componentInstance;
 
-    expect(typeof cmp.writeValue).toBe('function');
-    expect(typeof cmp.registerOnChange).toBe('function');
-    expect(typeof cmp.registerOnTouched).toBe('function');
-
     let emitted = '';
     cmp.registerOnChange((v: string) => (emitted = v));
     cmp.pick('#ff0000');
