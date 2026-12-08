@@ -5,6 +5,77 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.30.0] - 2026-12-08
+
+Two numbers that were not the numbers the app held. A sparkline read a missing
+reading as 0 — a dip to a measurement nobody made — and a number field showed
+`min`/`max` instead of the value the form was holding, so a field reading a
+valid `500` could sit above the error "Enter a value from 1 to 500" with
+nothing on screen the operator could act on. Both arrived from HyperStruct as
+one rule: a value that was not read is never drawn as 0, and the screen never
+shows a value the form does not hold (FR-88-01, BUG-88-02).
+
+### Added
+
+- **`strct-sparkline` takes `(number | null)[]`, and a gap is a gap.** `null`
+  and `NaN` break the line instead of being read as 0, the remaining readings
+  keep their place on the x axis (so ten silent minutes occupy ten minutes of
+  width), and each run is drawn as its own polyline and its own area. A reading
+  with a gap on both sides is drawn as a **dot** — one sample is still a
+  measurement, and a one-point polyline paints nothing at all.
+
+  The definition of a gap now lives in one place,
+  `projects/strct/src/lib/charts/gaps.ts`, and `strct-chart` uses it too, so
+  the same series cannot read one way in a card and another in the chart that
+  card links to. Replacing `isVal` with `return true` — 7.29.1's "null is 0"
+  reading — fails **11 specs: 7 of sparkline's 10 and 4 of chart's 45**.
+
+- **`strct-metric-tile` accepts gaps in `data`** for the same reason: its
+  sparkline is the same series the chart draws.
+
+- **A gate that reads the pixels** (`scripts/sparkline-gaps.mjs`, the 33rd).
+  Two of this feature's pixels come from CSS no spec can see:
+  `stroke-linecap: round` is the entire reason a repeated point paints, and
+  `vector-effect: non-scaling-stroke` is what gives it a width. Changing
+  `round` to `butt` leaves **all 1587 specs passing** while the lone reading
+  disappears — measured: the IOPS sparkline goes from 36 inked pixels to 0, and
+  the gate fails. Under 7.29.1's null-is-0 reading it fails 4 of its 6 windows,
+  naming the gap it found ink in.
+
+### Fixed
+
+- **`strct-number` shows what the form holds.** `writeValue` no longer clamps:
+  a stored value outside `[min, max]` is displayed as written, and the control
+  then says it is wrong — `aria-invalid="true"`, which
+  `.strct-control[aria-invalid='true']` already draws a critical border from,
+  plus a `min`/`max` error through `NG_VALIDATORS` in Angular's own shape
+  (`{ max: { max, actual } }`), so a form that already handles
+  `Validators.max` needs no new branch and cannot submit the value without
+  noticing. The bounds are inputs, so a catalogue that narrows a range after
+  load re-asks the verdict without the value moving.
+
+  Clamping stays where the operator acts — the buttons, the keys, and text
+  they typed — because there it is a correction rather than a silent edit of
+  data they never touched. `onBlur` now clamps only text that was actually
+  typed, so tabbing through a field no longer rewrites what the form wrote.
+  **5 of the 7 new specs fail on 7.29.1.**
+
+  One note on the ask's own test list: it expects `+` to bring an
+  out-of-range 100 down to 64. It does not, and should not — `atMax` is already
+  true above the ceiling, so `+` is disabled there, and `−` is the way back
+  (one press, because the step clamps). That is measured both ways rather than
+  assumed.
+
+- **`aria-invalid` on a field's control has one writer again.** `strct-field`
+  manages `id`, `aria-describedby` and `aria-invalid` on the control it wraps,
+  and a control that also wrote `aria-invalid` lost whichever race ran last:
+  giving a field an error and then clearing it **stripped the number's own
+  mark while the out-of-range value stayed on screen** — measured before the
+  fix, and the one spec of three that fails if the two writers come back. The
+  control now states its verdict through `STRCT_CONTROL_INVALID`, which the
+  field provides and ORs with its own error; outside a field the control still
+  writes the attribute itself.
+
 ## [7.29.1] - 2026-12-08
 
 A review of the whole repository, and what it found. Nothing here changes how
