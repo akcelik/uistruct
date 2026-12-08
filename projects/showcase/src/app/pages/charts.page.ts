@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import {
   StrctButton,
   StrctChart,
+  StrctChartEmphasis,
   StrctChartAnnotation,
   StrctChartCurve,
   StrctChartSeries,
@@ -383,6 +384,60 @@ import { DemoBlock, PageHeader } from '../ui/demo';
           [labels]="hostNames"
           status="accent"
           [height]="170"
+        />
+      </div>
+    </app-demo>
+
+    <app-demo
+      anchor="bar-capacity"
+      owner="bar"
+      heading="Bar — a capacity story"
+      description="FR-90. Stacked columns answer one question: if this host goes down, can every VM land somewhere? The dashed critical thresholds are the stranded VMs' sizes, and the gap between the tallest column and the lowest line is the answer — a threshold above every column stays in the picture rather than being pinned to the plot's top edge. Members that take nothing are muted: still in the answer, because they too are shorter than the line. Hover or ←/→ lifts a whole slot; click, Enter or Space picks one, and the ring leaves the segment colours saying what they mean."
+      code='<strct-chart type="bar" stacked selectable [series]="landing" [labels]="members" [thresholds]="stranded" [emphasis]="takesNothing" [(selectedIndex)]="pickedMember" />'
+    >
+      <div class="chart-box" id="bar-capacity-chart">
+        <strct-chart
+          type="bar"
+          stacked
+          selectable
+          grid
+          yAxis
+          [series]="landing"
+          [labels]="memberNames"
+          [thresholds]="stranded"
+          [emphasis]="takesNothing"
+          [selectedIndex]="pickedMember()"
+          (selectedIndexChange)="pickedMember.set($event)"
+          [valueFormat]="gb"
+          totalLabel="Free before"
+          [height]="210"
+        />
+      </div>
+      <p class="chart-note">
+        picked:
+        {{ pickedMember() === null ? 'nothing' : memberNames[pickedMember()!] }}
+      </p>
+    </app-demo>
+
+    <app-demo
+      anchor="bar-dense"
+      owner="bar"
+      heading="Bar — the same picture at 64 columns"
+      description="A failover cluster has at most 64 nodes, so nothing in the composition may depend on there being few columns. At this density the axis labels thin out, but the column under the pointer and the column you picked keep their names — those are the two you are working with. Every column is still a target of its own: the hit area is the whole slot, top to bottom, so a 2 GB column is as easy to point at as a 60 GB one."
+      code='<strct-chart type="bar" stacked selectable [series]="denseLanding" [labels]="denseNames" [xTicks]="6" />'
+    >
+      <div class="chart-box chart-box--wide" id="bar-dense-chart">
+        <strct-chart
+          type="bar"
+          stacked
+          selectable
+          [series]="denseLanding"
+          [labels]="denseNames"
+          [xTicks]="6"
+          [selectedIndex]="pickedDense()"
+          (selectedIndexChange)="pickedDense.set($event)"
+          [valueFormat]="gb"
+          [height]="190"
         />
       </div>
     </app-demo>
@@ -873,6 +928,17 @@ import { DemoBlock, PageHeader } from '../ui/demo';
       .chart-box {
         width: 100%;
         max-width: 520px;
+      }
+      /* 63 columns need room to each be a target of their own, so this one is
+         not capped at the reading width the other demos use. */
+      .chart-box--wide {
+        max-width: 880px;
+      }
+      .chart-note {
+        margin: var(--space-2) 0 0;
+        color: var(--t3);
+        font-size: var(--text-sm);
+        font-variant-numeric: tabular-nums;
       }
       /* The width BUG-70-01 was filed at: two thirds of a 3-column board.
          The overflow stays visible so a label that leaves the chart's box is
@@ -1614,6 +1680,50 @@ export class ChartsPage implements OnDestroy {
   protected readonly cpuTrend = [40, 52, 48, 61, 55, 68, 62, 70, 62];
   protected readonly memTrend = [70, 72, 75, 74, 78, 80, 79, 82, 81];
   protected readonly netTrend = [120, 180, 90, 260, 200, 340, 280, 310, 340];
+  // FR-90: a host's failover. Two series — what arrives, and what stays free
+  // — read as one column per member, plus the stranded VMs as thresholds.
+  protected readonly memberNames = ['hv-02', 'hv-03', 'hv-04', 'hv-05', 'hv-06', 'hv-07'];
+  protected readonly landing = [
+    { data: [18, 24, 12, null, null, null], label: 'Arriving', color: 'success' as const },
+    { data: [24, 18, 26, 31, 29, 34], label: 'Left free', color: 'neutral' as const },
+  ];
+  // Two VMs within 4 GB of each other: at this height their lines are ~11px
+  // apart, closer than a label is tall, which is the case the labels have to
+  // survive — and the names are how the reader knows which VM is stranded.
+  protected readonly stranded = [
+    { value: 64, label: 'sql-prd-01, sql-prd-02', status: 'critical' as const, dashed: true },
+    { value: 60, label: 'erp-app-01', status: 'critical' as const, dashed: true },
+  ];
+  // The three that take nothing step back; they are still part of the answer.
+  protected readonly takesNothing: StrctChartEmphasis[] = [
+    'normal',
+    'normal',
+    'normal',
+    'muted',
+    'muted',
+    'muted',
+  ];
+  protected readonly pickedMember = signal<number | null>(null);
+  protected readonly gb = (v: number) => `${v} GB`;
+  // Every member of a 64-node cluster — the most the product allows, so this is
+  // the density the composition has to survive without changing.
+  protected readonly denseNames = Array.from(
+    { length: 64 },
+    (_, i) => `hv-${String(i + 1).padStart(2, '0')}`,
+  );
+  protected readonly denseLanding = [
+    {
+      data: this.denseNames.map((_, i) => (i % 4 === 0 ? null : 4 + ((i * 7) % 19))),
+      label: 'Arriving',
+      color: 'success' as const,
+    },
+    {
+      data: this.denseNames.map((_, i) => 6 + ((i * 11) % 23)),
+      label: 'Left free',
+      color: 'neutral' as const,
+    },
+  ];
+  protected readonly pickedDense = signal<number | null>(null);
   // The agent stopped reporting twice. Drawn as two broken runs, not a dip.
   protected readonly diskTrend = [48, 55, null, null, 61, 58, 64, null, 70];
   // One reading in the whole window: a dot, because a one-point polyline

@@ -33,7 +33,7 @@
  * only asked whether a method existed, and gave `strct-input-mask` the specs
  * its published MAC and WWPN masks never had.
  */
-export const SPEC_COUNT = 1587;
+export const SPEC_COUNT = 1622;
 
 /**
  * Gate scripts a workflow runs: every script in `scripts/` except the
@@ -43,4 +43,4 @@ export const SPEC_COUNT = 1587;
  * that holds the API conventions `docs/api-review.md` codified at 1.0 and
  * nothing had checked since.
  */
-export const GATE_COUNT = 33;
+export const GATE_COUNT = 34;

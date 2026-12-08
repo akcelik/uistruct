@@ -877,6 +877,7 @@ describe('StrctChart — stacked bars', () => {
     [...el.querySelectorAll('.strct-chart__bar--seg')].map((r) => ({
       x: parseFloat(r.getAttribute('x')!),
       y: parseFloat(r.getAttribute('y')!),
+      w: parseFloat(r.getAttribute('width')!),
       h: parseFloat(r.getAttribute('height')!),
       fill: r.getAttribute('fill'),
     }));
@@ -963,6 +964,45 @@ describe('StrctChart — stacked bars', () => {
       parseFloat(s.style.left),
     );
     expect(Math.abs(xs[0] + w / 2 - labels[0])).toBeLessThan(0.5);
+  });
+
+  /**
+   * The slot was divided out of `data()`, which a stacked chart never fills —
+   * so the plot was divided by nothing and one slot was as wide as the whole
+   * plot, putting every column after the first off the canvas. The browser
+   * gate found it at 64 columns; this measures it at 3 and at 64. The canvas
+   * is read off the drawing rather than assumed, since the chart measures its
+   * own element and falls back to its own width before it is laid out.
+   */
+  it('keeps every column inside the canvas, however many categories there are', () => {
+    for (const n of [3, 64]) {
+      const el = build({
+        ...capacity,
+        labels: Array.from({ length: n }, (_, i) => `hv-${i + 1}`),
+        series: [
+          { data: Array.from({ length: n }, () => 40), label: 'arriving', color: 'success' },
+          { data: Array.from({ length: n }, () => 20), label: 'left free', color: 'neutral' },
+        ],
+      });
+      const canvas = parseFloat(el.querySelector('svg')!.getAttribute('viewBox')!.split(' ')[2]);
+      const drawn = segs(el);
+      expect(drawn).toHaveLength(n * 2);
+      for (const seg of drawn) {
+        expect(seg.x).toBeGreaterThanOrEqual(0);
+        expect(seg.x + seg.w).toBeLessThanOrEqual(canvas);
+      }
+
+      // One x per category, evenly spaced, and the n slots together fill the
+      // plot — so the columns spread across it instead of piling at its edge.
+      // Exact values, not rounded ones: two segments of one category carry the
+      // same x, so the set is the category count, and 64 steps multiply any
+      // rounding by 64.
+      const xs = [...new Set(drawn.map((seg) => seg.x))].sort((p, q) => p - q);
+      expect(xs).toHaveLength(n);
+      const step = xs[1] - xs[0];
+      for (let i = 1; i < n; i++) expect(xs[i] - xs[i - 1]).toBeCloseTo(step, 2);
+      expect(step * n).toBeCloseTo(canvas - 16, 1);
+    }
   });
 
   it('still falls through to lines for a multi-series bar chart that is not stacked', () => {

@@ -214,6 +214,15 @@ jobs:
       # and 7.29.1's null-is-0 reading fails 4 of its 6 windows.
       - name: Assert a sparkline's gap is a gap on screen
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/sparkline-gaps.mjs
+      # FR-90-02/03/05: a column owns its whole slot, the ring that says which
+      # column is picked reads in both modes, and two threshold labels 10px
+      # apart stay legible. All three need a browser: the hit test is built on
+      # getBoundingClientRect, which a unit test does not have, and the other
+      # two are CSS. It found the stacked slot divided by an empty `data()` —
+      # 63 of 64 columns drawn off the canvas — and two labels 2px into each
+      # other at the inherited line box. 192 pointer reads plus 9 checks.
+      - name: Assert every column is its own target and the ring reads
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/bar-interaction.mjs
       # Weight carries rank, a field is a recess, severity rides on surface and
       # a card groups by tone — FR-67-04/05/06/08, read from the rendered page.
       # 19 of its 28 checks fail on 6.5.0.

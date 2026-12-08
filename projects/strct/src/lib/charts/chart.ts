@@ -116,7 +116,9 @@ export interface StrctChartSummaryInfo {
 /**
  * The line box of a threshold label — `var(--text-sm)` at weight 600. Used to
  * keep two labels from being drawn on top of each other; a pixel constant
- * because the label does not scale with the plot.
+ * because the label does not scale with the plot. `.strct-chart__thr` pins its
+ * `line-height` to this number: at the inherited 18px line box the nudge was
+ * shorter than the label and two of them still overlapped by 2px.
  */
 const THR_LABEL_H = 16;
 
@@ -954,6 +956,10 @@ interface SeriesRender {
         transform: translateY(-50%);
         pointer-events: none;
         font-size: var(--text-sm);
+        /* The box has to be exactly as tall as the step the layout nudges by,
+           or two labels a nudge apart still overlap — the browser gate found
+           them 2px into each other at the inherited 18px line box. */
+        line-height: 16px;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
         background: var(--bg-1);
@@ -2194,7 +2200,10 @@ export class StrctChart {
   /** One category's slot, in px. */
   protected bandSlot(): number {
     const [s, e] = this.domain();
-    const last = Math.min(e, this.data().length - 1);
+    // `nx`, not `data().length`: a stacked bar chart is fed through `series`,
+    // where `data` is empty, and dividing the plot by nothing made every slot
+    // the whole plot — 63 of 64 columns drawn off the canvas (FR-90-02).
+    const last = Math.min(e, this.nx() - 1);
     return this.chartW() / Math.max(1, last - s + 1);
   }
 
