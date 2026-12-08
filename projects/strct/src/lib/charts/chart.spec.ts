@@ -600,3 +600,54 @@ describe('StrctChart', () => {
     expect(s).not.toContain('class=');
   });
 });
+
+/**
+ * BUG-90-06. The crosshair is placed by `hoverX`, which used `xOf` — the
+ * line's own spread, from the plot's left edge to its right. A bar chart's
+ * columns sit at band centres, half a slot in from each edge, which is why
+ * `labelX` already picks `bandOf`. So the crosshair from `activeIndex`, or
+ * from the arrow keys, landed half a slot left of the first column and half a
+ * slot right of the last, and was on target only in the middle.
+ */
+describe('StrctChart — the crosshair on a bar chart', () => {
+  const centres = (el: HTMLElement): number[] =>
+    [...el.querySelectorAll('.strct-chart__bar')].map(
+      (b) => parseFloat(b.getAttribute('x')!) + parseFloat(b.getAttribute('width')!) / 2,
+    );
+
+  it('stands on the column at every index, the ends included', () => {
+    const data = [12, 40, 23, 35, 18, 44, 27, 31, 20, 38, 25, 42];
+    const drift: number[] = [];
+    for (let i = 0; i < data.length; i++) {
+      const el = build({
+        type: 'bar',
+        data,
+        labels: data.map((_, k) => `c${k}`),
+        width: 880,
+        min: 0,
+        max: 50,
+        activeIndex: i,
+      });
+      const cross = el.querySelector('.strct-chart__cross')!;
+      const x = parseFloat(cross.getAttribute('x1')!);
+      drift.push(Math.abs(x - centres(el)[i]));
+    }
+    // Every index, not just the middle one — a single index cannot tell a
+    // placement from a constant that happens to line up.
+    expect(Math.max(...drift)).toBeLessThan(0.5);
+  });
+
+  it('anchors the tooltip on the column too', () => {
+    const el = build({
+      type: 'bar',
+      data: [12, 40, 23],
+      labels: ['a', 'b', 'c'],
+      width: 880,
+      min: 0,
+      max: 50,
+      activeIndex: 0,
+    });
+    const tip = el.querySelector<HTMLElement>('.strct-chart__tip')!;
+    expect(Math.abs(parseFloat(tip.style.left) - centres(el)[0])).toBeLessThan(0.5);
+  });
+});

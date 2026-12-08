@@ -436,70 +436,76 @@ interface SeriesRender {
               </g>
             </g>
 
-            @for (t of thresholdLines(); track $index) {
-              <line
-                class="strct-chart__threshold"
-                [class.strct-chart__threshold--dashed]="t.dashed"
-                [attr.x1]="pl()"
-                [attr.x2]="width() - pad.r"
-                [attr.y1]="t.y"
-                [attr.y2]="t.y"
-                [attr.stroke]="t.color"
-              />
-            }
-
-            @if (brushRect(); as br) {
-              <rect
-                class="strct-chart__brush"
-                [attr.x]="br.x"
-                [attr.y]="pad.t"
-                [attr.width]="br.w"
-                [attr.height]="height() - pad.t - pad.b"
-              />
-            }
-
-            @if (interactive() && hoverX() !== null) {
-              <line
-                class="strct-chart__cross"
-                [attr.x1]="hoverX()"
-                [attr.x2]="hoverX()"
-                [attr.y1]="pad.t"
-                [attr.y2]="height() - pad.b"
-              />
-              @if (!isMulti() && hoverPt(); as hp) {
-                <line
-                  class="strct-chart__cross"
-                  [attr.x1]="pl()"
-                  [attr.x2]="width() - pad.r"
-                  [attr.y1]="hp.y"
-                  [attr.y2]="hp.y"
-                />
-                <circle
-                  class="strct-chart__hoverdot"
-                  [attr.cx]="hp.x"
-                  [attr.cy]="hp.y"
-                  r="3.5"
-                  [attr.fill]="color()"
-                />
-              }
-              @if (isMulti()) {
-                @for (d of hoverDots(); track $index) {
-                  <circle
-                    class="strct-chart__hoverdot"
-                    [attr.cx]="d.x"
-                    [attr.cy]="d.y"
-                    r="3.5"
-                    [attr.fill]="d.color"
-                  />
-                }
-              }
-            }
-
             @if (!isMulti() && live() && head(); as h) {
               <g class="strct-chart__head" [attr.transform]="'translate(' + h.x + ',' + h.y + ')'">
                 <circle class="strct-chart__pulse" r="3" [attr.fill]="color()" />
                 <circle class="strct-chart__head-dot" r="3" [attr.fill]="color()" />
               </g>
+            }
+          }
+
+          <!-- Shared marks: a threshold, a brush and the hover crosshair belong
+               to the plot, not to one kind of plot. They used to sit inside the
+               the @else branch, so a bar chart drew none of them — the threshold
+               that carries a capacity chart's whole message was absent from the
+               picture while its own label was printed (FR-90-05), and the
+               crosshair never appeared at all (BUG-90-06, FR-90-02). -->
+          @for (t of thresholdLines(); track $index) {
+            <line
+              class="strct-chart__threshold"
+              [class.strct-chart__threshold--dashed]="t.dashed"
+              [attr.x1]="pl()"
+              [attr.x2]="width() - pad.r"
+              [attr.y1]="t.y"
+              [attr.y2]="t.y"
+              [attr.stroke]="t.color"
+            />
+          }
+
+          @if (brushRect(); as br) {
+            <rect
+              class="strct-chart__brush"
+              [attr.x]="br.x"
+              [attr.y]="pad.t"
+              [attr.width]="br.w"
+              [attr.height]="height() - pad.t - pad.b"
+            />
+          }
+
+          @if (interactive() && hoverX() !== null) {
+            <line
+              class="strct-chart__cross"
+              [attr.x1]="hoverX()"
+              [attr.x2]="hoverX()"
+              [attr.y1]="pad.t"
+              [attr.y2]="height() - pad.b"
+            />
+            @if (!isMulti() && hoverPt(); as hp) {
+              <line
+                class="strct-chart__cross"
+                [attr.x1]="pl()"
+                [attr.x2]="width() - pad.r"
+                [attr.y1]="hp.y"
+                [attr.y2]="hp.y"
+              />
+              <circle
+                class="strct-chart__hoverdot"
+                [attr.cx]="hp.x"
+                [attr.cy]="hp.y"
+                r="3.5"
+                [attr.fill]="color()"
+              />
+            }
+            @if (isMulti()) {
+              @for (d of hoverDots(); track $index) {
+                <circle
+                  class="strct-chart__hoverdot"
+                  [attr.cx]="d.x"
+                  [attr.cy]="d.y"
+                  r="3.5"
+                  [attr.fill]="d.color"
+                />
+              }
             }
           }
         </svg>
@@ -1527,7 +1533,12 @@ export class StrctChart {
   protected readonly hoverX = computed<number | null>(() => {
     const i = this.dispIdx();
     if (i == null) return null;
-    return this.xOf(i);
+    // A band's centre on a bar chart, the point's own x otherwise — the same
+    // choice `labelX` already makes. Placing this with `xOf` put the crosshair
+    // and the tooltip half a slot left of the first column and half a slot
+    // right of the last, on target only in the middle: 24px out at 12 columns
+    // and 880px, which is wider than the gap between two columns (BUG-90-06).
+    return this.labelX(i);
   });
 
   /**
@@ -1575,7 +1586,11 @@ export class StrctChart {
   protected readonly hoverPt = computed<Pt | null>(() => {
     const i = this.dispIdx();
     const p = this.points();
-    return i != null && i >= 0 && i < p.length ? p[i] : null;
+    if (i == null || i < 0 || i >= p.length) return null;
+    const pt = p[i];
+    if (!pt) return null;
+    // Same correction as `hoverX`: the value mark belongs over the column.
+    return this.isBand() ? { x: this.bandOf(i), y: pt.y } : pt;
   });
   protected readonly hoverValue = computed(() => {
     const i = this.dispIdx();
