@@ -937,7 +937,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
     <app-demo
       anchor="number"
       heading="Number"
-      description="Numeric stepper — −/+ buttons flanking a free-form field; ArrowUp/Down step, PageUp/Down jump 10×, Home/End hit the bounds. Committed values clamp to min/max. CVA-compatible. ariaLabel names the field where it is not inside a strct-field — in a grid cell, or beside a label it does not own."
+      description="Numeric stepper — −/+ buttons flanking a free-form field; ArrowUp/Down step, PageUp/Down jump 10×, Home/End hit the bounds. Text the operator typed clamps to min/max on blur, and the buttons clamp at once. A value the form writes is shown as written even outside the bounds, and the control then reports itself invalid — the second field holds a stored 100 under [max]=64. CVA-compatible, with min/max errors through NG_VALIDATORS. ariaLabel names the field where it is not inside a strct-field — in a grid cell, or beside a label it does not own."
       code='<strct-number [min]="1" [max]="16" [step]="2" [(ngModel)]="vcpus" ariaLabel="vCPUs" />'
     >
       <div class="field">
@@ -950,6 +950,16 @@ import { DemoBlock, PageHeader } from '../ui/demo';
           (ngModelChange)="vcpus.set($event)"
         />
         <span class="echo">value: {{ vcpus() ?? '—' }}</span>
+      </div>
+      <div class="field">
+        <strct-number
+          [max]="64"
+          [step]="4"
+          ariaLabel="Stored vCPUs"
+          [ngModel]="storedVcpus()"
+          (ngModelChange)="storedVcpus.set($event)"
+        />
+        <span class="echo">stored: {{ storedVcpus() ?? '—' }} · max 64</span>
       </div>
     </app-demo>
 
@@ -1204,6 +1214,9 @@ export class FormsPage {
   protected readonly mac = signal('');
   protected readonly wwpn = signal('');
 
+  // A catalogue that once allowed 100 now caps at 64. The field shows 100 and
+  // marks itself invalid; it does not quietly become 64 (BUG-88-02).
+  protected readonly storedVcpus = signal<number | null>(100);
   protected readonly vcpus = signal<number | null>(4);
   protected readonly maintStart = signal('');
   protected readonly tsHost = signal<string | null>(null);

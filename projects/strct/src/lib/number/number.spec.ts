@@ -1,5 +1,9 @@
+import { Component, signal } from '@angular/core';
+import { FormsModule, NgModel } from '@angular/forms';
+import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { StrctNumber } from './number';
+import { StrctField } from '../forms/field';
 
 type Fixture = ComponentFixture<StrctNumber>;
 
@@ -242,5 +246,218 @@ describe('StrctNumber — ariaLabel', () => {
       'Decrement',
       'Increment',
     ]);
+  });
+});
+
+// BUG-88-02 — a stored value outside [min, max] used to be clamped silently by
+// writeValue, so the field showed the bound while the form held the original.
+// These run through a real `ngModel` on purpose: the bug lived in the gap
+// between what the form held and what the field showed, and only a form can
+// hold the one while the field shows the other. The bounds are signals because
+// under zoneless change detection a plain property mutated after the first
+// detectChanges never reaches the binding at all — measured, not assumed.
+@Component({
+  imports: [StrctNumber, FormsModule],
+  template: ` <strct-number [min]="min()" [max]="max()" [step]="4" [(ngModel)]="value" /> `,
+})
+class BoundHost {
+  value: number | null = 100;
+  readonly min = signal<number | null>(null);
+  readonly max = signal<number | null>(64);
+}
+
+describe('StrctNumber — what the form holds', () => {
+  type Host = ComponentFixture<BoundHost>;
+
+  async function bind(setup?: (host: BoundHost) => void): Promise<Host> {
+    const fixture = TestBed.createComponent(BoundHost);
+    if (setup) setup(fixture.componentInstance);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const field = (fixture: Host): HTMLInputElement =>
+    fixture.nativeElement.querySelector('.strct-num__input');
+  const model = (fixture: Host): NgModel =>
+    fixture.debugElement.query(By.directive(NgModel)).injector.get(NgModel);
+  const steppers = (fixture: Host): HTMLButtonElement[] => [
+    ...fixture.nativeElement.querySelectorAll('.strct-num__btn'),
+  ];
+  async function settle(fixture: Host): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('shows the stored 100 under [max]=64, says it is invalid, and leaves the model alone', async () => {
+    const fixture = await bind();
+
+    // What the field shows is what the form holds — not the bound.
+    expect(field(fixture).value).toBe('100');
+    expect(field(fixture).getAttribute('aria-invalid')).toBe('true');
+    // And the form knows, in Angular's own error shape.
+    expect(model(fixture).errors).toEqual({ max: { max: 64, actual: 100 } });
+    expect(model(fixture).valid).toBe(false);
+    expect(fixture.componentInstance.value).toBe(100);
+  });
+
+  it('leaves the stored value where it is when the operator only tabs through', async () => {
+    const fixture = await bind();
+
+    field(fixture).dispatchEvent(new Event('blur'));
+    await settle(fixture);
+
+    // The first Tab used to clamp this to 64 and tell the form nothing.
+    expect(fixture.componentInstance.value).toBe(100);
+    expect(field(fixture).value).toBe('100');
+    expect(model(fixture).touched).toBe(true);
+  });
+
+  it('offers the operator only the way back into range: − lands on the bound, + is shut', async () => {
+    const fixture = await bind();
+    const [minus, plus] = steppers(fixture);
+
+    // Above the ceiling there is no "up" — atMax already covers over-max, so
+    // the FR's own test list was wrong to reach for +.
+    expect(plus.disabled).toBe(true);
+    expect(minus.disabled).toBe(false);
+
+    minus.click();
+    await settle(fixture);
+
+    // One press, not nine: the step is clamped, so − from 100 lands on 64.
+    expect(fixture.componentInstance.value).toBe(64);
+    expect(field(fixture).value).toBe('64');
+    // In range now, so nothing is marked wrong any more.
+    expect(field(fixture).getAttribute('aria-invalid')).toBeNull();
+    expect(model(fixture).errors).toBeNull();
+  });
+
+  it('clamps text the operator typed, on blur, and reports it', async () => {
+    const fixture = await bind();
+    const el = field(fixture);
+
+    el.value = '70';
+    el.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    el.dispatchEvent(new Event('blur'));
+    await settle(fixture);
+
+    expect(el.value).toBe('64');
+    expect(fixture.componentInstance.value).toBe(64);
+    expect(model(fixture).errors).toBeNull();
+  });
+
+  it('says nothing about a stored value that is in range', async () => {
+    const fixture = await bind((host) => (host.value = 32));
+
+    expect(field(fixture).value).toBe('32');
+    expect(field(fixture).getAttribute('aria-invalid')).toBeNull();
+    expect(model(fixture).errors).toBeNull();
+    expect(model(fixture).valid).toBe(true);
+  });
+
+  it('re-asks the verdict when the bounds move under a value that did not', async () => {
+    const fixture = await bind((host) => (host.value = 32));
+    expect(model(fixture).valid).toBe(true);
+
+    // A catalogue that narrows a range after load: the value never moved.
+    fixture.componentInstance.max.set(16);
+    await settle(fixture);
+
+    expect(model(fixture).errors).toEqual({ max: { max: 16, actual: 32 } });
+    expect(field(fixture).getAttribute('aria-invalid')).toBe('true');
+    expect(fixture.componentInstance.value).toBe(32);
+  });
+
+  it('reports a stored value below min the same way', async () => {
+    const fixture = await bind((host) => {
+      host.min.set(10);
+      host.max.set(null);
+      host.value = 2;
+    });
+
+    expect(field(fixture).value).toBe('2');
+    expect(field(fixture).getAttribute('aria-invalid')).toBe('true');
+    expect(model(fixture).errors).toEqual({ min: { min: 10, actual: 2 } });
+  });
+});
+
+// BUG-88-02, inside a field. `aria-invalid` on the control has one writer, the
+// field — it already owns `id` and `aria-describedby` there. Before the shared
+// verdict, giving the field an error and then clearing it stripped the
+// number's own mark, and the out-of-range value sat there looking fine.
+@Component({
+  imports: [StrctNumber, StrctField, FormsModule],
+  template: `
+    <strct-field label="vCPUs" [error]="err()">
+      <strct-number [max]="max()" [(ngModel)]="value" />
+    </strct-field>
+  `,
+})
+class FieldHost {
+  value: number | null = 100;
+  readonly max = signal<number | null>(64);
+  readonly err = signal('');
+}
+
+describe('StrctNumber — inside a field', () => {
+  type Host = ComponentFixture<FieldHost>;
+
+  async function paint(fixture: Host): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    // afterNextRender — the field links to its control after the first paint.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+  }
+
+  const field = (fixture: Host): HTMLInputElement =>
+    fixture.nativeElement.querySelector('.strct-num__input');
+
+  it('keeps the out-of-range mark through a field error arriving and clearing', async () => {
+    const fixture = TestBed.createComponent(FieldHost);
+    await paint(fixture);
+
+    // The field wrote it, from the number's verdict — the number itself is
+    // silent inside a field, so there is exactly one writer.
+    expect(field(fixture).value).toBe('100');
+    expect(field(fixture).getAttribute('aria-invalid')).toBe('true');
+
+    fixture.componentInstance.err.set('Server said no');
+    await paint(fixture);
+    expect(field(fixture).getAttribute('aria-invalid')).toBe('true');
+
+    // The form clears its error. The value is still 100 under [max]=64.
+    fixture.componentInstance.err.set('');
+    await paint(fixture);
+    expect(field(fixture).value).toBe('100');
+    expect(field(fixture).getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('drops the mark when the value comes back into range', async () => {
+    const fixture = TestBed.createComponent(FieldHost);
+    await paint(fixture);
+    expect(field(fixture).getAttribute('aria-invalid')).toBe('true');
+
+    const minus: HTMLButtonElement = fixture.nativeElement.querySelector('.strct-num__btn');
+    minus.click();
+    await paint(fixture);
+
+    expect(field(fixture).value).toBe('64');
+    expect(field(fixture).getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it("still writes the field's own error onto a value that is in range", async () => {
+    const fixture = TestBed.createComponent(FieldHost);
+    fixture.componentInstance.value = 32;
+    await paint(fixture);
+    expect(field(fixture).getAttribute('aria-invalid')).toBeNull();
+
+    fixture.componentInstance.err.set('Server said no');
+    await paint(fixture);
+    expect(field(fixture).getAttribute('aria-invalid')).toBe('true');
   });
 });
