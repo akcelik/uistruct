@@ -69,7 +69,18 @@ export interface StrctMenuItem {
         @if (item.divider) {
           <div class="strct-menu__sep" role="separator"></div>
         } @else {
-          <div class="strct-menu__wrap" (mouseenter)="onHover(i)" (mouseleave)="onLeave(i)">
+          <!-- The pointer marks a row; it does not open anything. A fly-out
+               used to open on mouseenter and close on mouseleave, so merely
+               crossing a parent on the way to the entry below it threw a
+               180px panel over the page beside the menu and then took it
+               away again, flipping aria-expanded twice for a reader who
+               never asked for the panel. A click while the pointer rested on
+               the parent closed what hover had opened, so the gesture that
+               opens everything else in this menu looked like it did nothing.
+               The fly-out now opens the way the rest of the menu does: on a
+               click. Measured in Chrome by scripts/menu-flyout.mjs, which
+               fails nine of its checks against the hover version. -->
+          <div class="strct-menu__wrap" (mouseenter)="onHover(i)">
             <!-- aria-disabled, not [disabled]: a natively disabled button takes no
                  focus and, in some browsers, no pointer events — so neither the
                  keyboard nor the hint's tooltip could reach it. Activation is
@@ -392,14 +403,14 @@ export class StrctMenuPanel {
     this.focusItem(next);
   }
 
+  /**
+   * The pointer moves the mark, and nothing else. An open fly-out is left
+   * alone: it was opened by a click and it closes by one — on its parent
+   * again, on an entry inside it, or outside the menu — as well as by Escape,
+   * ← and any arrow that moves the mark with the keyboard.
+   */
   protected onHover(i: number): void {
     this.activeIndex.set(i);
-    const it = this.items()[i];
-    this.openSubIndex.set(it?.children?.length && !it.disabled ? i : null);
-  }
-
-  protected onLeave(i: number): void {
-    if (this.openSubIndex() === i) this.openSubIndex.set(null);
   }
 
   protected onItemClick(item: StrctMenuItem, i: number, event: Event): void {
