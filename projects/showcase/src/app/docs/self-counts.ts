@@ -33,7 +33,7 @@
  * only asked whether a method existed, and gave `strct-input-mask` the specs
  * its published MAC and WWPN masks never had.
  */
-export const SPEC_COUNT = 1622;
+export const SPEC_COUNT = 1634;
 
 /**
  * Gate scripts a workflow runs: every script in `scripts/` except the

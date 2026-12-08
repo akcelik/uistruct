@@ -74,8 +74,8 @@ import { STRCT_CONTROL_INVALID } from '../forms/control-invalid';
         [attr.aria-label]="ariaLabel() || null"
         [attr.aria-valuemin]="min()"
         [attr.aria-valuemax]="max()"
-        [attr.aria-valuenow]="value()"
-        [attr.aria-invalid]="fieldVerdict ? null : outOfRange() || null"
+        [attr.aria-valuenow]="valueNow()"
+        [attr.aria-invalid]="fieldVerdict ? null : isWrong() || null"
         [placeholder]="placeholder()"
         [value]="text()"
         [disabled]="isDisabled()"
@@ -218,6 +218,34 @@ export class StrctNumber implements ControlValueAccessor, Validator {
   });
 
   /**
+   * Fraction digits `step` allows: `1` → 0, `0.1` → 1, `0.001` → 3. A field
+   * that steps by whole numbers takes no separator at all, and one that steps
+   * by thousandths takes three digits after it — so `1.000` is an error in
+   * the first, 1 in the second, and nothing is guessed from the text alone.
+   */
+  private readonly stepDecimals = computed(() => {
+    const m = /^-?\d+(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(String(this.step()));
+    if (!m) return 0;
+    return Math.max(0, (m[1] ?? '').length - (m[2] ? Number(m[2]) : 0));
+  });
+
+  /** Text the operator left behind that this field would not take. */
+  private readonly unreadable = signal(false);
+
+  /**
+   * What the field marks: a value the form wrote outside `[min, max]`, or
+   * text that is not a number this field takes. Both are drawn the same way,
+   * because to the operator they are the same thing — this field is wrong.
+   */
+  protected readonly isWrong = computed(() => this.outOfRange() || this.unreadable());
+
+  /** `aria-valuenow` only has a number to carry when there is one. */
+  protected readonly valueNow = computed(() => {
+    const v = this.value();
+    return v !== null && Number.isFinite(v) ? v : null;
+  });
+
+  /**
    * The operator has typed into the field since the form last wrote to it.
    * `onBlur` clamps only their text: tabbing through a field holding a value
    * from the form must not rewrite that value, which is the whole of
@@ -250,26 +278,55 @@ export class StrctNumber implements ControlValueAccessor, Validator {
     // Hand the field the verdict rather than writing aria-invalid underneath
     // it: with two writers, clearing the field's error stripped this mark and
     // the out-of-range value sat there looking fine (measured).
-    effect(() => this.fieldVerdict?.set(this.outOfRange()));
+    effect(() => this.fieldVerdict?.set(this.isWrong()));
+  }
+
+  /**
+   * Read typed text: an optional `-`, digits, and at most one separator —
+   * `.` or `,` — followed by no more digits than `step` has. `null` for an
+   * empty field; `NaN` for text this field does not take.
+   *
+   * It used to be `Number(text)`, which reads what JavaScript means rather
+   * than what the operator meant: `4.096` became 4, `1,5` became 1 (the
+   * comma and everything after it dropped), `0x10` became 16 and `1e3` became
+   * 1000. Operators in most of Europe write 4.096 for four thousand and
+   * ninety-six, so a form could hold a number a thousand times smaller than
+   * the one on screen and nothing said so (BUG-89-02, from HyperStruct —
+   * 23 fields, one of them a disk size in GB).
+   */
+  private read(raw: string): number | null {
+    const t = raw.trim();
+    if (t === '') return null;
+    const m = /^(-?)(\d+)(?:[.,](\d*))?$/.exec(t);
+    if (!m) return NaN;
+    const [, sign, whole, frac] = m;
+    if (frac !== undefined && (frac === '' || frac.length > this.stepDecimals())) return NaN;
+    return Number(`${sign}${whole}${frac ? '.' + frac : ''}`);
   }
 
   protected onInput(event: Event): void {
     const raw = (event.target as HTMLInputElement).value;
     this.typed.set(true);
     this.text.set(raw);
-    const trimmed = raw.trim();
-    if (trimmed === '') {
+    // Any typing clears the mark; the error itself rides on the value.
+    this.unreadable.set(false);
+    const read = this.read(raw);
+    if (read === null) {
       this.value.set(null);
       this.onChange(null);
-      return;
+    } else {
+      // `NaN` included, and that is the point: the form holds "not a number",
+      // not the last good value and not "empty". An app that binds
+      // `(ngModelChange)` into a signal never sees a validator, so it has to
+      // be the value itself that says the text was not taken. Intermediate
+      // states ("-", "1." in a field that takes decimals) are NaN too; the
+      // field only *marks* them once the operator leaves it.
+      this.value.set(read);
+      this.onChange(read);
     }
-    const parsed = Number(trimmed);
-    // Intermediate states ("-", "1.", "2e") don't parse yet — keep the text,
-    // hold the last value; clamping happens on blur.
-    if (Number.isFinite(parsed)) {
-      this.value.set(parsed);
-      this.onChange(parsed);
-    }
+    // The text is part of the parse error, and two different rejected texts
+    // leave the value NaN both times — so the form has to be told to ask again.
+    this.onValidatorChange();
   }
 
   protected onKeydown(event: KeyboardEvent): void {
@@ -321,33 +378,41 @@ export class StrctNumber implements ControlValueAccessor, Validator {
       return;
     }
     this.typed.set(false);
-    const trimmed = this.text().trim();
-    if (trimmed === '') {
+    const read = this.read(this.text());
+    if (read === null) {
       if (this.value() !== null) {
         this.value.set(null);
         this.onChange(null);
       }
       this.text.set('');
-    } else {
-      const parsed = Number(trimmed);
-      if (Number.isFinite(parsed)) {
-        const clamped = this.clamp(parsed);
-        this.value.set(clamped);
-        if (clamped !== parsed) this.onChange(clamped);
-        this.text.set(String(clamped));
-      } else {
-        // Unparseable — restore the last committed value.
-        this.text.set(this.value() === null ? '' : String(this.value()));
+      this.unreadable.set(false);
+    } else if (Number.isNaN(read)) {
+      // The rejected text stays on screen, marked. Putting the last value
+      // back erased what the operator typed before they could see which part
+      // of it the field would not take (BUG-89-02).
+      if (!Number.isNaN(this.value())) {
+        this.value.set(NaN);
+        this.onChange(NaN);
       }
+      this.unreadable.set(true);
+    } else {
+      const clamped = this.clamp(read);
+      this.value.set(clamped);
+      if (clamped !== read) this.onChange(clamped);
+      this.text.set(String(clamped));
+      this.unreadable.set(false);
     }
     this.onTouched();
+    this.onValidatorChange();
   }
 
   /** Button / keyboard step: an empty field first lands on min (or 0). */
   protected stepBy(dir: 1 | -1, factor = 1): void {
     if (this.isDisabled()) return;
     const v = this.value();
-    if (v === null) {
+    // Unreadable text is no more a number to step from than an empty field,
+    // so the first press lands on the same place: min, or 0.
+    if (v === null || !Number.isFinite(v)) {
       this.commitTo(this.min() ?? 0);
       return;
     }
@@ -358,6 +423,7 @@ export class StrctNumber implements ControlValueAccessor, Validator {
     const clamped = this.clamp(this.snap(n));
     this.value.set(clamped);
     this.text.set(String(clamped));
+    this.unreadable.set(false);
     this.onChange(clamped);
     this.onTouched();
   }
@@ -387,6 +453,7 @@ export class StrctNumber implements ControlValueAccessor, Validator {
     this.value.set(v);
     this.text.set(v === null ? '' : String(v));
     this.typed.set(false);
+    this.unreadable.set(false);
   }
   registerOnChange(fn: (value: number | null) => void): void {
     this.onChange = fn;
@@ -408,6 +475,13 @@ export class StrctNumber implements ControlValueAccessor, Validator {
     const raw = control.value;
     if (raw === null || raw === undefined || raw === '') return null;
     const v = Number(raw);
+    if (Number.isNaN(v)) {
+      // `NaN` is this control's word for "the text is not a number this field
+      // takes", so the form hears it in the shape it hears everything else.
+      // `null` would not do: in many forms an empty field is a valid answer,
+      // and the unreadable text would be saved as that answer.
+      return { parse: { text: this.text() } };
+    }
     if (!Number.isFinite(v)) return null;
     const lo = this.min();
     const hi = this.max();

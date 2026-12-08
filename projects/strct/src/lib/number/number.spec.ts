@@ -1,5 +1,5 @@
 import { Component, signal } from '@angular/core';
-import { FormsModule, NgModel } from '@angular/forms';
+import { AbstractControl, FormsModule, NgModel } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { StrctNumber } from './number';
@@ -63,17 +63,20 @@ describe('StrctNumber', () => {
   });
 
   it('allows free typing and emits parsed numbers; empty emits null', () => {
-    const fixture = create();
+    const fixture = create((f) => f.componentRef.setInput('step', 0.1));
     const onChange = vi.fn();
     fixture.componentInstance.registerOnChange(onChange);
 
     type(fixture, '12.5');
     expect(onChange).toHaveBeenLastCalledWith(12.5);
 
-    // An intermediate state that doesn't parse keeps the text, holds the value.
+    // An intermediate state is not a number this field takes, so the value
+    // says so — the text stays, and the field marks it only on blur
+    // (BUG-89-02).
     type(fixture, '-');
-    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(NaN);
     expect(inputEl(fixture).value).toBe('-');
+    expect(inputEl(fixture).getAttribute('aria-invalid')).toBeNull();
 
     type(fixture, '');
     expect(onChange).toHaveBeenLastCalledWith(null);
@@ -100,15 +103,21 @@ describe('StrctNumber', () => {
     expect(inputEl(fixture).value).toBe('0');
   });
 
-  it('restores the last committed value when blurred with unparseable text', () => {
+  it('keeps unreadable text on blur, marked, instead of putting the value back', () => {
     const fixture = create();
+    const onChange = vi.fn();
+    fixture.componentInstance.registerOnChange(onChange);
     fixture.componentInstance.writeValue(3);
     fixture.detectChanges();
 
     type(fixture, 'abc');
     inputEl(fixture).dispatchEvent(new Event('blur'));
     fixture.detectChanges();
-    expect(inputEl(fixture).value).toBe('3');
+    // Until 7.30.0 this restored '3' — which erased what the operator typed
+    // before they could see which part of it the field would not take.
+    expect(inputEl(fixture).value).toBe('abc');
+    expect(onChange).toHaveBeenLastCalledWith(NaN);
+    expect(inputEl(fixture).getAttribute('aria-invalid')).toBe('true');
   });
 
   it('steps by the step input via the buttons and clamps them immediately', () => {
@@ -459,5 +468,194 @@ describe('StrctNumber — inside a field', () => {
     fixture.componentInstance.err.set('Server said no');
     await paint(fixture);
     expect(field(fixture).getAttribute('aria-invalid')).toBe('true');
+  });
+});
+
+// BUG-89-02 — the field read its text with `Number()`, which reads what
+// JavaScript means rather than what the operator meant: `4.096` became 4,
+// `1,5` became 1, `0x10` became 16, `1e3` became 1000. HyperStruct's
+// operators write 4.096 for four thousand and ninety-six, so a disk size in
+// GB could hold a thousandth of what the screen showed. These run through a
+// real `ngModel`, because the request is as much about what the *form* holds
+// as about what is drawn, and `step` is a signal so one host can be a
+// whole-number field and a thousandths field in turn.
+@Component({
+  imports: [StrctNumber, FormsModule],
+  template: ` <strct-number [step]="step()" [min]="min()" [max]="max()" [(ngModel)]="value" /> `,
+})
+class TextHost {
+  value: number | null = null;
+  readonly step = signal(1);
+  readonly min = signal<number | null>(null);
+  readonly max = signal<number | null>(null);
+}
+
+describe('StrctNumber — what the text means', () => {
+  type Host = ComponentFixture<TextHost>;
+
+  async function bind(setup?: (host: TextHost) => void): Promise<Host> {
+    const fixture = TestBed.createComponent(TextHost);
+    if (setup) setup(fixture.componentInstance);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const field = (fixture: Host): HTMLInputElement =>
+    fixture.nativeElement.querySelector('.strct-num__input');
+  const model = (fixture: Host): NgModel =>
+    fixture.debugElement.query(By.directive(NgModel)).injector.get(NgModel);
+
+  async function settle(fixture: Host): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+  async function write(fixture: Host, raw: string): Promise<void> {
+    const el = field(fixture);
+    el.value = raw;
+    el.dispatchEvent(new Event('input'));
+    await settle(fixture);
+  }
+  async function leave(fixture: Host): Promise<void> {
+    field(fixture).dispatchEvent(new Event('blur'));
+    await settle(fixture);
+  }
+
+  it('refuses a separator in a field that steps by whole numbers', async () => {
+    const fixture = await bind();
+    await write(fixture, '4.096');
+
+    // The value itself says it, because an app that binds (ngModelChange)
+    // into a signal never sees a validator.
+    expect(fixture.componentInstance.value).toBeNaN();
+    expect(model(fixture).control.errors).toEqual({ parse: { text: '4.096' } });
+
+    await leave(fixture);
+    expect(field(fixture).value).toBe('4.096');
+    expect(field(fixture).getAttribute('aria-invalid')).toBe('true');
+    expect(fixture.componentInstance.value).toBeNaN();
+  });
+
+  it('does not clamp text it could not read', async () => {
+    const fixture = await bind((h) => h.min.set(10));
+    await write(fixture, '1.500');
+    await leave(fixture);
+
+    // 7.30.0 read this as 1.5, clamped it to the minimum and showed `10` —
+    // one and a half thousand requests per minute became ten.
+    expect(fixture.componentInstance.value).toBeNaN();
+    expect(field(fixture).value).toBe('1.500');
+  });
+
+  it('takes a comma as the separator, within the step', async () => {
+    const fixture = await bind((h) => h.step.set(0.1));
+    await write(fixture, '1,5');
+
+    expect(fixture.componentInstance.value).toBe(1.5);
+    expect(model(fixture).control.errors).toBeNull();
+  });
+
+  it('refuses more fraction digits than the step has', async () => {
+    const fixture = await bind((h) => h.step.set(0.1));
+    await write(fixture, '1.000');
+
+    expect(fixture.componentInstance.value).toBeNaN();
+    expect(model(fixture).control.errors).toEqual({ parse: { text: '1.000' } });
+  });
+
+  it('reads 1.000 as 1 where the field really takes thousandths', async () => {
+    const fixture = await bind((h) => h.step.set(0.001));
+    await write(fixture, '1.000');
+
+    expect(fixture.componentInstance.value).toBe(1);
+    expect(model(fixture).control.errors).toBeNull();
+  });
+
+  it("refuses what JavaScript would have read and the field's user never typed", async () => {
+    const fixture = await bind();
+    for (const text of ['0x10', '1e3', '1 000', 'Infinity', '--3', '1,', '12,34,56']) {
+      await write(fixture, text);
+      expect(fixture.componentInstance.value, text).toBeNaN();
+      expect(model(fixture).control.errors, text).toEqual({ parse: { text } });
+    }
+  });
+
+  it('keeps empty and unreadable apart', async () => {
+    const fixture = await bind();
+    await write(fixture, '4.096');
+    expect(fixture.componentInstance.value).toBeNaN();
+
+    await write(fixture, '');
+    // An empty field is a valid answer in many forms — "use the appliance's
+    // limit" in HyperStruct — so unreadable text must never become it.
+    expect(fixture.componentInstance.value).toBeNull();
+    expect(model(fixture).control.errors).toBeNull();
+    await leave(fixture);
+    expect(field(fixture).getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('still takes the numbers it always took', async () => {
+    const fixture = await bind((h) => h.min.set(-10));
+    await write(fixture, '-3');
+    expect(fixture.componentInstance.value).toBe(-3);
+    expect(model(fixture).control.errors).toBeNull();
+
+    await write(fixture, '12');
+    expect(fixture.componentInstance.value).toBe(12);
+
+    await write(fixture, '');
+    expect(fixture.componentInstance.value).toBeNull();
+    expect(model(fixture).control.errors).toBeNull();
+  });
+
+  it('marks an in-between state only once the operator leaves it', async () => {
+    const fixture = await bind((h) => h.step.set(0.1));
+    await write(fixture, '1.');
+
+    expect(fixture.componentInstance.value).toBeNaN();
+    expect(field(fixture).getAttribute('aria-invalid')).toBeNull();
+
+    await leave(fixture);
+    expect(field(fixture).getAttribute('aria-invalid')).toBe('true');
+    expect(field(fixture).value).toBe('1.');
+  });
+
+  it('writes a value from the form unchanged, with no error', () => {
+    const fixture = create();
+    fixture.componentInstance.writeValue(4096);
+    fixture.detectChanges();
+
+    expect(inputEl(fixture).value).toBe('4096');
+    expect(inputEl(fixture).getAttribute('aria-invalid')).toBeNull();
+    expect(
+      fixture.componentInstance.validate({ value: 4096 } as unknown as AbstractControl),
+    ).toBeNull();
+  });
+
+  it('steps from unreadable text the way it steps from an empty field', async () => {
+    const fixture = await bind((h) => h.min.set(10));
+    await write(fixture, '1.500');
+    await leave(fixture);
+    expect(fixture.componentInstance.value).toBeNaN();
+
+    const plus: HTMLButtonElement = fixture.nativeElement.querySelectorAll('.strct-num__btn')[1];
+    plus.click();
+    await settle(fixture);
+
+    // Not "NaN" in the field, and not NaN + 1 either.
+    expect(fixture.componentInstance.value).toBe(10);
+    expect(field(fixture).value).toBe('10');
+    expect(field(fixture).getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('does not announce a value it has not got', async () => {
+    const fixture = await bind();
+    await write(fixture, '4.096');
+    expect(field(fixture).getAttribute('aria-valuenow')).toBeNull();
+
+    await write(fixture, '4096');
+    expect(field(fixture).getAttribute('aria-valuenow')).toBe('4096');
   });
 });
