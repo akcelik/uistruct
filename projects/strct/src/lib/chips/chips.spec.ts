@@ -3,10 +3,19 @@ import { TestBed } from '@angular/core/testing';
 import { StrctChips } from './chips';
 import { StrctField } from '../forms/field';
 describe('StrctChips', () => {
-  it('renders the host element', () => {
+  it('puts the tab stop on the real input, with nothing interactive wrapping it', () => {
+    // This replaced `expect(fixture.nativeElement).toBeTruthy()`, which held
+    // nothing. What is worth holding is the fix the template's own comment
+    // describes: the field used to be a role="button" tab stop wrapping the
+    // input, which is an interactive inside an interactive (axe
+    // nested-interactive) and one Tab press that went nowhere.
     const fixture = TestBed.createComponent(StrctChips);
     fixture.detectChanges();
-    expect(fixture.nativeElement).toBeTruthy();
+    const field = fixture.nativeElement.querySelector('.strct-chips') as HTMLElement;
+    const input = field.querySelector('input') as HTMLInputElement;
+    expect(input).toBeTruthy();
+    expect(field.getAttribute('role')).toBeNull();
+    expect(field.hasAttribute('tabindex')).toBe(false);
   });
 
   it('contains the strct-chips class in its template', () => {
@@ -15,13 +24,21 @@ describe('StrctChips', () => {
     expect(fixture.nativeElement.querySelector('.strct-chips')).toBeTruthy();
   });
 
-  it('implements CVA', () => {
+  it('reports the shortened list to the form when a chip is removed', () => {
+    // This spec was three `typeof cmp.writeValue === 'function'` checks, which
+    // TypeScript already guarantees at compile time: the class declares
+    // `implements ControlValueAccessor`. What was untested is the half of the
+    // contract that can actually break — the value travelling back out.
     const fixture = TestBed.createComponent(StrctChips);
     const cmp = fixture.componentInstance;
+    let reported: string[] | null = null;
+    cmp.registerOnChange((v: string[]) => (reported = v));
+    cmp.writeValue(['web-01', 'web-02']);
     fixture.detectChanges();
-    expect(typeof cmp.writeValue).toBe('function');
-    expect(typeof cmp.registerOnChange).toBe('function');
-    expect(typeof cmp.registerOnTouched).toBe('function');
+    const remove = fixture.nativeElement.querySelector('.strct-tag__remove') as HTMLButtonElement;
+    remove.click();
+    fixture.detectChanges();
+    expect(reported).toEqual(['web-02']);
   });
 
   it('removes only the clicked duplicate', () => {

@@ -9,9 +9,18 @@ function create(init?: (cmp: StrctStatusDot) => void) {
 }
 
 describe('StrctStatusDot', () => {
-  it('renders the host element', () => {
-    const fixture = create();
-    expect(fixture.nativeElement).toBeTruthy();
+  it('hides the coloured dot from a reader and says the status in words', () => {
+    // The whole point of this component: the colour is decoration, and the
+    // state is text. A reader that announced the dot and not the words would
+    // be told a shape; one told both would hear it twice.
+    const fixture = TestBed.createComponent(StrctStatusDot);
+    fixture.componentRef.setInput('label', 'Degraded');
+    fixture.detectChanges();
+    const dot = fixture.nativeElement.querySelector('.strct-dot__dot') as HTMLElement;
+    const words = fixture.nativeElement.querySelector('.strct-dot__sr') as HTMLElement;
+    expect(dot.getAttribute('aria-hidden')).toBe('true');
+    expect(words.getAttribute('aria-hidden')).toBeNull();
+    expect(words.textContent?.trim()).toBe('Degraded');
   });
 
   it('applies the tone class for the status', () => {

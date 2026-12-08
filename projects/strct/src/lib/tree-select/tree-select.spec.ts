@@ -140,10 +140,6 @@ describe('StrctTreeSelect', () => {
 
   it('implements CVA: writeValue sets the label, pick reports through onChange', () => {
     const { fixture, cmp, el } = setup();
-    expect(typeof cmp.writeValue).toBe('function');
-    expect(typeof cmp.registerOnChange).toBe('function');
-    expect(typeof cmp.registerOnTouched).toBe('function');
-
     cmp.writeValue('a1');
     fixture.detectChanges();
     expect(cmp.value()).toBe('a1');

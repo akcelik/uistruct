@@ -14,11 +14,17 @@ import {
 import { StrctStatus } from '../status';
 
 describe('StrctCard', () => {
-  it('renders the host element', () => {
+  it('carries the BEM root on its host and nothing else by default', () => {
+    // These four specs each asserted `nativeElement` was truthy. The class on
+    // the host is not decoration: this component is ViewEncapsulation.None, so
+    // `.strct-card` is the selector consumers write their own CSS against —
+    // it is as much API as any input. And a card with no status asked for must
+    // not arrive wearing one.
     const fixture = TestBed.createComponent(StrctCard);
     fixture.detectChanges();
-
-    expect(fixture.nativeElement).toBeTruthy();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.classList.contains('strct-card')).toBe(true);
+    expect([...host.classList].filter((c) => c.startsWith('strct-card--'))).toEqual([]);
   });
 });
 
@@ -116,29 +122,34 @@ describe('StrctCard — rich options', () => {
 });
 
 describe('StrctCardHeader', () => {
-  it('renders the host element', () => {
+  it('renders its header row, and no title element until it is given a heading', () => {
     const fixture = TestBed.createComponent(StrctCardHeader);
     fixture.detectChanges();
-
-    expect(fixture.nativeElement).toBeTruthy();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.strct-card__hmain')).toBeTruthy();
+    // A header used only as a projection slot must not grow an empty title.
+    expect(host.querySelector('.strct-card__htitle')).toBeNull();
   });
 });
 
 describe('StrctCardBlock', () => {
-  it('renders the host element', () => {
+  it('carries the block class and passes its content straight through', () => {
     const fixture = TestBed.createComponent(StrctCardBlock);
     fixture.detectChanges();
-
-    expect(fixture.nativeElement).toBeTruthy();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.classList.contains('strct-card__block')).toBe(true);
+    // Nothing of its own between the class and the projected content.
+    expect(host.children.length).toBe(0);
   });
 });
 
 describe('StrctCardFooter', () => {
-  it('renders the host element', () => {
+  it('carries the footer class and passes its content straight through', () => {
     const fixture = TestBed.createComponent(StrctCardFooter);
     fixture.detectChanges();
-
-    expect(fixture.nativeElement).toBeTruthy();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.classList.contains('strct-card__footer')).toBe(true);
+    expect(host.children.length).toBe(0);
   });
 });
 

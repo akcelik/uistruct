@@ -8,13 +8,21 @@ describe('StrctFile', () => {
     expect((fixture.nativeElement as HTMLElement).classList).toContain('strct-file');
   });
 
-  it('implements CVA', () => {
+  it('reports the picked files to the form', () => {
     const fixture = TestBed.createComponent(StrctFile);
     const cmp = fixture.componentInstance;
     fixture.detectChanges();
-    expect(typeof cmp.writeValue).toBe('function');
-    expect(typeof cmp.registerOnChange).toBe('function');
-    expect(typeof cmp.registerOnTouched).toBe('function');
+    let reported: File[] | null = null;
+    cmp.registerOnChange((v: File[]) => (reported = v));
+    const file = new File(['x'], 'cluster-report.txt', { type: 'text/plain' });
+    const target = {
+      files: [file],
+      value: 'C:\\fakepath\\cluster-report.txt',
+    } as unknown as HTMLInputElement;
+    cmp.onSelect({ target } as unknown as Event);
+    // The spec below already checks the component's own signal; a form only
+    // ever sees what onChange reports.
+    expect(reported).toEqual([file]);
   });
 
   it('resets the native input value so the same file can be re-picked', () => {

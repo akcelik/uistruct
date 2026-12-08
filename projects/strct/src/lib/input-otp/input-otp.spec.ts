@@ -1,10 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { StrctInputOtp } from './input-otp';
 describe('StrctInputOtp', () => {
-  it('renders the host element', () => {
+  it('renders one box per slot, each set up for a one-time code', () => {
     const fixture = TestBed.createComponent(StrctInputOtp);
     fixture.detectChanges();
-    expect(fixture.nativeElement).toBeTruthy();
+    const boxes = fixture.nativeElement.querySelectorAll(
+      'input.strct-otp__box',
+    ) as NodeListOf<HTMLInputElement>;
+    expect(boxes.length).toBe(fixture.componentInstance.length());
+    // These three attributes are what make a phone offer the code from an SMS
+    // and a numeric keypad instead of a full keyboard.
+    expect(boxes[0].getAttribute('autocomplete')).toBe('one-time-code');
+    expect(boxes[0].getAttribute('inputmode')).toBe('numeric');
+    expect(boxes[0].getAttribute('maxlength')).toBe('1');
   });
 
   it('contains the strct-otp class in its template', () => {
@@ -21,13 +29,16 @@ describe('StrctInputOtp', () => {
     expect(boxes.length).toBe(4);
   });
 
-  it('implements CVA', () => {
+  it('spreads a code the form writes across the boxes, one digit each', () => {
     const fixture = TestBed.createComponent(StrctInputOtp);
     const cmp = fixture.componentInstance;
     fixture.detectChanges();
-    expect(typeof cmp.writeValue).toBe('function');
-    expect(typeof cmp.registerOnChange).toBe('function');
-    expect(typeof cmp.registerOnTouched).toBe('function');
+    cmp.writeValue('123456');
+    fixture.detectChanges();
+    const boxes = fixture.nativeElement.querySelectorAll(
+      'input.strct-otp__box',
+    ) as NodeListOf<HTMLInputElement>;
+    expect([...boxes].map((b) => b.value).join('')).toBe('123456');
   });
 });
 
