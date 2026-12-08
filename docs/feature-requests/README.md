@@ -7,26 +7,31 @@ stays here until it goes quiet.
 
 ## Open
 
-- [**`typed-rows-and-number-reads-what-was-meant.md`**](typed-rows-and-number-reads-what-was-meant.md)
-  — FR-89-01 / BUG-89-02, filed 2026-12-08 after HyperStruct adopted 7.30.0 and counted what it still
-  works around. `strct-datagrid` and `strct-table` hand every cell and handler a
-  `Record<string, unknown>`, so an app gets its own type back only through a key and a cast — 295 key
-  reads and 180 `StrctRow` mentions in that app, and a misspelt key builds and ships. And
-  `strct-number` parses its text with `Number()`, so an operator in a locale that writes `4.096` for
-  four thousand and ninety-six has the form hold 4.096, while `1,5` holds 1 with the comma dropped.
-  Twenty-three fields meet the second one; it is a number a thousand times too small, saved without
-  a word.
-- [**`bars-that-tell-a-capacity-story.md`**](bars-that-tell-a-capacity-story.md)
-  — FR-90-01…05 / BUG-90-06, filed 2026-12-08 while redesigning the card that answers "if this host
-  goes down, where do its VMs land?" for a 30-host cluster. A bar chart can be drawn today only as
-  single-colour columns with no hover and no choice, so the picture leaves out what arrives, what is
-  left, and which member is being looked at: `series` with `type="bar"` falls through to lines, the
-  pointer is switched off for bars while the keyboard is not, a threshold above every column is drawn
-  outside the plot, and the crosshair is placed with `xOf` where the columns sit at `bandOf` — half a
-  slot off at each end.
+_Nothing open._
 
 ### Closed on 2026-12-08, and moved to [`archive/`](archive/)
 
+- [**`archive/typed-rows-and-number-reads-what-was-meant.md`**](archive/typed-rows-and-number-reads-what-was-meant.md)
+  — FR-89-01 / BUG-89-02, filed 2026-12-08 after HyperStruct adopted 7.30.0 and counted what it still
+  works around. Shipped in **7.31.0**: `strct-datagrid` and `strct-table` take a row type, and from
+  `[rows]` it reaches every output, callback and typed column; `[strctCellOf]` and
+  `[strctRowDetailOf]` carry it into a projected template, the way `ngForOf` does, so
+  `{{ row.nmae }}` is a compile error. Nothing changes at run time, and a template that does not ask
+  for the type is unchanged. `strct-number` reads its text by one grammar instead of `Number()`, so
+  `4.096` in a whole-number field is refused rather than held as 4; rejected text holds `NaN`,
+  reports `{ parse: { text } }`, and stays on screen after blur. Three things the request did not
+  foresee are in the release notes, each measured — among them that a row type is usually an
+  `interface`, which TypeScript does not consider a `Record<string, unknown>`.
+- [**`archive/bars-that-tell-a-capacity-story.md`**](archive/bars-that-tell-a-capacity-story.md)
+  — FR-90-01…05 / BUG-90-06, filed 2026-12-08 while redesigning the card that answers "if this host
+  goes down, where do its VMs land?". Shipped in **7.31.0**: a bar chart stacks, answers the pointer
+  and the keyboard on the whole slot, and a column can be picked with a ring that says which;
+  `--chart-neutral` and `[emphasis]` let part of the picture step back without leaving it; a
+  threshold above every value stays inside the plot and two crowded labels are nudged apart. The
+  request's own account of two of its bugs was wrong in the app's favour — a bar chart drew **no**
+  threshold and **no** crosshair, and a high threshold was **clamped** to the plot's top edge, which
+  reads as a real value at the wrong place — and the work found two more: 63 of 64 columns drawn off
+  the canvas, and two labels still 2px into each other.
 - [**`archive/sparkline-gaps-and-number-shows-what-it-holds.md`**](archive/sparkline-gaps-and-number-shows-what-it-holds.md)
   — FR-88-01 / BUG-88-02, filed 2026-12-08 while HyperStruct was making every table and chart in the
   app say when a reading **failed** instead of drawing it as empty or zero. Both items came from one

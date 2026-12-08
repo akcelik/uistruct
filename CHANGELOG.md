@@ -5,6 +5,124 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.31.0] - 2026-12-08
+
+Two requests, nine items, and three defects the work itself turned up. A bar
+chart learned to tell a capacity story — what arrives, what is left, which
+member is being looked at — a grid learned what its rows are, and a number
+field learned to read the number that was typed rather than the one
+JavaScript sees (FR-89-01, BUG-89-02, FR-90-01…05, BUG-90-06).
+
+### Added
+
+- **A bar chart can stack.** `type="bar"` with `series` drew lines; it now
+  draws one column per category, built bottom-up in series order, so a column
+  can say what arrives on top of what is left free. A multi-series bar chart
+  that is _not_ stacked keeps falling through to lines — grouped bars are out
+  of scope.
+
+- **Bars answer the pointer, and a column owns its whole slot.** Pointer hover
+  was switched off for single-series bars while the keyboard handler had no
+  such exception, so the two behaved differently on the same chart. Both now
+  lift the whole slot, top to bottom: a column is 60% of its slot wide and can
+  be 2px tall, so the slot is what can be pointed at. The tooltip of a stacked
+  column lists each series and a total.
+
+- **A column can be picked.** `selectable` plus `[(selectedIndex)]`: a click,
+  `Enter` or `Space` picks the column under the pointer or the focus, picking
+  it again or `Escape` clears it, and setting the input emits nothing. The
+  choice is drawn as a 2px accent ring around the column, so the segment
+  colours go on saying what they mean.
+
+- **`--chart-neutral`, a quiet colour role,** for the half of a stacked column
+  that is "what is left" rather than a status, in all six palette × mode
+  schemes. And `[emphasis]` lets a category step back without leaving the
+  picture: a muted column keeps 45% of its colour and an undimmed 1px edge.
+  No mix clears 3:1 against the plot — measured, 1.80 at 55% and 2.98 even at
+  95% — so the **edge** carries the shape, which is what WCAG 1.4.11 asks of a
+  graphical object.
+
+- **`strct-datagrid` and `strct-table` carry the row's type.** Bind `[rows]`
+  to `Vm[]` and the type reaches `(rowActivate)`, `(selectionChange)`,
+  `(rowAction)`, `(cellEdit)`, `rowId`, `rowActions`,
+  `selection.rowSelectable` and a typed column's `sortValue`, `comparator`,
+  `exportValue` and `editorOptions` — no cast anywhere, and a handler typed
+  with another row stops the build. A projected template cannot see its grid's
+  type, so `[strctCellOf]` and `[strctRowDetailOf]` carry it in the way
+  `ngForOf` does:
+
+  ```html
+  <ng-template strctCell="name" [strctCellOf]="vms()" let-row>
+    {{ row.name }}
+    <!-- row.nmae fails `ng build` -->
+  </ng-template>
+  ```
+
+  Without the carrier the row keeps the unchecked type it has always had, so
+  every template written before this release compiles untouched. `key` stays a
+  string. **Nothing changes at run time.**
+
+- **Two gates** (the 34th and 35th). `scripts/bar-interaction.mjs` walks the
+  64-column chart with the keyboard, then points at each slot at three heights
+  and demands the same column back — 192 pointer reads — and reads the ring's
+  contrast in both modes. `scripts/typed-rows.mjs` compiles fixtures and reads
+  the Angular compiler's own diagnostics: one that must compile clean, six
+  mistakes that must each be a compile error.
+
+### Fixed
+
+- **A number field reads the number that was typed.** `onInput` and `onBlur`
+  parsed with `Number(text)`: in most of Europe `4.096` is four thousand and
+  ninety-six, and the form held 4. `1,5` held 1 — the comma and everything
+  after it dropped — and `Enter` submitted that 1 before any blur. `0x10` held
+  16, `1e3` held 1000. One grammar now: an optional `-`, digits, and at most
+  one separator — `.` or `,` — followed by no more digits than `step` has. So
+  a field that steps by 1 takes no separator, a field that steps by 0.001
+  reads `1.000` as 1, and `1 000`, `0x10`, `1e3` and `Infinity` are refused.
+
+  Text the field will not take holds **`NaN`** — not the last good value, and
+  not `null`, because an empty field is a valid answer in many forms and
+  unreadable text must never be saved as one. The form also hears
+  `{ parse: { text } }` through `NG_VALIDATORS`, and blur **keeps** the
+  rejected text on screen so the operator can see what was not taken
+  (BUG-89-02).
+
+- **A threshold above every value stays in the picture.** `yOf` clamped it to
+  the plot's top edge, which is worse than drawing it outside: a clamped line
+  looks like a real reading at the wrong value. The y scale now includes the
+  thresholds, and two labels closer together than a label is tall are nudged
+  apart in value order while the lines stay where their values are.
+
+- **A bar chart draws the marks that belong to it.** Thresholds, the
+  crosshair and the annotation lines all sat inside the line branch of the
+  template, so a bar chart drew none of them.
+
+- **The crosshair lands on the column.** It was placed with `xOf` while
+  columns sit at `bandOf` — 24.3px off at 12 columns in 880px, measured.
+
+- **Every one of 64 columns is its own target.** `bandSlot()` divided the plot
+  by `data().length`, and a stacked chart is fed through `series`, where
+  `data` is empty — so the plot was divided by nothing, one slot was as wide
+  as the whole plot, and 63 of 64 columns were drawn off the canvas. Found by
+  the new gate, which the previous commit fails.
+
+- **Two threshold labels 10px apart no longer overlap.** The layout nudged by
+  16px while the label drew at the inherited 18px line box, leaving 2px of
+  overlap — and on a capacity card the label is the stranded VM's name.
+
+### Changed
+
+- **`strct-number`: a decimal typed into a field with the default `step` of 1
+  is refused.** A field that accepts decimals has to say so with `step`.
+  Blurring unreadable text no longer restores the last value, and
+  `aria-valuenow` is absent rather than `"NaN"` when there is no number.
+
+- **A grid that states its row type states its column type too**
+  (`StrctDatagridColumn<Vm>[]`): untyped columns carry callbacks asked about a
+  `StrctRow`, which a typed row cannot answer. Code that types neither is
+  unaffected — all 1624 library specs pass untouched, which is the request's
+  own compatibility test.
+
 ## [7.30.0] - 2026-12-08
 
 Two numbers that were not the numbers the app held. A sparkline read a missing

@@ -1092,7 +1092,7 @@ export const DOCS: DocCategory[] = [
         selector: 'strct-number',
         importNames: ['StrctNumber'],
         summary: 'Numeric stepper with − / + buttons.',
-        lead: 'A numeric stepper: − / + buttons flanking a text field, with a `number | null` value (null = empty). Typing is free-form — intermediate states like "-" are kept and clamped to `min`/`max` on blur; the buttons and keyboard clamp immediately. ControlValueAccessor-compatible.',
+        lead: 'A numeric stepper: − / + buttons flanking a text field, with a `number | null` value (null = empty, `NaN` = the text is not a number this field takes). Typed text follows one grammar: an optional `-`, digits, and at most one separator — `.` or `,` — with no more fraction digits than `step` has. So `4.096` is refused where `step` is 1 and read as 4.096 where it is 0.001, `1,5` is 1.5 where `step` is 0.1, and `1 000`, `0x10`, `1e3` and `Infinity` are refused everywhere. Rejected text holds `NaN`, reports `{ parse: { text } }` through `NG_VALIDATORS`, and stays on screen after blur with the field marked, so the operator can see what was not taken. What the operator types clamps to `min`/`max` on blur; the buttons and keyboard clamp immediately. ControlValueAccessor-compatible.',
         inputs: [
           controlSizeRow,
           {
@@ -1119,7 +1119,8 @@ export const DOCS: DocCategory[] = [
             name: 'step',
             type: 'number',
             default: '1',
-            description: 'Increment for the buttons and Arrow keys (PageUp/Down use 10×).',
+            description:
+              'Increment for the buttons and Arrow keys (PageUp/Down use 10×) — and the precision of what may be typed: the text may have no more fraction digits than `step` has, so with the default of 1 a separator is an error.',
           },
           { name: 'placeholder', type: 'string', default: `''`, description: 'Empty-state hint.' },
           {
@@ -3844,7 +3845,7 @@ export const DOCS: DocCategory[] = [
         selector: 'strct-table',
         importNames: ['StrctTable', 'StrctColumn', 'StrctCellDef'],
         summary: 'Lightweight styled table.',
-        lead: 'A lightweight, token-styled table for simple tabular data. Pass `columns` and `rows`; values are looked up by column `key`. Cells render as text by default — supply a `*strctCell="key"` template (context: `let-row` or `let-row="row"`, `let-value="value"`, `let-column="column"`) for custom content.',
+        lead: 'A lightweight, token-styled table for simple tabular data. Pass `columns` and `rows`; values are looked up by column `key`. Cells render as text by default — supply a `*strctCell="key"` template (context: `let-row` or `let-row="row"`, `let-value="value"`, `let-column="column"`) for custom content. Add `[strctCellOf]="rows"` to that template and `let-row` is the row type the table is bound to, so a misspelt property fails the build; without it the row is unchecked, as before.',
         inputs: [
           {
             name: 'columns',
@@ -3853,8 +3854,9 @@ export const DOCS: DocCategory[] = [
           },
           {
             name: 'rows',
-            type: 'StrctRow[]',
-            description: 'Array of `Record<string, unknown>`. Required.',
+            type: 'T[]',
+            description:
+              'The rows. Required. `T` is the row type, inferred from this binding: bind a `Vm[]` and every output and callback below speaks `Vm`, with no cast. It defaults to `StrctRow` (`Record<string, unknown>`), which is what a grid that states nothing gets, exactly as before. A projected cell template is typed by `[strctCellOf]`.',
           },
           {
             name: 'striped',
@@ -3985,7 +3987,7 @@ export const DOCS: DocCategory[] = [
         selector: 'strct-datagrid',
         importNames: ['StrctDatagrid', 'StrctDatagridColumn', 'StrctCellDef'],
         summary: 'Selectable, expandable data grid.',
-        lead: 'A richer grid with sorting, selection, batch actions, pagination and expandable rows. Columns can be `sortable` and aligned. Use `*strctCell="key"` templates for custom cells (status pills, links, action buttons), and set `rowId` so selection / expansion survive live data refreshes.',
+        lead: 'A richer grid with sorting, selection, batch actions, pagination and expandable rows. Columns can be `sortable` and aligned. Use `*strctCell="key"` templates for custom cells (status pills, links, action buttons), and set `rowId` so selection / expansion survive live data refreshes. The grid carries its row type: bind `[rows]` to a `Vm[]` and every output and callback speaks `Vm`, while `[strctCellOf]="vms()"` on a cell template (or `[strctRowDetailOf]` on the detail template) carries that type into the template.',
         inputs: [
           {
             name: 'selection / paging / pane / virtual / grouping / filtering / state',
@@ -4087,8 +4089,9 @@ export const DOCS: DocCategory[] = [
           },
           {
             name: 'rows',
-            type: 'StrctRow[]',
-            description: 'Array of `Record<string, unknown>`. Required.',
+            type: 'T[]',
+            description:
+              'The rows. Required. `T` is the row type, inferred from this binding — bind a `Vm[]` and `(selectionChange)`, `(rowActivate)`, `rowId`, `rowActions`, `selection.rowSelectable` and a typed column\u2019s callbacks all speak `Vm`, with no cast. A grid that states its row type states its column type too (`StrctDatagridColumn<Vm>[]`). Defaults to `StrctRow` (`Record<string, unknown>`), which is what every grid had before 7.31.0.',
           },
           {
             name: 'rowId',
@@ -4307,12 +4310,13 @@ export const DOCS: DocCategory[] = [
         outputs: [
           {
             name: 'selectionChange',
-            type: 'StrctRow[]',
-            description: 'Emits the selected rows when selection changes.',
+            type: 'T[]',
+            description:
+              'Emits the selected rows when selection changes \u2014 typed by `[rows]`, so a handler can be written `(rows: Vm[])`.',
           },
           {
             name: 'rowActivate',
-            type: 'StrctRow',
+            type: 'T',
             description:
               'The row was opened: a double-click, or Enter on the focused row in grid mode. Selection is "which rows do I mean"; activation is "go". With `detailPane` it opens the row\u2019s pane as well.',
           },
