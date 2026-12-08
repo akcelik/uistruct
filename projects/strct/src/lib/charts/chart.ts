@@ -109,6 +109,13 @@ export interface StrctChartSummaryInfo {
   latest?: string;
 }
 
+/**
+ * The line box of a threshold label — `var(--text-sm)` at weight 600. Used to
+ * keep two labels from being drawn on top of each other; a pixel constant
+ * because the label does not scale with the plot.
+ */
+const THR_LABEL_H = 16;
+
 interface Pt {
   x: number;
   y: number;
@@ -518,7 +525,7 @@ interface SeriesRender {
 
         @for (t of thresholdLines(); track $index) {
           @if (t.label) {
-            <div class="strct-chart__thr" [style.top.px]="t.y" [style.color]="t.color">
+            <div class="strct-chart__thr" [style.top.px]="t.labelY" [style.color]="t.color">
               {{ t.label }}
             </div>
           }
@@ -1283,10 +1290,28 @@ export class StrctChart {
     return out;
   });
 
+  /**
+   * Threshold values the automatic domain has to make room for.
+   *
+   * A threshold is part of the picture, not an annotation over it. On a
+   * capacity chart the line sits *above* every column — the stranded VM is
+   * larger than any member's free memory, which is exactly why it is stranded
+   * — and that gap is the comparison the chart exists to make. Left out of the
+   * domain, `yOf` clamped the line to the plot's top edge, so a line labelled
+   * "64 GB" was drawn at the height of 46 with the tallest column flush
+   * against it: the one thing the reader had to see was the one thing the
+   * picture denied them (FR-90-05).
+   */
+  private readonly thresholdValues = computed(() =>
+    this.thresholds()
+      .map((t) => t.value)
+      .filter((v) => Number.isFinite(v)),
+  );
+
   private readonly yMax = computed(() => {
     const explicit = this.max();
     if (explicit != null) return explicit || 1;
-    const m = Math.max(0, ...this.visibleValues());
+    const m = Math.max(0, ...this.visibleValues(), ...this.thresholdValues());
     return m === 0 ? 1 : m * 1.1;
   });
   private readonly yMin = computed(() => this.min() ?? 0);
@@ -1499,14 +1524,34 @@ export class StrctChart {
     return out;
   });
 
-  protected readonly thresholdLines = computed(() =>
-    this.thresholds().map((t) => ({
-      y: this.yOf(t.value),
-      color: COLOR[t.status ?? 'warning'],
-      dashed: t.dashed ?? true,
-      label: t.label ?? '',
-    })),
-  );
+  protected readonly thresholdLines = computed(() => {
+    const out = this.thresholds().map((t) => {
+      const y = this.yOf(t.value);
+      return {
+        y,
+        labelY: y,
+        color: COLOR[t.status ?? 'warning'],
+        dashed: t.dashed ?? true,
+        label: t.label ?? '',
+      };
+    });
+    // Two thresholds a few pixels apart had their labels drawn on top of each
+    // other, so neither could be read — and on a capacity card the labels are
+    // the VM names, which is how the reader knows *which* VM is stranded. The
+    // lines stay where their values are; only the labels are nudged down, in
+    // value order, by the height of a label (FR-90-05).
+    const labelled = out.filter((t) => t.label).sort((a, b) => a.y - b.y);
+    let floor = -Infinity;
+    for (const t of labelled) {
+      t.labelY = Math.max(t.y, floor + THR_LABEL_H);
+      floor = t.labelY;
+    }
+    // If nudging ran past the plot, push the whole run back up so the last
+    // label is still inside it; overlapping is bad, invisible is worse.
+    const over = floor - (this.height() - PAD.b);
+    if (over > 0) for (const t of labelled) t.labelY -= over;
+    return out;
+  });
 
   protected readonly displayLabels = computed(() => {
     const ls = this.labels();

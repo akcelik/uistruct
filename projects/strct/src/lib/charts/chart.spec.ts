@@ -1,6 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { StrctChart, StrctChartSummaryInfo } from './chart';
 
+/** The label line box the component nudges by; mirrored here on purpose, so a
+ *  change to it has to be made twice and noticed once. */
+const THR_LABEL_H_SPEC = 16;
+
 function build(inputs: Record<string, unknown>) {
   const fixture = TestBed.createComponent(StrctChart);
   for (const [k, v] of Object.entries(inputs)) fixture.componentRef.setInput(k, v);
@@ -649,5 +653,124 @@ describe('StrctChart — the crosshair on a bar chart', () => {
     });
     const tip = el.querySelector<HTMLElement>('.strct-chart__tip')!;
     expect(Math.abs(parseFloat(tip.style.left) - centres(el)[0])).toBeLessThan(0.5);
+  });
+});
+
+/**
+ * FR-90-05. The automatic y domain was computed from the visible values
+ * alone, so a threshold above the tallest column was drawn outside the plot.
+ * On a capacity card that is the usual case, not the edge one: the stranded VM
+ * is *larger* than any member's free memory, which is exactly why it is
+ * stranded — and that comparison is the whole picture.
+ */
+describe('StrctChart — a threshold stays in the picture', () => {
+  const yOfThreshold = (el: HTMLElement): number =>
+    parseFloat(el.querySelector('.strct-chart__threshold')!.getAttribute('y1')!);
+  const topOfPlot = (el: HTMLElement): number =>
+    Math.min(
+      ...[...el.querySelectorAll('.strct-chart__grid')].map((g) =>
+        parseFloat(g.getAttribute('y1')!),
+      ),
+    );
+  const capacity = {
+    type: 'bar',
+    data: [42, 38, 31],
+    labels: ['a', 'b', 'c'],
+    width: 880,
+    height: 240,
+    thresholds: [{ value: 64, label: '64 GB', status: 'critical' }],
+  };
+
+  it('includes threshold values in the automatic domain, so the gap is visible', () => {
+    const el = build(capacity);
+    const y = yOfThreshold(el);
+    const barTops = [...el.querySelectorAll('.strct-chart__bar')].map((b) =>
+      parseFloat(b.getAttribute('y')!),
+    );
+
+    // Above every column — 64 is above every value — and standing clear of the
+    // plot's top edge rather than pinned to it, which is what says "64, and
+    // the roomiest member has 42".
+    expect(y).toBeLessThan(Math.min(...barTops));
+    expect(y).toBeGreaterThan(topOfPlot(el));
+    // The arithmetic the picture rests on: 42 of a 64-and-a-tenth-headroom
+    // scale leaves the tallest column around a third of the plot below the
+    // line. Left out of the domain, yOf clamped the line to the top edge and
+    // the tallest column sat flush against it.
+    const plotH = 240 - 14 - topOfPlot(el) + topOfPlot(el);
+    expect(Math.min(...barTops) - y).toBeGreaterThan(plotH * 0.2);
+  });
+
+  it('lets an explicit max win — the line pins to the top edge, as asked', () => {
+    const open = yOfThreshold(build(capacity));
+    const capped = yOfThreshold(build({ ...capacity, max: 50 }));
+
+    // An app that states its own scale gets it: 64 is off the top of 0–50, so
+    // the line clamps to the plot's edge instead of stretching the scale.
+    expect(capped).toBe(topOfPlot(build({ ...capacity, max: 50 })));
+    expect(capped).toBeLessThan(open);
+  });
+
+  it('keeps two close labels apart while the lines stay on their values', () => {
+    // The card's own case: two stranded VMs whose sizes are 2 GB apart. The
+    // labels are the VM names, which is how a reader knows which VM is
+    // stranded, so a label drawn over another is a label lost.
+    const el = build({
+      ...capacity,
+      thresholds: [
+        { value: 64, label: 'sql-prd-01', status: 'critical' },
+        { value: 62, label: 'erp-app-01', status: 'critical' },
+      ],
+    });
+    const lineY = [...el.querySelectorAll('.strct-chart__threshold')].map((l) =>
+      parseFloat(l.getAttribute('y1')!),
+    );
+    const labelY = [...el.querySelectorAll<HTMLElement>('.strct-chart__thr')].map((d) =>
+      parseFloat(d.style.top),
+    );
+
+    // 64 and 62 of a ~70 scale: the lines are a handful of pixels apart, which
+    // is the point — they must not be moved to make room for text.
+    expect(Math.abs(lineY[0] - lineY[1])).toBeLessThan(THR_LABEL_H_SPEC);
+    // The labels are.
+    expect(labelY).toHaveLength(2);
+    expect(Math.abs(labelY[0] - labelY[1])).toBeGreaterThanOrEqual(THR_LABEL_H_SPEC);
+    // And the higher value keeps the higher label: nudging goes down the list,
+    // so the order still reads.
+    expect(labelY[0]).toBeLessThan(labelY[1]);
+  });
+
+  it('keeps a nudged label inside the plot', () => {
+    // Four labels at the very bottom: nudging down would run them out of the
+    // box, so the run is pushed back up instead.
+    const el = build({
+      ...capacity,
+      data: [2, 3, 1],
+      thresholds: [0.1, 0.2, 0.3, 0.4].map((v, i) => ({ value: v, label: `t${i}` })),
+    });
+    const labelY = [...el.querySelectorAll<HTMLElement>('.strct-chart__thr')].map((d) =>
+      parseFloat(d.style.top),
+    );
+    // The plot's floor read off the drawing itself, not a padding constant.
+    const floor = Math.max(
+      ...[...el.querySelectorAll('.strct-chart__bar')].map(
+        (b) => parseFloat(b.getAttribute('y')!) + parseFloat(b.getAttribute('height')!),
+      ),
+    );
+    expect(labelY).toHaveLength(4);
+    expect(Math.max(...labelY)).toBeLessThanOrEqual(floor);
+  });
+
+  it('leaves a chart with no thresholds on the domain it always had', () => {
+    const withNone = build({ ...capacity, thresholds: [] });
+    const bars = [...withNone.querySelectorAll('.strct-chart__bar')].map((b) =>
+      parseFloat(b.getAttribute('y')!),
+    );
+    // 42 against a 42×1.1 ceiling: the tallest column still reaches ~91% of
+    // the plot, so adding thresholds to the domain changed nothing for the
+    // charts that have none.
+    const top = topOfPlot(withNone);
+    const floor = 240 - 14;
+    expect((floor - Math.min(...bars)) / (floor - top)).toBeGreaterThan(0.85);
   });
 });
