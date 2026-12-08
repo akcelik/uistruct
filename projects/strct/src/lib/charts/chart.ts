@@ -16,6 +16,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { StrctChartStatus } from './sparkline';
+import { isVal, segs } from './gaps';
 
 /** Chart rendering types (line, area, bar). */
 export type StrctChartType = 'line' | 'area' | 'bar';
@@ -203,26 +204,6 @@ function smoothPath(p: Pt[]): string {
 
 function pathFor(pts: Pt[], curve: StrctChartCurve): string {
   return curve === 'linear' ? linearPath(pts) : curve === 'step' ? stepPath(pts) : smoothPath(pts);
-}
-
-/** A real value — `null` and `NaN` both mark a data gap. */
-function isVal(v: number | null | undefined): v is number {
-  return v != null && !Number.isNaN(v);
-}
-
-/** Split a nullable point array into contiguous non-gap segments. */
-function segs(pts: (Pt | null)[]): Pt[][] {
-  const out: Pt[][] = [];
-  let cur: Pt[] = [];
-  for (const p of pts) {
-    if (p) cur.push(p);
-    else if (cur.length) {
-      out.push(cur);
-      cur = [];
-    }
-  }
-  if (cur.length) out.push(cur);
-  return out;
 }
 
 /** Line path that breaks at gaps (one sub-path per segment). */

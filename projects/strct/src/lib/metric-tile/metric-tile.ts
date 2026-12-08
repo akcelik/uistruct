@@ -366,8 +366,12 @@ export class StrctMetricTile {
   readonly loading = input(false, { transform: booleanAttribute });
   /** Small sub-text under the value (e.g. "of 256 GB"). */
   readonly caption = input('');
-  /** Sparkline series; empty hides the chart. */
-  readonly data = input<number[]>([]);
+  /**
+   * Sparkline series; empty hides the chart. `null` / `NaN` marks a data gap,
+   * the same as in `strct-sparkline` and `strct-chart`, so one series cannot
+   * read one way in a tile and another in the chart the tile links to.
+   */
+  readonly data = input<(number | null)[]>([]);
 
   protected readonly hasDelta = computed(() => this.delta() !== null);
   protected readonly absDelta = computed(() => Math.abs(this.delta() ?? 0));

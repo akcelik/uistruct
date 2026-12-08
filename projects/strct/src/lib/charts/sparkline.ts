@@ -6,6 +6,7 @@ import {
   computed,
   input,
 } from '@angular/core';
+import { isVal, segs } from './gaps';
 
 /** Chart / gauge / sparkline status colors. */
 export type StrctChartStatus = 'accent' | 'success' | 'warning' | 'critical';
@@ -19,6 +20,18 @@ const STROKE: Record<StrctChartStatus, string> = {
 
 /**
  * Tiny inline trend line. `<strct-sparkline [data]="[3,5,4,8,6,9]" area />`.
+ *
+ * `data` takes `(number | null)[]`: `null` and `NaN` both mark a gap, the same
+ * test `strct-chart` uses (`./gaps`). The line breaks there rather than
+ * crossing it, `min` and `max` come from the real values only, and `x` stays
+ * by index so ten silent minutes keep their width.
+ *
+ * Until 7.30.0 this took `number[]`, so a series with holes had three bad
+ * options and no good one (FR-88-01, from HyperStruct): `null` went through
+ * `Math.min` and `(v - min)` as **0**, drawing a dip to a reading nobody
+ * made; `NaN` made every `y` NaN and erased the whole line; and filtering the
+ * holes out spaced the survivors evenly, so the curve claimed the host was
+ * read the whole hour. Plain `number[]` renders exactly as it did.
  */
 @Component({
   selector: 'strct-sparkline',
@@ -35,14 +48,25 @@ const STROKE: Record<StrctChartStatus, string> = {
       [style.height.px]="height()"
     >
       @if (area()) {
-        <polygon class="strct-spark__area" [attr.points]="areaPoints()" [attr.fill]="color()" />
+        @for (a of areaPoints(); track $index) {
+          <polygon class="strct-spark__area" [attr.points]="a" [attr.fill]="color()" />
+        }
       }
-      <polyline
-        class="strct-spark__line"
-        fill="none"
-        [attr.points]="linePoints()"
-        [attr.stroke]="color()"
-      />
+      <!-- One polyline per run of real values. A run of one is drawn as the
+           same point twice: a one-point polyline paints nothing, and
+           stroke-linecap: round turns a zero-length segment into a dot of the
+           line's own weight — which is what a single reading between two gaps
+           is. A <circle> would have to carry a radius in viewBox units, and
+           preserveAspectRatio="none" scales x and y differently, so it would
+           arrive as an ellipse. -->
+      @for (line of linePoints(); track $index) {
+        <polyline
+          class="strct-spark__line"
+          fill="none"
+          [attr.points]="line"
+          [attr.stroke]="color()"
+        />
+      }
     </svg>
   `,
   host: { class: 'strct-spark' },
@@ -65,8 +89,8 @@ const STROKE: Record<StrctChartStatus, string> = {
   ],
 })
 export class StrctSparkline {
-  /** Data array. */
-  readonly data = input.required<number[]>();
+  /** Data array; `null` (or `NaN`) marks a data gap — the line breaks, no interpolation. */
+  readonly data = input.required<(number | null)[]>();
   /** Visual status color. */
   readonly status = input<StrctChartStatus>('accent');
   /** Fill the area under the line. */
@@ -80,25 +104,43 @@ export class StrctSparkline {
 
   protected readonly color = computed(() => STROKE[this.status()]);
 
+  /** A point per index, or null where the series has a gap. */
   private readonly points = computed(() => {
     const d = this.data();
-    if (!d.length) return [] as { x: number; y: number }[];
-    const min = Math.min(...d);
-    const max = Math.max(...d);
+    const real = d.filter(isVal);
+    // No real values at all draws what an empty array draws: nothing, and no
+    // NaN in any attribute. `Math.min()` of nothing is Infinity, so this
+    // guard is what keeps that out of the DOM.
+    if (!real.length) return [] as ({ x: number; y: number } | null)[];
+    const min = Math.min(...real);
+    const max = Math.max(...real);
     const span = max - min || 1;
+    // Over `d.length`, not the real values: a gap keeps its width.
     const stepX = d.length > 1 ? 100 / (d.length - 1) : 0;
-    return d.map((v, i) => ({ x: i * stepX, y: 29 - ((v - min) / span) * 28 }));
+    return d.map((v, i) => (isVal(v) ? { x: i * stepX, y: 29 - ((v - min) / span) * 28 } : null));
   });
 
+  private readonly runs = computed(() => segs(this.points()));
+
+  /** One `points` string per run; a run of one repeats its point (see template). */
   protected readonly linePoints = computed(() =>
-    this.points()
-      .map((p) => `${p.x},${p.y}`)
-      .join(' '),
+    this.runs().map((run) => {
+      const pts = run.map((p) => `${p.x},${p.y}`);
+      return pts.length === 1 ? `${pts[0]} ${pts[0]}` : pts.join(' ');
+    }),
   );
 
-  protected readonly areaPoints = computed(() => {
-    const pts = this.points();
-    if (!pts.length) return '';
-    return `0,30 ${pts.map((p) => `${p.x},${p.y}`).join(' ')} 100,30`;
-  });
+  /**
+   * One polygon per run, each closed down to the baseline at its own ends, so
+   * no fill spans a gap. A run of one has no width to fill and is left to the
+   * dot the line layer draws.
+   */
+  protected readonly areaPoints = computed(() =>
+    this.runs()
+      .filter((run) => run.length > 1)
+      .map(
+        (run) =>
+          `${run[0].x},30 ${run.map((p) => `${p.x},${p.y}`).join(' ')} ${run[run.length - 1].x},30`,
+      ),
+  );
 }

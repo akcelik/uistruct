@@ -4889,9 +4889,14 @@ export const DOCS: DocCategory[] = [
         selector: 'strct-sparkline',
         importNames: ['StrctSparkline'],
         summary: 'Tiny inline trend line.',
-        lead: 'A tiny inline trend line for at-a-glance metrics. Dependency-free SVG.',
+        lead: 'A tiny inline trend line for at-a-glance metrics. `null` / `NaN` marks a data gap — the line breaks instead of drawing through it, so a metric that stopped reporting never reads as a flat line, and the same series reads the same here as in `strct-chart`. Dependency-free SVG.',
         inputs: [
-          { name: 'data', type: 'number[]', description: 'Series values. Required.' },
+          {
+            name: 'data',
+            type: '(number | null)[]',
+            description:
+              'Series values. Required. `null` / `NaN` marks a gap: the line breaks there. A reading with a gap on both sides is drawn as a dot.',
+          },
           { name: 'status', type: CHART_STATUS, default: `'accent'`, description: 'Line color.' },
           {
             name: 'area',

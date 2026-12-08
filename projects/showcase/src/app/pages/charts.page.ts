@@ -66,7 +66,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
     <app-demo
       anchor="sparkline"
       heading="Sparkline"
-      description="Inline trend lines for tables and cards."
+      description="Inline trend lines for tables and cards. null / NaN marks a data gap: the line breaks rather than drawing through it, so an agent that stopped reporting never reads as a flat line. A reading with a gap on both sides is drawn as a dot — one sample is still a measurement."
       code='<strct-sparkline [data]="cpu" area />'
     >
       <div class="spark-row">
@@ -83,6 +83,16 @@ import { DemoBlock, PageHeader } from '../ui/demo';
         <span class="spark-lbl">Net I/O</span>
         <strct-sparkline [data]="netTrend" [width]="140" status="success" />
         <span class="spark-val">340 Mb/s</span>
+      </div>
+      <div class="spark-row">
+        <span class="spark-lbl">Disk I/O</span>
+        <strct-sparkline [data]="diskTrend" [width]="140" status="warning" area />
+        <span class="spark-val">—</span>
+      </div>
+      <div class="spark-row">
+        <span class="spark-lbl">IOPS</span>
+        <strct-sparkline [data]="iopsTrend" [width]="140" />
+        <span class="spark-val">1 sample</span>
       </div>
     </app-demo>
 
@@ -1604,6 +1614,11 @@ export class ChartsPage implements OnDestroy {
   protected readonly cpuTrend = [40, 52, 48, 61, 55, 68, 62, 70, 62];
   protected readonly memTrend = [70, 72, 75, 74, 78, 80, 79, 82, 81];
   protected readonly netTrend = [120, 180, 90, 260, 200, 340, 280, 310, 340];
+  // The agent stopped reporting twice. Drawn as two broken runs, not a dip.
+  protected readonly diskTrend = [48, 55, null, null, 61, 58, 64, null, 70];
+  // One reading in the whole window: a dot, because a one-point polyline
+  // paints nothing at all.
+  protected readonly iopsTrend = [null, null, null, 42, null, null, null];
   protected readonly errTrend = [8, 6, 7, 5, 4, 3];
 
   protected readonly hours = ['00', '04', '08', '12', '16', '20', '24'];
