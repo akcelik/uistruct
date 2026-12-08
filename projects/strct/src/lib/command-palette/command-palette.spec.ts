@@ -268,3 +268,55 @@ describe('StrctCommandPalette — sections, badges and a second line', () => {
     expect(options[0].textContent).toContain('Payments plan');
   });
 });
+
+/**
+ * BUG-87-01, reported against `strct-modal`, which had the same pattern: the
+ * panel stopped every click so that one on the backdrop behind it would not
+ * close the palette. That worked, and it also kept every click inside the
+ * panel away from `document` — where thirteen components in this library
+ * listen in order to close their popup. The backdrop now asks where the click
+ * started instead, which is one comparison and leaves the event alone.
+ */
+describe('StrctCommandPalette — the backdrop closes it, the panel does not swallow clicks', () => {
+  it('closes on a click on the backdrop itself', () => {
+    const { fixture, host, el } = setup(true);
+    (el.querySelector('.strct-cmdp__backdrop') as HTMLElement).dispatchEvent(
+      new MouseEvent('click', { bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(host.open()).toBe(false);
+  });
+
+  it('stays open when the click started inside the panel', () => {
+    const { fixture, host, el } = setup(true);
+    (el.querySelector('.strct-cmdp__search') as HTMLElement).dispatchEvent(
+      new MouseEvent('click', { bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(host.open()).toBe(true);
+  });
+
+  it('lets a click inside the panel reach document', () => {
+    const { el } = setup(true);
+    const inside = el.querySelector('.strct-cmdp__search') as HTMLElement;
+    let sawIt: EventTarget | null = null;
+    const spy = (e: Event) => (sawIt = e.target);
+    document.addEventListener('click', spy);
+    try {
+      inside.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    } finally {
+      document.removeEventListener('click', spy);
+    }
+    expect(sawIt).toBe(inside);
+  });
+
+  it('stays open when a result is clicked with the pointer', () => {
+    const { fixture, host, el } = setup(true);
+    const option = el.querySelector('[role="option"]') as HTMLElement;
+    option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    fixture.detectChanges();
+    // A pick closes it through `pick()`, not through the backdrop — a mere
+    // mousedown on a row must not be read as a backdrop click.
+    expect(host.open()).toBe(true);
+  });
+});

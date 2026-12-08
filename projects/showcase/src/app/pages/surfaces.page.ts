@@ -9,6 +9,8 @@ import {
   StrctAccordionPanelMeta,
   StrctBadge,
   StrctButton,
+  StrctCombobox,
+  StrctOption,
   StrctCard,
   StrctCardBlock,
   StrctCardFooter,
@@ -94,6 +96,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
     StrctDropdownTrigger,
     StrctField,
     StrctInput,
+    StrctCombobox,
     StrctCheckbox,
     FormsModule,
     StrctIcon,
@@ -637,6 +640,49 @@ import { DemoBlock, PageHeader } from '../ui/demo';
         <code>backdropClass</code> from global CSS.
         <ng-container strctModalFooter>
           <button strct-button variant="primary" (click)="glassModalOpen.set(false)">Close</button>
+        </ng-container>
+      </strct-modal>
+    </app-demo>
+
+    <app-demo
+      anchor="modal-popups"
+      owner="modal"
+      heading="Popups inside a dialog"
+      description="A dialog is a surface like any other: the controls inside it keep their own behaviour. Each of these closes on a click elsewhere in the dialog, on Escape, or on its own caret — the same three ways it closes on a page. Until 7.29.0 the dialog stopped every click before it reached the document, and thirteen components close their popup from a document listener, so none of them could be dismissed with the pointer while a modal was open; a multiple combobox, which keeps its list open while picking by design, had no pointer way out at all."
+      code="<strct-modal …><strct-combobox multiple … /></strct-modal>"
+    >
+      <button strct-button variant="primary" (click)="popupModalOpen.set(true)">
+        Open a dialog with popups
+      </button>
+      <strct-modal
+        [(open)]="popupModalOpen"
+        size="lg"
+        title="New API token"
+        panelClass="demo-popup-modal"
+      >
+        <strct-field label="Scope" hint="Pick the objects this token may read.">
+          <strct-combobox
+            [options]="scopeOptions"
+            [ngModel]="scopes()"
+            (ngModelChange)="scopes.set($event)"
+            placeholder="Add scope objects…"
+            multiple
+          />
+        </strct-field>
+        <p class="demo-popup-hint">
+          A click on this line closes an open list. So does Escape, and so does the caret.
+        </p>
+        <strct-dropdown align="start">
+          <button strct-button strctDropdownTrigger>Expiry</button>
+          <strct-dropdown-item>30 days</strct-dropdown-item>
+          <strct-dropdown-item>90 days</strct-dropdown-item>
+          <strct-dropdown-item>No expiry</strct-dropdown-item>
+        </strct-dropdown>
+        <ng-container strctModalFooter>
+          <button strct-button variant="flat" (click)="popupModalOpen.set(false)">Cancel</button>
+          <button strct-button variant="primary" (click)="popupModalOpen.set(false)">
+            Create token
+          </button>
         </ng-container>
       </strct-modal>
     </app-demo>
@@ -1507,6 +1553,24 @@ export class SurfacesPage {
 
   protected readonly dragModalOpen = signal(false);
   protected readonly glassModalOpen = signal(false);
+
+  /**
+   * The dialog HyperStruct reported BUG-87-01 against, in the shape they hit
+   * it: a multiple combobox and a dropdown inside a modal. Neither could be
+   * closed with the pointer while the dialog swallowed clicks, and no page
+   * here put a popup inside a modal, which is why nothing caught it.
+   */
+  protected readonly popupModalOpen = signal(false);
+  protected readonly scopes = signal<unknown[]>(['vm.read']);
+  protected readonly scopeOptions: StrctOption[] = [
+    { value: 'vm.read', label: 'virtual-machines:read' },
+    { value: 'vm.write', label: 'virtual-machines:write' },
+    { value: 'host.read', label: 'hosts:read' },
+    { value: 'net.read', label: 'networks:read' },
+    { value: 'store.read', label: 'datastores:read' },
+    { value: 'backup.run', label: 'backup-jobs:run' },
+    { value: 'audit.read', label: 'audit-log:read' },
+  ];
 
   protected readonly treePick = signal('');
 

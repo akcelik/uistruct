@@ -7,10 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [7.29.0] - 2026-12-07
 
-A fly-out inside a menu opens because someone asked for it. Until now a parent
-entry opened its submenu on `mouseenter` and closed it on `mouseleave`, so the
-one entry in a menu that needs a decision was the only one that acted on a
-pointer merely passing over it.
+Popups, and who gets to open and close them. A fly-out inside a menu opened on
+a pointer merely passing over it, while a popup inside a modal could not be
+closed by a pointer at all — the dialog stopped every click before it reached
+the listener thirteen components use. Both are the same question asked from
+opposite ends: the gesture that opens or closes a thing should be the one the
+reader made on purpose.
 
 ### Changed
 
@@ -37,8 +39,62 @@ pointer merely passing over it.
   the fly-out is reached by click, tap or keyboard — but a test that drove a
   submenu open with a synthetic `mouseenter` now needs a `click`.
 
+### Fixed
+
+- **A popup inside `strct-modal` closes on a click elsewhere in the dialog**
+  (BUG-87-01, reported by HyperStruct from the field). The dialog carried
+  `(click)="$event.stopPropagation()"`, so **no click inside a modal ever
+  reached `document`** — and thirteen components in this library close their
+  popup from a `@HostListener('document:click')`: `StrctCombobox`,
+  `StrctSelect`, `StrctDropdown`, `StrctDatepicker`, `StrctCascadeSelect`,
+  `StrctTreeSelect`, `StrctPopover`, `StrctSignpost`, `StrctColorPicker`,
+  `StrctSpeedDial`, `StrctMenubar`, `StrctNotificationCenter` and
+  `StrctDatagrid`'s own overlays (column chooser, filter menus). Inside a
+  modal each of them closed only on Escape, on a pick, or on a backdrop click
+  — and a `multiple` combobox, which keeps its list open while picking by
+  design, had **no pointer way out at all**.
+
+  The stop was buying nothing: `onBackdrop` already ignores anything that did
+  not start on the overlay itself. It is gone, and the same pattern in
+  `strct-command-palette` is now the same one comparison. `StrctDrawer` needed
+  no change — its backdrop is a sibling of the panel, so a click in the panel
+  never reached it.
+
+- **A `multiple` combobox field grows to hold its chips** (BUG-87-02). The
+  global `.strct-control:not(textarea)` rule — one line tall, no block padding
+  — has specificity (0,1,1) against the multiple field's own (0,1,0), so it
+  won twice: the field stood at 32px, a second row of chips wrapped _outside_
+  it over whatever followed (in a `strct-field`, over the hint), and the chips
+  touched the border. Measured in Chrome with the seven scope objects from the
+  report: **7 chips over 2 rows in a 57px field** against 32px holding 47px of
+  content, and at 420px **3 rows in 83px** against five chips hanging outside
+  the field.
+
+- **A click on the combobox caret closes an open list** (BUG-87-03). The caret
+  was `pointer-events: none`, so the click landed on the field, whose handler
+  calls `focusInput()` — nothing at all when the input already has focus,
+  which it always does while the list is open. The caret is the one mark on
+  the control that says "this opens and closes", and it is where the operator
+  reached first. A native select closes on a second click on its trigger, and
+  so does this one now. Opening is unchanged: it still goes through the
+  input's own `click` and `focus`.
+
 ### Added
 
+- **`scripts/combobox-multi.mjs`** — the 31st gate, on the dialog HyperStruct
+  met all three defects in: a `multiple` combobox and a dropdown inside a
+  modal, with seven scope objects chosen the way the operator chose them. 29
+  checks over real mouse and key events — the field's height and its chips'
+  boxes at 1500px and at 420px, the caret's computed `pointer-events` and a
+  click at its own coordinates, a click on the dialog's heading against both
+  popups, and the exits that must not change (Escape, the backdrop of a
+  dialog that is not dismissible, Cancel). **10 of the 29 fail against
+  7.28.0.**
+- **A `/components/modal` demo for popups inside a dialog** — the shape of the
+  report, which no page here had: the library's own tests and showcase picked
+  two short options in a field on a page, which is why none of this was
+  caught. 15 specs across `modal.spec.ts`, `combobox.spec.ts` and
+  `command-palette.spec.ts`; **7 fail** without the three fixes.
 - **`scripts/menu-flyout.mjs`** — the 30th gate CI runs, and the first to
   drive a menu with a real pointer. jsdom has no layout and its `mouseenter`
   is a dispatched object, so the question goes to Chrome over CDP: real mouse

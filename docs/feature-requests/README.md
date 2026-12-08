@@ -9,6 +9,26 @@ stays here until it goes quiet.
 
 Nothing open.
 
+### Closed on 2026-12-07, and moved to [`archive/`](archive/)
+
+- [**`archive/popups-in-a-modal-never-close.md`**](archive/popups-in-a-modal-never-close.md)
+  — BUG-87-01/02/03, filed 2026-12-04 from the Scope step of a token wizard. The modal's dialog
+  carried `(click)="$event.stopPropagation()"`, so **no click inside a modal reached `document`** —
+  and thirteen components close their popup from a `@HostListener('document:click')`. A `multiple`
+  combobox, which keeps its list open while picking by design, had no pointer way out at all. The
+  same dialog also held the field at one line's height, so a second row of chips wrapped outside it
+  over the hint, and its caret was `pointer-events: none`, so the one mark that says "this opens and
+  closes" could not be clicked. All three shipped in **v7.29.0**, measured by
+  `scripts/combobox-multi.mjs` on a new `/components/modal` demo: 7 chips over 2 rows in a 57px
+  field against 32px holding 47px, a click at the caret's own coordinates shutting the list, and a
+  click on the dialog's heading shutting both the list and a dropdown. 10 of the gate's 29 checks
+  fail against 7.28.0.
+
+  The reason none of it was caught here is worth keeping: **no page in this showcase put a popup
+  inside a modal**, and the combobox's own tests picked two short options into a field on a page,
+  which fits on one line. A component is only tested in the surfaces it is actually used in — the
+  demo added with the fix is now one of them.
+
 ### Closed on 2026-12-01, and moved to [`archive/`](archive/)
 
 - [**`archive/qr-unreadable-format-and-version.md`**](archive/qr-unreadable-format-and-version.md)

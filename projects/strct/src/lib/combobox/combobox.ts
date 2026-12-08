@@ -69,14 +69,15 @@ let comboboxCounter = 0;
   ],
   template: `
     <!-- Pointer convenience: a click on the field's padding or chip row focuses
-         the real <input> inside, which owns the whole keyboard path. -->
+         the real <input> inside, which owns the whole keyboard path. A click on
+         the caret closes an open list instead — see onFieldClick. -->
     <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
     <div
       #field
       class="strct-cbx__field"
       [class.strct-control]="multiple()"
       [class.strct-cbx__field--multi]="multiple()"
-      (click)="focusInput()"
+      (click)="onFieldClick($event)"
     >
       @if (multiple()) {
         @for (v of values(); track $index) {
@@ -233,6 +234,19 @@ let comboboxCounter = 0;
         padding-block: 4px;
         cursor: text;
       }
+      /* A field that wraps cannot be held at one line's height. The global
+         .strct-control:not(textarea) rule — one line tall, no block padding
+         — has specificity (0,1,1) against this class's (0,1,0), so it won
+         twice: a second row of chips wrapped outside the field, over whatever
+         followed it (in a strct-field, over the hint), and the chips touched
+         the border. Two classes take the height back to a floor and restore
+         the padding, and nothing else about the control skin changes
+         (BUG-87-02). */
+      .strct-control.strct-cbx__field--multi {
+        height: auto;
+        min-height: var(--control-h);
+        padding-block: 4px;
+      }
       .strct-cbx__field--multi:focus-within {
         outline: none;
         border-color: var(--acc50);
@@ -293,13 +307,16 @@ let comboboxCounter = 0;
       .strct-cbx__clear:hover {
         color: var(--t1);
       }
+      /* A hit target, not decoration: a click on it closes an open list
+         (BUG-87-03). It sits in the input's 30px end padding and clear of the
+         clear button at 26px, so it takes no click that was meant for either. */
       .strct-cbx__caret {
         position: absolute;
         inset-inline-end: 9px;
         top: 50%;
         transform: translateY(-50%);
         color: var(--t3);
-        pointer-events: none;
+        cursor: pointer;
       }
       /* Positioned by StrctOverlay (position: fixed, set inline) — only the
        surface styling lives here. */
@@ -563,6 +580,27 @@ export class StrctCombobox implements ControlValueAccessor {
 
   protected focusInput(): void {
     this.inputEl().nativeElement.focus();
+  }
+
+  /**
+   * The caret is the one mark on the control that says "this opens and
+   * closes", so it is where a pointer reaches first — and until 7.29.0 it was
+   * `pointer-events: none`, so the click landed on the field, which calls
+   * `focusInput()`: nothing at all when the input already had focus, which it
+   * always does while the list is open (BUG-87-03). A native select closes on
+   * a second click on its trigger, and so does this one now.
+   *
+   * Only closing is handled here. Opening stays with the input's own `click`
+   * and `focus`, so a click on the caret of a shut control focuses the input
+   * and the list opens from there — one path in, as before.
+   */
+  protected onFieldClick(event: Event): void {
+    const onCaret = (event.target as Element | null)?.closest?.('.strct-cbx__caret');
+    if (onCaret && this.open()) {
+      this.close();
+      return;
+    }
+    this.focusInput();
   }
 
   openList(): void {

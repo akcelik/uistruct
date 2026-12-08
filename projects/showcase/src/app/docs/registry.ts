@@ -1143,6 +1143,22 @@ export const DOCS: DocCategory[] = [
         selector: 'strct-combobox',
         importNames: ['StrctCombobox', 'StrctOption'],
         summary: 'Type to filter; single or multiple, groups, icons, custom values.',
+        measured: [
+          {
+            gate: 'combobox-multi',
+            claim: 'A multiple field is as tall as the chips it holds, and they stay inside it',
+            value:
+              '7 chips over 2 rows in a 57px field (content 55px, control height 32px); at 420px, 3 rows in 83px (7.28.0: 32px holding 47px, with a chip ending 16px below the field and 5 outside it at 420px)',
+            since: '7.29.0',
+          },
+          {
+            gate: 'combobox-multi',
+            claim: 'A click on the caret closes an open list',
+            value:
+              'a click at the caret\u2019s own coordinates shuts the list (7.28.0: pointer-events: none, so the click landed on the field and only re-focused an already focused input)',
+            since: '7.29.0',
+          },
+        ],
         lead: 'A filterable select: type to narrow the list — the match is emphasised in each label — and click or press Enter to choose. An aligned ✓ lead slot marks the current choice. `multiple` switches the value to an array with removable chips; options can carry `group` headers, `disabled`, a leading `icon` and a secondary `description` line. `allowCustomValue` lets the typed text itself be committed as a free-form value. ControlValueAccessor-compatible.',
         inputs: [
           controlSizeRow,
@@ -2329,6 +2345,15 @@ export const DOCS: DocCategory[] = [
         selector: 'strct-modal',
         importNames: ['StrctModal'],
         summary: 'Overlay dialog with focus trap.',
+        measured: [
+          {
+            gate: 'combobox-multi',
+            claim: 'A popup opened inside the dialog closes on a click elsewhere in it',
+            value:
+              "a click on the dialog's heading closes an open combobox list and an open dropdown, and leaves the dialog open (7.28.0: both stayed open — the dialog stopped every click before it reached document)",
+            since: '7.29.0',
+          },
+        ],
         lead: 'An overlay dialog with two-way `open` and a focus trap that restores focus on close. By default it closes only via its X or an action button — a click outside (or Escape) does not dismiss it; opt in with `dismissible`. Project the footer through `strctModalFooter`. Plain projected content is created with the parent, so it exists — and costs — even while the modal is closed; wrap an expensive body in `<ng-template strctModalContent>` to build it only while open (destroyed on close, so state does not survive).',
         inputs: [
           {
