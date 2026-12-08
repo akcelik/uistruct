@@ -5,6 +5,109 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.29.1] - 2026-12-08
+
+A review of the whole repository, and what it found. Nothing here changes how
+a component behaves. Almost everything here is a number this project published
+about itself that nothing was checking, or a spec that could not fail.
+
+The repository is unusually disciplined — no `TODO`, no `any` in the library,
+no dependency advisories, a spec file beside every one of the 96 component
+folders, and 31 browser gates. Six of the seven findings were of one shape:
+the discipline was real and nothing enforced it. So the fixes are mostly new
+teeth rather than new behaviour.
+
+### Fixed
+
+- **Four counts this project published about itself were wrong.** 7.28.0 was
+  released under the heading "the numbers nothing recounted" and corrected the
+  landing page's spec and gate figures, each of which now has a gate that
+  recounts it. The same pass missed every place the _same_ numbers were stated
+  in prose:
+
+  | Stated in             | Said                                            | Was                             |
+  | --------------------- | ----------------------------------------------- | ------------------------------- |
+  | `docs/performance.md` | axe-core over **21** routes                     | **20**                          |
+  | `CONTRIBUTING.md`     | axe-core gate over **12** key routes            | **20** (never corrected at all) |
+  | `CONTRIBUTING.md`     | `npm test` — **1 271** library + **2** showcase | **1558 + 11**                   |
+  | `package.json` (root) | version **7.13.0**                              | the package shipped **7.29.0**  |
+
+  Each is now read by a gate. `scripts/check-docs.mjs` counts the a11y gate's
+  own route list and compares it against both documents, and refuses a root
+  version that is not the library's; `scripts/spec-count.mjs` holds the figure
+  in CONTRIBUTING.md against the one the suite reports. A claim whose wording
+  changes fails too, rather than being silently skipped.
+
+- **Two broken relative links** between archived feature-request documents
+  (`checks-by-node-matrix.md` ↔ `wiring-map.md`), each pointing at the other
+  with the path it had before both were archived.
+
+- **A completed feature request sat in the open folder.**
+  `hyperstruct-hand-built-audit.md` — the index over FR-48-01 … FR-48-42, all
+  45 asks shipped by 4.25.0 — was the only thing in
+  `docs/feature-requests/` besides the README, so the folder answered "is
+  anything open?" with a document whose own first line says **COMPLETE**. It
+  is in `archive/` with its eleven parts, and the 24 links into and out of it
+  now resolve.
+
+### Added
+
+- **`scripts/api-conventions.mjs`** — the 32nd gate, and the one
+  `docs/api-review.md` has been owed since 1.0. That document froze the API
+  on 2026-07-17 over **327** members across 65 components and ended with
+  "Conventions (codified, enforced going forward)"; nothing enforced them,
+  and by 7.29.0 the surface was **963** members across 109 components. It
+  checks that a boolean input reaches `booleanAttribute` (189 do, by three
+  different routes, and the gate follows all three), that no output is
+  `on`-prefixed, that no `model()` is verb-prefixed, and that every member
+  says what it is. **Four members had no documentation** —
+  `StrctCheckbox.checked`, `StrctTabs.selectedIndex`, `StrctWizard.current`
+  and `StrctHeaderAction.config`, all of them a component's primary API and
+  all of them a blank tooltip in every consumer's editor. They have doc
+  comments now. Nothing else was out of line.
+
+- **`strct-input-mask` has specs for the masks it publishes.** It had three,
+  one of which (`expect(fixture.nativeElement).toBeTruthy()`) passed whatever
+  the mask did, and between them they drove a single mask — so three of the
+  four mask tokens were never exercised. That included `H`, out of which the
+  library's two ready-made hardware masks are built: `mac` (6 hex octets) and
+  `wwpn` (8). Both worked. Nothing held them. Now 21 specs do, over the whole
+  token dictionary, both published hex masks, pasted input that already
+  carries its colons, text that is not an address at all, and the form
+  contract. **Taking `H` out of the token list fails 9 of them; dropping only
+  its hex restriction fails 2.**
+
+- **The two routes 7.29.0 added to the showcase are in the a11y gate**
+  (`/components/modal`, `/components/contextmenu`). Every route in that list
+  was added after a defect shipped on an uncovered page — six of them say so
+  in a comment — and a page built to hold a dialog, a listbox, chips and a
+  menu at once is the shape those defects keep arriving in. Measured before
+  adding them: both are clean, 0 findings. This closes the gap, it did not
+  find a bug.
+
+### Changed
+
+- **Fifty-one assertions that could not fail are now measurements.** Twelve
+  were `expect(fixture.nativeElement).toBeTruthy()`, true for every component
+  ever written, each one the first spec of its file and all of them copied
+  from the same template. Thirty-nine asked `typeof cmp.writeValue ===
+'function'` about a class that declares `implements ControlValueAccessor`,
+  which TypeScript settles at compile time.
+
+  They were replaced by what each component actually promises rather than
+  deleted: chips puts its tab stop on the real input with nothing interactive
+  around it (the fix its own template comment describes), rating is a
+  radiogroup whose stars are the stops, status-dot hides its coloured dot from
+  a reader and says the state in words, input-otp sets up every box for a
+  one-time code, knob is a focusable slider that reports its range, and six
+  form controls now have the half of the CVA contract that can break — the
+  value travelling back out. `strct-range` reports **42**, not `'42'`: a range
+  input's `value` is always a string, and `'42' !== 42` for every validator
+  that reads it.
+
+  The suite went from 1551 specs to **1569**, and no component gained or lost
+  a behaviour.
+
 ## [7.29.0] - 2026-12-07
 
 Popups, and who gets to open and close them. A fly-out inside a menu opened on
