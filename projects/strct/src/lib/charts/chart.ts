@@ -398,6 +398,22 @@ interface SeriesRender {
             />
           }
 
+          @if (isBand() && interactive() && hoverX() !== null) {
+            <!-- Behind the columns, because it is a surface and not a mark —
+                 drawn here rather than with the crosshair, since SVG paints in
+                 document order and an opaque lift drawn later would cover the
+                 column it is lifting. A 6px column also needs a target wider
+                 than itself, and a hairline on a band says nothing about which
+                 band, so the lift is the whole slot at full height (FR-90-02). -->
+            <rect
+              class="strct-chart__lift"
+              [attr.x]="hoverX()! - bandSlot() / 2"
+              [attr.y]="pad.t"
+              [attr.width]="bandSlot()"
+              [attr.height]="height() - pad.t - pad.b"
+            />
+          }
+
           @if (isBand()) {
             @if (isMulti()) {
               @for (seg of stackedBars(); track seg.key) {
@@ -526,14 +542,19 @@ interface SeriesRender {
           }
 
           @if (interactive() && hoverX() !== null) {
-            <line
-              class="strct-chart__cross"
-              [attr.x1]="hoverX()"
-              [attr.x2]="hoverX()"
-              [attr.y1]="pad.t"
-              [attr.y2]="height() - pad.b"
-            />
-            @if (!isMulti() && hoverPt(); as hp) {
+            @if (!isBand()) {
+              <line
+                class="strct-chart__cross"
+                [attr.x1]="hoverX()"
+                [attr.x2]="hoverX()"
+                [attr.y1]="pad.t"
+                [attr.y2]="height() - pad.b"
+              />
+            }
+            <!-- The value line and its dot are for a point on a line. A
+                 column's own top edge already states its value, and the
+                 request asks for the band and nothing else on a bar chart. -->
+            @if (!isBand() && !isMulti() && hoverPt(); as hp) {
               <line
                 class="strct-chart__cross"
                 [attr.x1]="pl()"
@@ -611,6 +632,12 @@ interface SeriesRender {
                     <span class="strct-chart__tip-rl">{{ r.label }}</span>
                   }
                   <span class="strct-chart__tip-rv">{{ r.text }}</span>
+                </span>
+              }
+              @if (hoverTotal(); as total) {
+                <span class="strct-chart__tip-row strct-chart__tip-row--total">
+                  <span class="strct-chart__tip-rl">{{ totalLabel() }}</span>
+                  <span class="strct-chart__tip-rv">{{ total }}</span>
                 </span>
               }
             </div>
@@ -877,6 +904,16 @@ interface SeriesRender {
         color: var(--t3);
         font-variant-numeric: tabular-nums;
       }
+      .strct-chart__tip-row--total {
+        margin-top: 2px;
+        padding-top: 2px;
+        border-top: 1px solid var(--b2);
+        font-weight: 600;
+      }
+      .strct-chart__lift {
+        fill: var(--bg-h);
+        pointer-events: none;
+      }
       .strct-chart__thr {
         position: absolute;
         right: 2px;
@@ -1116,6 +1153,8 @@ export class StrctChart {
    * the rest are normal (FR-90-04).
    */
   readonly emphasis = input<StrctChartEmphasis[]>([]);
+  /** Row label for a stacked column's total in the tooltip (localizable). */
+  readonly totalLabel = input('Total');
   /** Text shown when there is no data. */
   readonly emptyText = input<string>('No data');
   /** Formatter for the live-mode "Xs ago" tooltip line (receives seconds). */
@@ -1860,13 +1899,42 @@ export class StrctChart {
 
   /** Per-series value at the hovered index (multi-series tooltip; bands as `avg (min–max)`).
    *  Gap slots stay listed with `gapText`, like the single-series gap tip. */
+  /**
+   * The hovered column's total — the sum of its real segments.
+   *
+   * A stack's segments answer "how much of this is arriving" and the total
+   * answers "how much is there", which is the number the reader came for.
+   * Empty for anything that is not a stack, and empty for a column with no
+   * readings at all, because 0 would be a measurement (FR-90-02).
+   */
+  protected readonly hoverTotal = computed(() => {
+    const i = this.dispIdx();
+    const ser = this.seriesResolved();
+    if (i == null || !ser || !this.stacked() || ser.length < 2) return '';
+    const N = this.nx();
+    let sum = 0;
+    let any = false;
+    for (const x of ser) {
+      const data = x.data ?? [];
+      const li = i - (N - data.length);
+      const v = li >= 0 && li < data.length ? data[li] : null;
+      if (isVal(v)) {
+        sum += v;
+        any = true;
+      }
+    }
+    if (!any) return '';
+    const f = this.valueFormat();
+    return f ? f(sum) : String(sum);
+  });
+
   protected readonly hoverRows = computed(() => {
     const i = this.dispIdx();
     const s = this.multiSeries();
     if (i == null || !s.length) return [];
     const f = this.valueFormat();
     const fmt = (v: number) => (f ? f(v) : String(v));
-    return s.map((x) => {
+    const rows = s.map((x) => {
       const li = i - x.offset;
       const raw = li >= 0 && li < x.data.length ? x.data[li] : null;
       const v = isVal(raw) ? raw : null;
@@ -1879,6 +1947,9 @@ export class StrctChart {
         text: v == null ? this.gapText() : fmt(v) + band,
       };
     });
+    // A stack is read the way it is drawn: the segment on top is named first,
+    // so the list and the column agree.
+    return this.isBand() && this.stacked() ? rows.reverse() : rows;
   });
 
   /** Per-series hover dots (multi-series). */
@@ -2100,6 +2171,13 @@ export class StrctChart {
     const plFrac = this.pl() / this.width();
     const rFrac = PAD.r / this.width();
     const fx = ((event.clientX - rect.left) / rect.width - plFrac) / (1 - plFrac - rFrac);
+    if (this.isBand()) {
+      // A column owns its whole slot, so the slot the pointer is inside is the
+      // answer — not the nearest band centre, which would give the first and
+      // last columns half the target of the ones in the middle. Same mistake
+      // as BUG-90-06, one layer down.
+      return Math.max(s, Math.min(e, s + Math.floor(fx * (e - s + 1))));
+    }
     return Math.max(s, Math.min(e, s + Math.round(fx * (e - s))));
   }
 
@@ -2120,7 +2198,7 @@ export class StrctChart {
       if (i != null && i !== drag.b) this.brushDrag.set({ a: drag.a, b: i });
       return;
     }
-    if (!this.interactive() || (this.type() === 'bar' && !this.isMulti())) return;
+    if (!this.interactive()) return;
     const i = this.idxAt(event);
     if (i != null) this.setHover(i);
   }

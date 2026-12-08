@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { StrctChart, StrctChartSummaryInfo } from './chart';
 
 /** The label line box the component nudges by; mirrored here on purpose, so a
@@ -632,8 +632,11 @@ describe('StrctChart — the crosshair on a bar chart', () => {
         max: 50,
         activeIndex: i,
       });
-      const cross = el.querySelector('.strct-chart__cross')!;
-      const x = parseFloat(cross.getAttribute('x1')!);
+      // On a bar chart the hover mark is the slot-wide lift (FR-90-02); it is
+      // placed by the same `hoverX` the hairline used, so this still measures
+      // the placement BUG-90-06 was about.
+      const band = el.querySelector('.strct-chart__lift')!;
+      const x = parseFloat(band.getAttribute('x')!) + parseFloat(band.getAttribute('width')!) / 2;
       drift.push(Math.abs(x - centres(el)[i]));
     }
     // Every index, not just the middle one — a single index cannot tell a
@@ -967,5 +970,146 @@ describe('StrctChart — stacked bars', () => {
     const el = build({ ...capacity, stacked: false });
     expect(el.querySelectorAll('.strct-chart__bar--seg')).toHaveLength(0);
     expect(el.querySelectorAll('.strct-chart__line').length).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * FR-90-02. Pointer hover was switched off for single-series bars while the
+ * keyboard handler had no such exception, so the two behaved differently on
+ * the same chart — and neither could reach a stacked column, which did not
+ * exist yet.
+ */
+describe('StrctChart — bars answer the pointer and the keyboard', () => {
+  const stack = {
+    type: 'bar',
+    stacked: true,
+    labels: ['hv-1', 'hv-2', 'hv-3'],
+    width: 880,
+    height: 240,
+    min: 0,
+    max: 100,
+    series: [
+      { data: [40, 20, 10], label: 'arriving', color: 'success' },
+      { data: [20, 30, 50], label: 'left free', color: 'neutral' },
+    ],
+  };
+  const lift = (el: HTMLElement) => el.querySelector('.strct-chart__lift');
+  const key = (fixture: ComponentFixture<StrctChart>, k: string) => {
+    fixture.nativeElement
+      .querySelector('svg')
+      .dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    fixture.detectChanges();
+  };
+
+  it('lifts the whole slot, not a hairline — a 6px column needs a wider target', () => {
+    const el = build({ ...stack, activeIndex: 1 });
+    const band = lift(el)!;
+    expect(band).toBeTruthy();
+    // No hairline on a band chart: it says nothing about which band.
+    expect(el.querySelector('.strct-chart__cross')).toBeNull();
+
+    const segW = parseFloat(el.querySelector('.strct-chart__bar--seg')!.getAttribute('width')!);
+    const bandW = parseFloat(band.getAttribute('width')!);
+    // The column is 60% of its slot, so the lift is wider than the column.
+    expect(bandW).toBeGreaterThan(segW);
+    expect(Math.abs(bandW * 0.6 - segW)).toBeLessThan(0.5);
+    // Full height of the plot, so a short column is as easy to point at.
+    expect(parseFloat(band.getAttribute('height')!)).toBeGreaterThan(200);
+  });
+
+  it('centres the lift on the column it lifts', () => {
+    const el = build({ ...stack, activeIndex: 2 });
+    const band = lift(el)!;
+    const bandMid =
+      parseFloat(band.getAttribute('x')!) + parseFloat(band.getAttribute('width')!) / 2;
+    const segs = [...el.querySelectorAll('.strct-chart__bar--seg')].map(
+      (r) => parseFloat(r.getAttribute('x')!) + parseFloat(r.getAttribute('width')!) / 2,
+    );
+    expect(Math.min(...segs.map((x) => Math.abs(x - bandMid)))).toBeLessThan(0.5);
+  });
+
+  it('moves with the arrow keys and reports the index, as a line chart does', () => {
+    const fixture = TestBed.createComponent(StrctChart);
+    for (const [k, v] of Object.entries(stack)) fixture.componentRef.setInput(k, v);
+    const seen: (number | null)[] = [];
+    fixture.componentInstance.hoverIndex.subscribe((i) => seen.push(i));
+    fixture.detectChanges();
+
+    key(fixture, 'ArrowRight');
+    const first = lift(fixture.nativeElement)!.getAttribute('x');
+    key(fixture, 'ArrowRight');
+    const second = lift(fixture.nativeElement)!.getAttribute('x');
+
+    expect(seen).toEqual([0, 1]);
+    expect(first).not.toBe(second);
+
+    key(fixture, 'End');
+    expect(seen.at(-1)).toBe(2);
+    key(fixture, 'Home');
+    expect(seen.at(-1)).toBe(0);
+    key(fixture, 'Escape');
+    expect(seen.at(-1)).toBeNull();
+    expect(lift(fixture.nativeElement)).toBeNull();
+  });
+
+  it('names the segments top-down and then the total', () => {
+    const el = build({ ...stack, activeIndex: 0 });
+    const rows = [...el.querySelectorAll('.strct-chart__tip-row')].map((r) => ({
+      label: r.querySelector('.strct-chart__tip-rl')?.textContent?.trim(),
+      value: r.querySelector('.strct-chart__tip-rv')?.textContent?.trim(),
+      total: r.classList.contains('strct-chart__tip-row--total'),
+    }));
+    // Read the way the column is drawn: 'left free' is the segment on top.
+    expect(rows.map((r) => r.label)).toEqual(['left free', 'arriving', 'Total']);
+    expect(rows.map((r) => r.value)).toEqual(['20', '40', '60']);
+    expect(rows.at(-1)!.total).toBe(true);
+    // And the category it belongs to.
+    expect(el.querySelector('.strct-chart__tip-l')!.textContent!.trim()).toBe('hv-1');
+  });
+
+  it('says nothing about a total for a column with no readings at all', () => {
+    const el = build({
+      ...stack,
+      series: [
+        { data: [40, null], label: 'arriving', color: 'success' },
+        { data: [20, null], label: 'left free', color: 'neutral' },
+      ],
+      activeIndex: 1,
+    });
+    // 0 would be a measurement nobody made.
+    expect(el.querySelector('.strct-chart__tip-row--total')).toBeNull();
+  });
+
+  it('lifts a muted column too — stepping back is not stepping out', () => {
+    const el = build({
+      type: 'bar',
+      data: [40, 20, 10],
+      labels: ['a', 'b', 'c'],
+      width: 880,
+      emphasis: ['normal', 'muted', 'normal'],
+      activeIndex: 1,
+    });
+    expect(lift(el)).toBeTruthy();
+    const muted = [...el.querySelectorAll('.strct-chart__bar')][1];
+    expect(muted.getAttribute('fill')).toContain('color-mix');
+  });
+});
+
+describe('StrctChart — the lift is behind the column', () => {
+  it('paints before the columns, so an opaque surface cannot cover them', () => {
+    const el = build({
+      type: 'bar',
+      data: [40, 20, 10],
+      labels: ['a', 'b', 'c'],
+      width: 880,
+      activeIndex: 1,
+    });
+    // SVG paints in document order. A lift drawn after the bars would hide the
+    // bar it is lifting, which is the opposite of lifting it.
+    const marks = [...el.querySelectorAll('.strct-chart__lift, .strct-chart__bar')].map((n) =>
+      n.classList.contains('strct-chart__lift') ? 'lift' : 'bar',
+    );
+    expect(marks[0]).toBe('lift');
+    expect(marks.slice(1).every((m) => m === 'bar')).toBe(true);
   });
 });
