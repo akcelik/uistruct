@@ -208,6 +208,12 @@ jobs:
       # constant that happens to fit. 6 of its 9 checks fail on 7.6.0.
       - name: Assert a bar label is centred on its band
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/chart-bands.mjs
+      # FR-88-01: a gap in a sparkline paints nothing and a lone reading paints
+      # a dot. Pixels, because both come from CSS the specs cannot see:
+      # stroke-linecap:butt removes the dot with all 1576 specs still passing,
+      # and 7.29.1's null-is-0 reading fails 4 of its 6 windows.
+      - name: Assert a sparkline's gap is a gap on screen
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/sparkline-gaps.mjs
       # Weight carries rank, a field is a recess, severity rides on surface and
       # a card groups by tone — FR-67-04/05/06/08, read from the rendered page.
       # 19 of its 28 checks fail on 6.5.0.

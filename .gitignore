@@ -59,4 +59,5 @@ Thumbs.db
 visual-artifacts/
 a11y-artifacts/
 glyph-distinct.json
+sparkline-gaps.json
 *.log
