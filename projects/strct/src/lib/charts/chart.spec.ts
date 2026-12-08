@@ -1113,3 +1113,166 @@ describe('StrctChart — the lift is behind the column', () => {
     expect(marks.slice(1).every((m) => m === 'bar')).toBe(true);
   });
 });
+
+/**
+ * FR-90-03. There was no way to choose a column: the only outputs were
+ * `hoverIndex` and `brushChange`, and a brush selects a range of time, not a
+ * category. A capacity card needs the chart and the grid under it to point at
+ * the same member.
+ */
+describe('StrctChart — picking a column', () => {
+  const stack = {
+    type: 'bar',
+    stacked: true,
+    selectable: true,
+    labels: ['hv-1', 'hv-2', 'hv-3'],
+    width: 880,
+    height: 240,
+    min: 0,
+    max: 100,
+    series: [
+      { data: [40, 20, 10], label: 'arriving', color: 'success' },
+      { data: [20, 30, 50], label: 'left free', color: 'neutral' },
+    ],
+  };
+  const ring = (el: HTMLElement) => el.querySelector('.strct-chart__ring');
+  const mk = (extra: Record<string, unknown> = {}) => {
+    const fixture = TestBed.createComponent(StrctChart);
+    for (const [k, v] of Object.entries({ ...stack, ...extra }))
+      fixture.componentRef.setInput(k, v);
+    fixture.detectChanges();
+    return fixture;
+  };
+  const key = (fixture: ComponentFixture<StrctChart>, k: string) => {
+    fixture.nativeElement
+      .querySelector('svg')
+      .dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    fixture.detectChanges();
+  };
+
+  it('draws a ring around the whole stack, with an offset, and no fill', () => {
+    const el = mk({ selectedIndex: 0 }).nativeElement as HTMLElement;
+    const r = ring(el)!;
+    expect(r.getAttribute('fill')).toBeNull();
+
+    const segs = [...el.querySelectorAll('.strct-chart__bar--seg')]
+      .map((n) => ({
+        x: parseFloat(n.getAttribute('x')!),
+        y: parseFloat(n.getAttribute('y')!),
+        w: parseFloat(n.getAttribute('width')!),
+        h: parseFloat(n.getAttribute('height')!),
+      }))
+      .filter((n) => Math.abs(n.x - parseFloat(r.getAttribute('x')!) - 2) < 0.6);
+    expect(segs.length).toBe(2);
+
+    // Encloses both segments, standing 2px off each edge.
+    const top = Math.min(...segs.map((p) => p.y));
+    const bottom = Math.max(...segs.map((p) => p.y + p.h));
+    expect(parseFloat(r.getAttribute('y')!)).toBeCloseTo(top - 2, 1);
+    expect(parseFloat(r.getAttribute('height')!)).toBeCloseTo(bottom - top + 4, 1);
+    expect(parseFloat(r.getAttribute('width')!)).toBeCloseTo(segs[0].w + 4, 1);
+    // The segments keep their own colours while it is selected.
+    const fills = [...el.querySelectorAll('.strct-chart__bar--seg')]
+      .slice(0, 2)
+      .map((n) => n.getAttribute('fill'));
+    expect(fills).toEqual(['var(--success)', 'var(--chart-neutral)']);
+  });
+
+  it('picks with Enter and Space, and the same column again clears it', () => {
+    const fixture = mk();
+    const seen: (number | null)[] = [];
+    fixture.componentInstance.selectedIndex.subscribe((i) => seen.push(i));
+
+    key(fixture, 'ArrowRight'); // hover column 0
+    key(fixture, 'Enter');
+    expect(seen).toEqual([0]);
+    expect(ring(fixture.nativeElement)).toBeTruthy();
+
+    key(fixture, 'Enter'); // the same column again
+    expect(seen).toEqual([0, null]);
+    expect(ring(fixture.nativeElement)).toBeNull();
+
+    key(fixture, ' ');
+    expect(seen).toEqual([0, null, 0]);
+  });
+
+  it('clears the choice with Escape before it clears the hover', () => {
+    const fixture = mk();
+    key(fixture, 'ArrowRight');
+    key(fixture, 'Enter');
+    expect(ring(fixture.nativeElement)).toBeTruthy();
+
+    key(fixture, 'Escape');
+    expect(ring(fixture.nativeElement)).toBeNull();
+    // The hover survives the first Escape — the choice is the more deliberate
+    // of the two, so it goes first.
+    expect(fixture.nativeElement.querySelector('.strct-chart__lift')).toBeTruthy();
+    key(fixture, 'Escape');
+    expect(fixture.nativeElement.querySelector('.strct-chart__lift')).toBeNull();
+  });
+
+  it('draws the ring from the input without emitting, so a grid can drive it', () => {
+    const fixture = mk();
+    const seen: (number | null)[] = [];
+    fixture.componentInstance.selectedIndex.subscribe((i) => seen.push(i));
+
+    fixture.componentRef.setInput('selectedIndex', 2);
+    fixture.detectChanges();
+
+    expect(ring(fixture.nativeElement)).toBeTruthy();
+    // Nothing emitted: this is how the chart and a datagrid point at the same
+    // row without chasing each other.
+    expect(seen).toEqual([]);
+  });
+
+  it('ignores the gesture when selectable is off', () => {
+    const fixture = mk({ selectable: false });
+    const seen: (number | null)[] = [];
+    fixture.componentInstance.selectedIndex.subscribe((i) => seen.push(i));
+    key(fixture, 'ArrowRight');
+    key(fixture, 'Enter');
+    expect(seen).toEqual([]);
+    expect(ring(fixture.nativeElement)).toBeNull();
+  });
+
+  it('keeps the chosen and hovered labels through xTicks thinning', () => {
+    const labels = Array.from({ length: 24 }, (_, i) => `hv-${i + 1}`);
+    const fixture = mk({
+      labels,
+      series: [
+        { data: labels.map((_, i) => i + 1), label: 'arriving', color: 'success' },
+        { data: labels.map(() => 5), label: 'left free', color: 'neutral' },
+      ],
+      xTicks: 4,
+      selectedIndex: 17,
+    });
+    key(fixture, 'End'); // hover the last column
+    const shown = [...fixture.nativeElement.querySelectorAll('.strct-chart__labels span')].map(
+      (s: HTMLElement) => s.textContent!.trim(),
+    );
+    // Four ticks plus the two the reader is working with.
+    expect(shown).toContain('hv-18');
+    expect(shown).toContain('hv-24');
+    expect(shown.length).toBeLessThanOrEqual(6);
+  });
+
+  it('announces the column, its segments and that it is chosen', () => {
+    const fixture = mk({ selectedIndex: 0 });
+    key(fixture, 'ArrowRight');
+    const live = fixture.nativeElement.querySelector('.strct-chart__live');
+    expect(live.getAttribute('aria-live')).toBe('polite');
+    expect(live.textContent!.trim()).toBe('hv-1, arriving 40, left free 20, selected');
+  });
+
+  it('says nothing about a ring for a column that drew nothing', () => {
+    const fixture = mk({
+      series: [
+        { data: [40, null], label: 'arriving', color: 'success' },
+        { data: [20, null], label: 'left free', color: 'neutral' },
+      ],
+      selectedIndex: 1,
+    });
+    // A ring around an empty slot would claim a member the picture never drew.
+    expect(ring(fixture.nativeElement)).toBeNull();
+  });
+});

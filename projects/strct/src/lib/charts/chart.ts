@@ -10,6 +10,7 @@ import {
   effect,
   inject,
   input,
+  model,
   output,
   signal,
   untracked,
@@ -143,6 +144,9 @@ const MUTED_MIX = 45;
  * 1.56–2.00:1, well under the 3:1 two adjacent areas need (FR-90-01).
  */
 const SEG_GAP = 1;
+
+/** How far the selection ring stands off the stack it encloses. */
+const RING_OFFSET = 2;
 
 interface Pt {
   x: number;
@@ -359,6 +363,7 @@ interface SeriesRender {
           (pointerup)="onUp()"
           (lostpointercapture)="onUp()"
           (pointerleave)="onLeave()"
+          (click)="onClick($event)"
           (dblclick)="onDblClick()"
           (keydown)="onKey($event)"
           (blur)="onLeave()"
@@ -541,6 +546,16 @@ interface SeriesRender {
             />
           }
 
+          @if (selectionRing(); as ring) {
+            <rect
+              class="strct-chart__ring"
+              [attr.x]="ring.x"
+              [attr.y]="ring.y"
+              [attr.width]="ring.w"
+              [attr.height]="ring.h"
+            />
+          }
+
           @if (interactive() && hoverX() !== null) {
             @if (!isBand()) {
               <line
@@ -583,6 +598,10 @@ interface SeriesRender {
             }
           }
         </svg>
+
+        @if (liveColumn(); as said) {
+          <span class="strct-chart__live" aria-live="polite">{{ said }}</span>
+        }
 
         @if (yAxis()) {
           @for (t of yAxisTicks(); track t.value) {
@@ -910,6 +929,21 @@ interface SeriesRender {
         border-top: 1px solid var(--b2);
         font-weight: 600;
       }
+      .strct-chart__live {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .strct-chart__ring {
+        fill: none;
+        stroke: var(--acc);
+        stroke-width: 2;
+        rx: 2;
+        pointer-events: none;
+      }
       .strct-chart__lift {
         fill: var(--bg-h);
         pointer-events: none;
@@ -1155,6 +1189,21 @@ export class StrctChart {
   readonly emphasis = input<StrctChartEmphasis[]>([]);
   /** Row label for a stacked column's total in the tooltip (localizable). */
   readonly totalLabel = input('Total');
+  /**
+   * A column can be chosen. Click, Enter or Space picks the one under the
+   * pointer or the focus; picking it again, or Escape, clears the choice.
+   * Band charts only — picking a point on a line is a different gesture
+   * (FR-90-03).
+   */
+  readonly selectable = input(false, { transform: booleanAttribute });
+  /**
+   * The chosen column, two-way. Setting it from outside draws the ring
+   * **without emitting**, which is what lets a datagrid drive the chart and
+   * the chart drive the datagrid without the two chasing each other.
+   */
+  readonly selectedIndex = model<number | null>(null);
+  /** Word a screen reader hears for the chosen column (localizable). */
+  readonly selectedLabel = input('selected');
   /** Text shown when there is no data. */
   readonly emptyText = input<string>('No data');
   /** Formatter for the live-mode "Xs ago" tooltip line (receives seconds). */
@@ -1484,6 +1533,36 @@ export class StrctChart {
    * segments: `visibleValues` has summed stacks since stacked lines shipped,
    * and a bar stack is the same arithmetic.
    */
+  /**
+   * The ring around the chosen column: an outline around the whole stack with
+   * an offset, so the segment colours keep their meaning while a column is
+   * selected. A fill would overwrite what each segment says (FR-90-03).
+   *
+   * Null when nothing is chosen, when the chart is not a band chart, or when
+   * the chosen column drew nothing — a ring around an empty slot would say a
+   * member had been picked that the picture never showed.
+   */
+  protected readonly selectionRing = computed(() => {
+    const i = this.selectedIndex();
+    if (i == null || !this.isBand()) return null;
+    const [s, e] = this.domain();
+    if (i < s || i > e) return null;
+    const marks = this.isMulti()
+      ? this.stackedBars().filter((b) => b.i === i)
+      : this.bars().filter((b) => b.i === i);
+    if (!marks.length) return null;
+    const top = Math.min(...marks.map((m) => m.y));
+    const bottom = Math.max(...marks.map((m) => m.y + m.h));
+    const x = Math.min(...marks.map((m) => m.x));
+    const w = Math.max(...marks.map((m) => m.w));
+    return {
+      x: x - RING_OFFSET,
+      y: top - RING_OFFSET,
+      w: w + RING_OFFSET * 2,
+      h: bottom - top + RING_OFFSET * 2,
+    };
+  });
+
   protected readonly stackedBars = computed(() => {
     const ser = this.seriesResolved();
     if (!ser || !this.stacked() || this.type() !== 'bar') return [];
@@ -1772,12 +1851,57 @@ export class StrctChart {
     } else {
       idxs = Array.from({ length: Math.max(0, last - s + 1) }, (_, k) => s + k);
     }
+    // Thinning hides most labels at 64 columns, and the two columns the reader
+    // is working with are exactly the ones whose names they need: the one
+    // under the pointer and the one they picked (FR-90-03).
+    for (const keep of [this.dispIdx(), this.selectedIndex()]) {
+      if (keep != null && keep >= s && keep <= last && !idxs.includes(keep)) idxs.push(keep);
+    }
+    idxs.sort((a, b) => a - b);
     return idxs
       .filter((i) => i >= 0 && i < ls.length)
       .map((i) => ({
         text: fmt ? fmt(ls[i], i) : ls[i],
         i,
+        emphasis: i === this.selectedIndex() || i === this.dispIdx(),
       }));
+  });
+
+  /**
+   * What a screen reader hears for one column: its name, each segment with its
+   * series label and value, and whether it is the chosen one.
+   *
+   * Announced through a live region rather than by making every column a
+   * focusable node. With 64 columns the node approach adds 64 tab stops to a
+   * card whose own keyboard gesture is already ←/→, and the request leaves the
+   * mechanism to the library (FR-90-03).
+   */
+  protected columnAria(i: number): string {
+    const f = this.valueFormat();
+    const fmt = (v: number) => (f ? f(v) : String(v));
+    const parts: string[] = [this.labels()[i] ?? `column ${i + 1}`];
+    const ser = this.seriesResolved();
+    if (ser) {
+      const N = this.nx();
+      for (const x of ser) {
+        const data = x.data ?? [];
+        const li = i - (N - data.length);
+        const v = li >= 0 && li < data.length ? data[li] : null;
+        if (isVal(v)) parts.push(`${x.label ?? 'series'} ${fmt(v)}`);
+      }
+    } else {
+      const v = this.data()[i];
+      if (isVal(v)) parts.push(fmt(v));
+    }
+    if (this.selectedIndex() === i) parts.push(this.selectedLabel());
+    return parts.join(', ');
+  }
+
+  /** The announcement for whichever column the reader is on, or has chosen. */
+  protected readonly liveColumn = computed(() => {
+    if (!this.isBand() || this.isEmpty()) return '';
+    const i = this.dispIdx() ?? this.selectedIndex();
+    return i == null ? '' : this.columnAria(i);
   });
 
   // ── Hover (driven by dispIdx: local pointer, else external activeIndex) ──
@@ -2113,9 +2237,20 @@ export class StrctChart {
 
   /** Keyboard access: arrows walk the points; Escape unwinds brush → zoom → crosshair. */
   protected onKey(event: KeyboardEvent): void {
+    if ((event.key === 'Enter' || event.key === ' ') && this.selectable() && this.isBand()) {
+      const i = this.hoverIdx() ?? this.activeIndex();
+      if (i != null) {
+        event.preventDefault();
+        this.pick(i);
+      }
+      return;
+    }
     if (event.key === 'Escape') {
       if (this.brushDrag()) {
         this.brushDrag.set(null);
+      } else if (this.selectedIndex() != null && this.selectable()) {
+        // The choice is the more deliberate of the two, so it goes first.
+        this.selectedIndex.set(null);
       } else if (this.zoomed()) {
         this.resetZoom();
       } else {
@@ -2201,6 +2336,23 @@ export class StrctChart {
     if (!this.interactive()) return;
     const i = this.idxAt(event);
     if (i != null) this.setHover(i);
+  }
+
+  /**
+   * Pick the column at `i`, or clear the choice when it is already the chosen
+   * one. Only this path emits; writing `selectedIndex` from outside does not.
+   */
+  private pick(i: number | null): void {
+    if (!this.selectable() || !this.isBand()) return;
+    const next = i != null && i === this.selectedIndex() ? null : i;
+    if (next === this.selectedIndex()) return;
+    this.selectedIndex.set(next);
+  }
+
+  protected onClick(event: PointerEvent | MouseEvent): void {
+    if (!this.selectable() || !this.isBand() || this.isEmpty()) return;
+    const i = this.idxAt(event as PointerEvent);
+    if (i != null) this.pick(i);
   }
 
   protected onUp(): void {
