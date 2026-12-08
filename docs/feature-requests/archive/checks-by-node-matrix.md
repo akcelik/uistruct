@@ -27,7 +27,7 @@
 > be reported as clean — the ask did not say, and this is the reading the screen needs.
 
 **Filed by:** the maintainer, from the lower-left card of the same Network Health reference
-screenshot [FR-71-01](archive/wiring-map.md) was filed from. That FR shipped the wiring map and
+screenshot [FR-71-01](wiring-map.md) was filed from. That FR shipped the wiring map and
 closed with this explicitly left out — _"`strct-heatmap` is a numeric density ramp and is the wrong
 component for it. It is not a diagram, so it is not part of this ask; if it is wanted it should be
 filed as its own."_ This is its own.
