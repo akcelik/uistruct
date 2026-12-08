@@ -158,6 +158,12 @@ let checkboxCounter = 0;
   ],
 })
 export class StrctCheckbox implements ControlValueAccessor {
+  /**
+   * Whether the box is ticked. Two-way, and the same state the forms API
+   * writes through `writeValue`, so `[(checked)]` and `formControlName` are
+   * two ways into one value rather than two values to keep in step. See
+   * `indeterminate` for the third, visual-only state a parent box shows.
+   */
   readonly checked = model(false);
   /** Disabled state pushed by the forms API (setDisabledState). */
   private readonly cvaDisabled = signal(false);

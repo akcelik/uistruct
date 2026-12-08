@@ -27,14 +27,20 @@
  * Specs in `npm test` — both projects, as the runner counts them. 1521 at the
  * moment the drift was found; 1528 once that release's own specs were written;
  * 1536 with the eight that hold a menu fly-out shut until it is clicked;
- * 1551 with the fifteen for the three defects a dialog's popups had.
+ * 1551 with the fifteen for the three defects a dialog's popups had; 1569
+ * once the review of 2026-12-08 replaced twelve assertions that could not
+ * fail (`expect(fixture.nativeElement).toBeTruthy()`) and thirty-nine that
+ * only asked whether a method existed, and gave `strct-input-mask` the specs
+ * its published MAC and WWPN masks never had.
  */
-export const SPEC_COUNT = 1551;
+export const SPEC_COUNT = 1569;
 
 /**
  * Gate scripts a workflow runs: every script in `scripts/` except the
  * `migrate-6` codemod, which is shipped for consumers rather than run here.
  * 30 with the browser gate that drives a menu fly-out with a real pointer;
- * 31 with the one that asks a dialog's own popups to close.
+ * 31 with the one that asks a dialog's own popups to close; 32 with the one
+ * that holds the API conventions `docs/api-review.md` codified at 1.0 and
+ * nothing had checked since.
  */
-export const GATE_COUNT = 31;
+export const GATE_COUNT = 32;

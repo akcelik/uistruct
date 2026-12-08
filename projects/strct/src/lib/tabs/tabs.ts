@@ -135,6 +135,11 @@ export class StrctTab {
 })
 export class StrctTabs {
   readonly tabs = contentChildren(StrctTab);
+  /**
+   * The open tab, by position in `tabs`. Two-way, so a page can drive it from
+   * a route and still have the tab strip report a click back. Indices are
+   * into the projected `strct-tab` elements in document order.
+   */
   readonly selectedIndex = model(0);
   /**
    * Keep inactive panels in the DOM with the `hidden` attribute instead of

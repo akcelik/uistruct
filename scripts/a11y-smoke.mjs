@@ -56,6 +56,15 @@ const ROUTES = [
   // FR-76-01: a role="note" band naming the environment, over a two-column
   // layout whose form is the page's only job.
   '/scenarios/sign-in',
+  // 7.29.0 fixed three defects a popup inside a dialog had and gave this page
+  // the demo that shows them: a multiple combobox and a dropdown inside a
+  // modal. Every route above was added after a defect shipped on an uncovered
+  // page, so a page built to carry a dialog, a listbox, chips and a menu at
+  // once belongs here before the next one does. The context menu arrives for
+  // the same reason: its fly-out became a click target in the same release,
+  // and a menu is nothing but roles and expanded state.
+  '/components/modal',
+  '/components/contextmenu',
   '/components/time-range',
   '/scenarios/dashboard',
   // The wiring map inside a real screen: a segmented filter over it, a
