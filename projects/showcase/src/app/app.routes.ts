@@ -19,6 +19,10 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/control-heights.page').then((m) => m.ControlHeightsPage),
   },
   {
+    path: 'foundations/labels',
+    loadComponent: () => import('./pages/labels.page').then((m) => m.LabelsPage),
+  },
+  {
     path: 'foundations/icons',
     loadComponent: () => import('./pages/icons.page').then((m) => m.IconsPage),
   },

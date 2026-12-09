@@ -12,6 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctControlSize, strctControlHeight, strctIconSize } from '../control-size';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { StrctIcon, StrctIconName } from '../icon/icon';
@@ -437,6 +438,8 @@ let comboboxCounter = 0;
   ],
 })
 export class StrctCombobox implements ControlValueAccessor {
+  private readonly appText = strctLabels('combobox');
+
   /**
    * Control size — the shared scale, so this lines up with the buttons and
    * fields beside it. Left unset it follows an enclosing [strctControlSize],
@@ -472,11 +475,11 @@ export class StrctCombobox implements ControlValueAccessor {
    */
   readonly multiple = input(false, { transform: booleanAttribute });
   /** Text shown when the filter matches nothing (localizable). */
-  readonly emptyText = input('No matches');
+  readonly emptyText = input(this.appText.emptyText ?? 'No matches');
   /** Accessible label of the × clear button (localizable). */
-  readonly clearLabel = input('Clear selection');
+  readonly clearLabel = input(this.appText.clearLabel ?? 'Clear selection');
   /** Accessible label prefix of a chip's × button (localizable). */
-  readonly removeLabel = input('Remove');
+  readonly removeLabel = input(this.appText.removeLabel ?? 'Remove');
   /**
    * Allow committing the typed text itself: while the query has no exact
    * label match, a "Use \"…\"" row pinned to the list end (Enter or click)
@@ -484,7 +487,7 @@ export class StrctCombobox implements ControlValueAccessor {
    */
   readonly allowCustomValue = input(false, { transform: booleanAttribute });
   /** Verb prefix of the free-form row (localizable) — renders `Use "query"`. */
-  readonly customText = input('Use');
+  readonly customText = input(this.appText.customText ?? 'Use');
   /** Static disable; forms' setDisabledState also drives the disabled state. */
   readonly disabled = input(false, { transform: booleanAttribute });
   /**

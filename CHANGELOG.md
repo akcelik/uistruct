@@ -5,6 +5,73 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.1.0] - 2026-12-09
+
+Text an app states once. Every string the library renders was already an
+`@Input()`, so one screen could always restate it — but **240 strings across
+72 components** carried an English default and not one of them could be set
+app-wide. A Turkish application had to repeat `prevLabel`, `nextLabel`,
+`regionLabel` and `pageLabel` on every `<strct-pagination>` it rendered. The
+three existing `provideStrct*Defaults` functions cover density, height and
+orientation — no text at all.
+
+### Added
+
+- **`provideStrctLabels()`** — app-wide text for every label the library
+  renders, provided once at the root. `StrctLabels` groups the keys by
+  component and documents each one with the English it replaces, which makes
+  the interface the whole list of what there is to translate:
+
+  ```ts
+  providers: [
+    provideStrctLabels({
+      pagination: { prevLabel: 'Önceki sayfa', nextLabel: 'Sonraki sayfa' },
+      file: { dropLabel: 'Dosyaları buraya sürükleyin', orLabel: 'veya' },
+    }),
+  ];
+  ```
+
+  Three rules, in this order: a binding on the instance wins; with no binding
+  the provided value is the default; with no provider the component's own
+  English stands. Every key is optional at every level, so an app translates
+  what it ships and leaves the rest in English. Measured in Chrome on
+  `/foundations/labels`, where the same two components render three times —
+  no provider: "Drag files here or browse" / "Pagination" / "Previous page" /
+  "Page 1"; under the provider: "Dosyaları buraya sürükleyin veya gözatın" /
+  "Sayfalama" / "Önceki sayfa" / "Sayfa 1"; with the same provider plus two
+  attributes: "…veya **dosya seçin**" and "**Liste** 1".
+
+- **Three strings that could not be translated at all** now have inputs, so
+  they are covered by the same provider: the datepicker's
+  `aria-label="Open calendar"` (`openCalendarLabel`), the word between the
+  file-drop labels (`orLabel` — a conjunction is not punctuation: "veya" in
+  Turkish, "ou" in French), and the command palette's `Esc`
+  (`escLabel` — "Échap" in French). They were the only three left: a scan of
+  every template in the library finds nothing else it prints itself.
+
+- **Five components take their text as one `labels` object** rather than key
+  by key — `strct-datagrid`, `strct-alert-bar`, `strct-steps`,
+  `strct-window`, `strct-live-indicator`. For those the provided group sits
+  between the built-in defaults and the instance's own
+  (`{ ...DG_LABELS, ...provided, ...this.labels() }`), so the three rules hold
+  there too.
+
+- **A gate.** `scripts/labels.mjs` asserts that no text input carries a bare
+  English default, that every key a component reads exists in `StrctLabels`
+  under its own group, that no declared key is unread, and that the five
+  objects spread the provided group in the right place. Measured **327
+  problems on 8.0.0** — 159 bare defaults across 66 files, 162 keys nothing
+  read, the 5 `labels`-object components and datepicker's `aria-label`. None
+  on this tree. Nine specs cover the precedence and the three closed holes;
+  five of them fail on 8.0.0.
+
+- **`/foundations/labels`** documents it, with the three regimes side by side
+  rather than described. The route joined the axe gate, which caught the
+  page's own first version: a scrollable `<pre>` with no keyboard access.
+
+**No input, output or exported name is renamed or removed.** Every component
+keeps its own English, beside the input it belongs to.
+
 ## [8.0.0] - 2026-12-09
 
 Colour means something. For three releases each palette picked its own accent

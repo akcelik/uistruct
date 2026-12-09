@@ -12,6 +12,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctControlSize, strctControlHeight, strctIconSize } from '../control-size';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { StrctIcon } from '../icon/icon';
@@ -215,6 +216,8 @@ import { StrctIcon } from '../icon/icon';
   ],
 })
 export class StrctSearchbox implements ControlValueAccessor {
+  private readonly appText = strctLabels('searchbox');
+
   /**
    * Control size — the shared scale, so this lines up with the buttons and
    * fields beside it. Left unset it follows an enclosing [strctControlSize],
@@ -235,7 +238,7 @@ export class StrctSearchbox implements ControlValueAccessor {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Placeholder text (and the trigger mode's label). */
-  readonly placeholder = input('Search');
+  readonly placeholder = input(this.appText.placeholder ?? 'Search');
   /** Keyboard-hint chip (e.g. "⌘K"); hidden while typing. */
   readonly hint = input('');
   /** Render as an activation button instead of a real input (palette opener). */
@@ -261,7 +264,7 @@ export class StrctSearchbox implements ControlValueAccessor {
     return [visible, extra].filter(Boolean).join(', ');
   });
   /** Accessible label of the clear button (localizable). */
-  readonly clearLabel = input('Clear search');
+  readonly clearLabel = input(this.appText.clearLabel ?? 'Clear search');
   /** Current text (two-way; also drives the CVA value). */
   readonly value = model('');
   /** Enter pressed in input mode — run the search with the current text. */

@@ -8,6 +8,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { restoreFocus, saveFocusedElement } from '../overlay/focus';
 
@@ -125,11 +126,13 @@ export type StrctSpeedDialDirection = 'up' | 'down' | 'left' | 'right';
   ],
 })
 export class StrctSpeedDial {
+  private readonly appText = strctLabels('speedDial');
+
   private readonly host = inject(ElementRef<HTMLElement>);
   /** Icon name. */
   readonly icon = input('ellipsis');
   /** Accessible name for the icon-only FAB. */
-  readonly ariaLabel = input('Actions');
+  readonly ariaLabel = input(this.appText.ariaLabel ?? 'Actions');
   /** Direction the actions fan out. */
   readonly direction = input<StrctSpeedDialDirection>('up');
   readonly open = signal(false);

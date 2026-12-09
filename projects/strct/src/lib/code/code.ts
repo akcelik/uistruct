@@ -7,6 +7,7 @@ import {
   input,
   model,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctCopy } from '../copy/copy';
 import { StrctIcon } from '../icon/icon';
 
@@ -190,6 +191,8 @@ import { StrctIcon } from '../icon/icon';
   ],
 })
 export class StrctCode {
+  private readonly appText = strctLabels('code');
+
   /** The code / rendered config text (copied verbatim). */
   readonly code = input.required<string>();
   /** Header title (e.g. a filename). */
@@ -213,10 +216,10 @@ export class StrctCode {
   /** Scroll the body past this height (px); null grows freely. */
   readonly maxHeight = input<number | null>(null);
   /** Localizable labels for the collapse toggle. */
-  readonly collapseLabel = input('Collapse');
-  readonly expandLabel = input('Expand');
+  readonly collapseLabel = input(this.appText.collapseLabel ?? 'Collapse');
+  readonly expandLabel = input(this.appText.expandLabel ?? 'Expand');
   /** Fallback accessible label when neither `title` nor `language` is set. */
-  readonly regionLabel = input('code');
+  readonly regionLabel = input(this.appText.regionLabel ?? 'code');
 
   protected readonly lineNos = computed(() => {
     // A trailing newline terminates the last line; it does not add a new one.

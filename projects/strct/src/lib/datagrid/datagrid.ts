@@ -25,6 +25,7 @@ import {
   untracked,
   ViewEncapsulation,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { StrctPagination } from '../pagination/pagination';
 
@@ -281,6 +282,8 @@ export function provideStrctDatagridDefaults(defaults: StrctDatagridDefaults): P
  * {@link StrctRowOf}.
  */
 export class StrctDatagrid<T extends object = object> {
+  private readonly appText = strctLabels('datagrid');
+
   /** Column definitions. */
   readonly columns = input.required<StrctDatagridColumn<StrctRowOf<T>>[]>();
   /** Data rows. */
@@ -318,7 +321,7 @@ export class StrctDatagrid<T extends object = object> {
    */
   readonly singleLine = input(false, { transform: booleanAttribute });
   /** Message shown when there are no rows. */
-  readonly emptyText = input('No data');
+  readonly emptyText = input(this.appText.emptyText ?? 'No data');
   /**
    * The read failed, and what to say — "The recovery points could not be
    * read." A read that fails must never look like a read that found nothing:
@@ -419,7 +422,7 @@ export class StrctDatagrid<T extends object = object> {
   /** Override any user-visible / assistive string (partial; merged over defaults). */
   readonly labels = input<Partial<StrctDatagridLabels>>({});
   /** Effective labels (defaults + overrides). */
-  protected readonly L = computed(() => ({ ...DG_LABELS, ...this.labels() }));
+  protected readonly L = computed(() => ({ ...DG_LABELS, ...this.appText, ...this.labels() }));
   /** A landmark's name, prefixed with the caption when the grid has one. */
   protected regionName(base: string): string {
     const caption = this.caption().trim();

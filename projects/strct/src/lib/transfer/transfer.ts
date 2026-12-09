@@ -8,6 +8,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctButton } from '../button/button';
 import { StrctCheckbox } from '../forms/checkbox';
 import { StrctIcon } from '../icon/icon';
@@ -216,17 +217,19 @@ export interface StrctTransferItem {
   ],
 })
 export class StrctTransfer {
+  private readonly appText = strctLabels('transfer');
+
   /** The full item universe. */
   readonly items = input.required<StrctTransferItem[]>();
   /** Assigned item ids (two-way). */
   readonly assigned = model<string[]>([]);
   /** Localizable strings. */
-  readonly sourceLabel = input('Available');
-  readonly targetLabel = input('Assigned');
-  readonly searchPlaceholder = input('Search');
-  readonly emptyLabel = input('No items');
-  readonly assignLabel = input('Assign selected');
-  readonly unassignLabel = input('Unassign selected');
+  readonly sourceLabel = input(this.appText.sourceLabel ?? 'Available');
+  readonly targetLabel = input(this.appText.targetLabel ?? 'Assigned');
+  readonly searchPlaceholder = input(this.appText.searchPlaceholder ?? 'Search');
+  readonly emptyLabel = input(this.appText.emptyLabel ?? 'No items');
+  readonly assignLabel = input(this.appText.assignLabel ?? 'Assign selected');
+  readonly unassignLabel = input(this.appText.unassignLabel ?? 'Unassign selected');
   /** A move happened (either direction) with the moved ids. */
   readonly moved = output<{ direction: 'assign' | 'unassign'; ids: string[] }>();
 

@@ -6929,6 +6929,7 @@ export const GUIDES: { id: string; label: string; icon: string; items: GuideLink
     { label: 'Theming', path: '/foundations/theming' },
     { label: 'Icons', path: '/foundations/icons' },
     { label: 'Control heights', path: '/foundations/controls' },
+    { label: 'Labels', path: '/foundations/labels' },
     { label: 'Playground', path: '/playground' },
     { label: 'Theme playground', path: '/theme-playground' },
     { label: 'Guidelines', path: '/guidelines' },

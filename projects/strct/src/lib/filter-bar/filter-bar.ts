@@ -11,6 +11,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { StrctSearchbox } from '../searchbox/searchbox';
 
@@ -145,6 +146,8 @@ export interface StrctFilterChip {
   ],
 })
 export class StrctFilterBar {
+  private readonly appText = strctLabels('filterBar');
+
   /** Search text (two-way; forwards to the embedded searchbox). */
   readonly query = model('');
   /** Active filter chips. */
@@ -152,10 +155,10 @@ export class StrctFilterBar {
   /** Result count shown at the end; null hides it. */
   readonly count = input<number | null>(null);
   /** Localizable strings. */
-  readonly placeholder = input('Search');
-  readonly countLabel = input('results');
-  readonly clearLabel = input('Clear filters');
-  readonly removeLabel = input('Remove filter');
+  readonly placeholder = input(this.appText.placeholder ?? 'Search');
+  readonly countLabel = input(this.appText.countLabel ?? 'results');
+  readonly clearLabel = input(this.appText.clearLabel ?? 'Clear filters');
+  readonly removeLabel = input(this.appText.removeLabel ?? 'Remove filter');
   /** Enter pressed in the search field. */
   readonly search = output<string>();
   /** A chip's × was clicked. */

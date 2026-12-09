@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink, UrlTree } from '@angular/router';
 import { StrctIcon } from '../icon/icon';
@@ -280,6 +281,8 @@ export interface StrctProductItem {
   ],
 })
 export class StrctProductSwitcher {
+  private readonly appText = strctLabels('productSwitcher');
+
   /** The products this person may switch to. */
   readonly items = input<readonly StrctProductItem[]>([]);
   /** Entries after a divider — the shared platform, administration. */
@@ -290,7 +293,7 @@ export class StrctProductSwitcher {
    * What the chip is for, after the product's name:
    * "HyperStruct Backup — switch product".
    */
-  readonly switchLabel = input('switch product');
+  readonly switchLabel = input(this.appText.switchLabel ?? 'switch product');
   /**
    * Below this width (px) the chip shows each item's `shortLabel` instead of
    * its label. The full name stays in the accessible name.

@@ -10,6 +10,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, UrlTree } from '@angular/router';
@@ -373,6 +374,8 @@ export interface StrctRailItem {
   ],
 })
 export class StrctRail {
+  private readonly appText = strctLabels('rail');
+
   /** Optional: these entries work with no router at all (href / button rows). */
   private readonly router = inject(Router, { optional: true });
   /** Bumped on every finished navigation, so the active state re-reads. */
@@ -393,13 +396,13 @@ export class StrctRail {
   /** Show the collapse toggle at the foot of the rail. */
   readonly collapsible = input(true, { transform: booleanAttribute });
   /** Accessible label for the nav landmark. */
-  readonly ariaLabel = input('Primary');
+  readonly ariaLabel = input(this.appText.ariaLabel ?? 'Primary');
   /** Accessible label of the foot toggle when the rail is collapsed. */
-  readonly expandAriaLabel = input('Expand navigation');
+  readonly expandAriaLabel = input(this.appText.expandAriaLabel ?? 'Expand navigation');
   /** Accessible label of the foot toggle when the rail is expanded. */
-  readonly collapseAriaLabel = input('Collapse navigation');
+  readonly collapseAriaLabel = input(this.appText.collapseAriaLabel ?? 'Collapse navigation');
   /** Visible text of the foot toggle (expanded state). */
-  readonly collapseText = input('Collapse');
+  readonly collapseText = input(this.appText.collapseText ?? 'Collapse');
   /** Emitted when an item is chosen. */
   readonly select = output<StrctRailItem>();
 

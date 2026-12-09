@@ -6,6 +6,7 @@ import {
   input,
   output,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 
 /** Breadcrumb trail container. Wraps `<strct-breadcrumb-item>` children. */
 @Component({
@@ -38,8 +39,10 @@ import {
   ],
 })
 export class StrctBreadcrumb {
+  private readonly appText = strctLabels('breadcrumb');
+
   /** Accessible label for the navigation region (localizable). */
-  readonly regionLabel = input('Breadcrumb');
+  readonly regionLabel = input(this.appText.regionLabel ?? 'Breadcrumb');
 }
 
 /** One crumb. Mark the final one `current`. */

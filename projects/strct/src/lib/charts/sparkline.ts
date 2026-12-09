@@ -6,6 +6,7 @@ import {
   computed,
   input,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { isVal, segs } from './gaps';
 
 /**
@@ -99,6 +100,8 @@ const STROKE: Record<StrctChartStatus, string> = {
   ],
 })
 export class StrctSparkline {
+  private readonly appText = strctLabels('sparkline');
+
   /** Data array; `null` (or `NaN`) marks a data gap — the line breaks, no interpolation. */
   readonly data = input.required<(number | null)[]>();
   /** Visual status color. */
@@ -110,7 +113,7 @@ export class StrctSparkline {
   /** Height in pixels. */
   readonly height = input(30);
   /** Accessible name for the chart (role="img"). */
-  readonly ariaLabel = input('Sparkline chart');
+  readonly ariaLabel = input(this.appText.ariaLabel ?? 'Sparkline chart');
 
   protected readonly color = computed(() => STROKE[this.status()]);
 

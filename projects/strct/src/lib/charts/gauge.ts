@@ -5,6 +5,7 @@ import {
   computed,
   input,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctChartStatus } from './sparkline';
 import { StrctThresholds } from '../status';
 
@@ -119,6 +120,8 @@ const COLOR: Record<StrctChartStatus, string> = {
   ],
 })
 export class StrctGauge {
+  private readonly appText = strctLabels('gauge');
+
   /** Current value. */
   readonly value = input(0);
   /**
@@ -141,7 +144,7 @@ export class StrctGauge {
   /** Label text. */
   readonly label = input('');
   /** Accessible name for the gauge (role="meter"). */
-  readonly ariaLabel = input('Gauge');
+  readonly ariaLabel = input(this.appText.ariaLabel ?? 'Gauge');
   /** Size variant. */
   readonly size = input(120);
   /** Stroke thickness in pixels. */

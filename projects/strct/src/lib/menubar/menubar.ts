@@ -9,6 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { StrctMenuItem } from '../context-menu/menu';
 import { focusFirstIn, restoreFocus, saveFocusedElement } from '../overlay/focus';
@@ -247,11 +248,13 @@ export interface StrctMenubarItem {
   ],
 })
 export class StrctMenubar {
+  private readonly appText = strctLabels('menubar');
+
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Top-level menus. */
   readonly menus = input.required<StrctMenubarItem[]>();
   /** Accessible name of the bar (localizable). */
-  readonly ariaLabel = input('Application menu');
+  readonly ariaLabel = input(this.appText.ariaLabel ?? 'Application menu');
   /** A menu entry was chosen. */
   readonly picked = output<{ menu: StrctMenubarItem; item: StrctMenuItem }>();
 

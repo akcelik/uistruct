@@ -14,6 +14,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { StrctBadge } from '../badge/badge';
 import { StrctStatus } from '../status';
@@ -96,7 +97,7 @@ export interface StrctCommandItem {
               [value]="query()"
               (input)="onType($event)"
             />
-            <strct-kbd>Esc</strct-kbd>
+            <strct-kbd>{{ escLabel() }}</strct-kbd>
           </div>
           <div class="strct-cmdp__list" role="listbox" [id]="listId">
             @if (loading()) {
@@ -346,6 +347,8 @@ export interface StrctCommandItem {
   ],
 })
 export class StrctCommandPalette {
+  private readonly appText = strctLabels('commandPalette');
+
   private readonly doc = inject(DOCUMENT);
   private readonly inputRef = viewChild<ElementRef<HTMLInputElement>>('input');
 
@@ -356,9 +359,9 @@ export class StrctCommandPalette {
   /** Enable the built-in ⌘/Ctrl-K toggle. */
   readonly hotkey = input(true, { transform: booleanAttribute });
   /** Search input placeholder / dialog name (localizable). */
-  readonly placeholder = input('Type a command or search…');
+  readonly placeholder = input(this.appText.placeholder ?? 'Type a command or search…');
   /** Empty-result message prefix (localizable). */
-  readonly emptyText = input('No matches for');
+  readonly emptyText = input(this.appText.emptyText ?? 'No matches for');
   /** Maximum rendered results. */
   readonly maxResults = input(50);
   /**
@@ -376,7 +379,9 @@ export class StrctCommandPalette {
   /** Show a "searching" row while server results are in flight. */
   readonly loading = input(false, { transform: booleanAttribute });
   /** Localizable text of the loading row. */
-  readonly loadingText = input('Searching…');
+  readonly loadingText = input(this.appText.loadingText ?? 'Searching…');
+  /** Name of the dismiss key as the keyboard prints it — "Échap" in French. */
+  readonly escLabel = input(this.appText.escLabel ?? 'Esc');
   /** Emitted when a command is chosen (Enter or click); the palette closes. */
   readonly picked = output<StrctCommandItem>();
 

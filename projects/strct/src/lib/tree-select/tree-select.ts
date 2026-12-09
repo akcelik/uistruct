@@ -11,6 +11,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctControlSize, strctControlHeight, strctIconSize } from '../control-size';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { StrctIcon } from '../icon/icon';
@@ -178,6 +179,8 @@ import { StrctTree, StrctTreeNodeData } from '../tree/tree';
   ],
 })
 export class StrctTreeSelect implements ControlValueAccessor {
+  private readonly appText = strctLabels('treeSelect');
+
   /**
    * Control size — the shared scale, so this lines up with the buttons and
    * fields beside it. Left unset it follows an enclosing [strctControlSize],
@@ -200,13 +203,13 @@ export class StrctTreeSelect implements ControlValueAccessor {
   /** Root nodes rendered by the embedded `<strct-tree>` (data-driven mode). */
   readonly nodes = input<StrctTreeNodeData[]>([]);
   /** Placeholder text when empty (localizable). */
-  readonly placeholder = input('Select…');
+  readonly placeholder = input(this.appText.placeholder ?? 'Select…');
   /** Show an × that resets the selection. */
   readonly clearable = input(false, { transform: booleanAttribute });
   /** Text shown when `nodes` is empty (localizable). */
-  readonly emptyText = input('No items');
+  readonly emptyText = input(this.appText.emptyText ?? 'No items');
   /** Accessible label of the × clear button (localizable). */
-  readonly clearLabel = input('Clear selection');
+  readonly clearLabel = input(this.appText.clearLabel ?? 'Clear selection');
   /** Static disable; forms' setDisabledState also drives the disabled state. */
   readonly disabled = input(false, { transform: booleanAttribute });
 

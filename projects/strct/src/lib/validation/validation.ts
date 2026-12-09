@@ -6,6 +6,7 @@ import {
   computed,
   input,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { StrctSpinner } from '../spinner/spinner';
 
@@ -120,10 +121,12 @@ export function strctValidationIcon(status: StrctValidationStatus): string {
   ],
 })
 export class StrctCellStatus {
+  private readonly appText = strctLabels('cellStatus');
+
   /** The validation state to render. */
   readonly state = input.required<StrctValidationState>();
   /** Accessible label for the 'checking' spinner (localizable). */
-  readonly loadingLabel = input('Loading');
+  readonly loadingLabel = input(this.appText.loadingLabel ?? 'Loading');
   /**
    * An icon of your own, in place of the one the status carries — "an update
    * is available" is an `arrowUp`, not a tick.

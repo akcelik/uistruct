@@ -13,6 +13,7 @@ import {
   model,
   viewChild,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctOverlay, StrctOverlayPlacement } from '../overlay/overlay';
 import { focusFirstIn, keepTabInside, restoreFocus, saveFocusedElement } from '../overlay/focus';
 
@@ -101,6 +102,8 @@ import { focusFirstIn, keepTabInside, restoreFocus, saveFocusedElement } from '.
   ],
 })
 export class StrctPopover {
+  private readonly appText = strctLabels('popover');
+
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly panelRef = viewChild<ElementRef<HTMLElement>>('panel');
 
@@ -109,7 +112,7 @@ export class StrctPopover {
   /** Panel placement relative to the trigger; edge-flip is automatic. */
   readonly placement = input<StrctOverlayPlacement>('bottom-start');
   /** Accessible name of the popover dialog (localizable). */
-  readonly ariaLabel = input('Details');
+  readonly ariaLabel = input(this.appText.ariaLabel ?? 'Details');
   /**
    * How wide the panel may get (px). The default suits a sentence; an alarm
    * list or a drift table wants 340–360. `--strct-popover-max-w` is the same

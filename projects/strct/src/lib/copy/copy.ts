@@ -8,6 +8,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 
 /**
@@ -107,6 +108,8 @@ import { StrctIcon } from '../icon/icon';
   ],
 })
 export class StrctCopy {
+  private readonly appText = strctLabels('copy');
+
   private readonly destroyRef = inject(DestroyRef);
 
   /** The text written to the clipboard. */
@@ -120,9 +123,9 @@ export class StrctCopy {
    */
   readonly ariaLabel = input('');
   /** Localizable strings. */
-  readonly copyLabel = input('Copy');
-  readonly copiedLabel = input('Copied');
-  readonly failedLabel = input('Copy failed');
+  readonly copyLabel = input(this.appText.copyLabel ?? 'Copy');
+  readonly copiedLabel = input(this.appText.copiedLabel ?? 'Copied');
+  readonly failedLabel = input(this.appText.failedLabel ?? 'Copy failed');
   /** Emitted after a successful copy, with the copied text. */
   readonly copied = output<string>();
 

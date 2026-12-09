@@ -27,6 +27,10 @@ const ROUTES = [
   '/',
   '/foundations/theming',
   '/foundations/icons',
+  // 8.1.0: three panels rendering the same two components under three label
+  // regimes. A provider that changes an aria-label is exactly the kind of
+  // change that can leave a control unnamed.
+  '/foundations/labels',
   '/components/button',
   '/components/line',
   '/components/tree',

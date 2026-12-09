@@ -11,6 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctButton } from '../button/button';
 import { StrctIcon } from '../icon/icon';
 
@@ -275,6 +276,8 @@ const NON_SGR_CSI_RE = /\u001b\[[0-9;]*[A-LN-Za-ln-z]/g;
   ],
 })
 export class StrctLogViewer {
+  private readonly appText = strctLabels('logViewer');
+
   /** Log lines — plain strings or `{ text, level }` objects. */
   readonly lines = input<(string | StrctLogLine)[]>([]);
   /** Viewport height in px. */
@@ -290,12 +293,14 @@ export class StrctLogViewer {
   /** Auto-detect ERROR/WARN/INFO/DEBUG tokens on plain-string lines. */
   readonly autoLevel = input(true, { transform: booleanAttribute });
   /** Localizable strings. */
-  readonly title = input('Logs');
-  readonly followLabel = input('Follow');
-  readonly wrapLabel = input('Wrap');
-  readonly wrapLimitNote = input('Line limit reached — wrapping disabled');
-  readonly linesLabel = input('lines');
-  readonly emptyLabel = input('No log lines.');
+  readonly title = input(this.appText.title ?? 'Logs');
+  readonly followLabel = input(this.appText.followLabel ?? 'Follow');
+  readonly wrapLabel = input(this.appText.wrapLabel ?? 'Wrap');
+  readonly wrapLimitNote = input(
+    this.appText.wrapLimitNote ?? 'Line limit reached — wrapping disabled',
+  );
+  readonly linesLabel = input(this.appText.linesLabel ?? 'lines');
+  readonly emptyLabel = input(this.appText.emptyLabel ?? 'No log lines.');
 
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
   private readonly scrollTop = signal(0);

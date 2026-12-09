@@ -11,6 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { StrctOverlay } from '../overlay/overlay';
 import { focusFirstIn, restoreFocus, saveFocusedElement } from '../overlay/focus';
@@ -294,17 +295,19 @@ const MAX_BADGE = 99;
   ],
 })
 export class StrctNotificationCenter {
+  private readonly appText = strctLabels('notificationCenter');
+
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(StrctToastService);
 
   /** Panel heading and dialog accessible name (localizable). */
-  readonly title = input('Notifications');
+  readonly title = input(this.appText.title ?? 'Notifications');
   /** Header button that clears the whole history (localizable). */
-  readonly clearLabel = input('Clear all');
+  readonly clearLabel = input(this.appText.clearLabel ?? 'Clear all');
   /** Header button that flags every entry as read (localizable). */
-  readonly markAllReadLabel = input('Mark all read');
+  readonly markAllReadLabel = input(this.appText.markAllReadLabel ?? 'Mark all read');
   /** Shown when the history is empty (localizable). */
-  readonly emptyText = input('No notifications');
+  readonly emptyText = input(this.appText.emptyText ?? 'No notifications');
   /** Maximum entries rendered in the panel (the newest ones). */
   readonly maxItems = input(20);
   /**

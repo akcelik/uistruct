@@ -9,6 +9,7 @@ import {
   inject,
   untracked,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { focusFirstIn, keepTabInside, restoreFocus } from '../overlay/focus';
 import { StrctShellService } from './layout';
@@ -110,6 +111,8 @@ import { StrctShellService } from './layout';
   ],
 })
 export class StrctVerticalNav {
+  private readonly appText = strctLabels('verticalNav');
+
   protected readonly shell = inject(StrctShellService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -125,7 +128,7 @@ export class StrctVerticalNav {
    */
   readonly closeButton = input(false, { transform: booleanAttribute });
   /** The close control's accessible name (localisable). */
-  readonly closeLabel = input('Close navigation');
+  readonly closeLabel = input(this.appText.closeLabel ?? 'Close navigation');
   /**
    * Keep Tab inside the open drawer and move focus into it, the way a dialog
    * does. It is only ever on in drawer mode: a sidebar that is part of the

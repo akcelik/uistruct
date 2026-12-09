@@ -31,9 +31,10 @@
  * once the review of 2026-12-08 replaced twelve assertions that could not
  * fail (`expect(fixture.nativeElement).toBeTruthy()`) and thirty-nine that
  * only asked whether a method existed, and gave `strct-input-mask` the specs
- * its published MAC and WWPN masks never had.
+ * its published MAC and WWPN masks never had; 1650 with the nine for text an
+ * app states once, five of which fail on 8.0.0.
  */
-export const SPEC_COUNT = 1641;
+export const SPEC_COUNT = 1650;
 
 /**
  * Gate scripts a workflow runs: every script in `scripts/` except the
@@ -41,6 +42,7 @@ export const SPEC_COUNT = 1641;
  * 30 with the browser gate that drives a menu fly-out with a real pointer;
  * 31 with the one that asks a dialog's own popups to close; 32 with the one
  * that holds the API conventions `docs/api-review.md` codified at 1.0 and
- * nothing had checked since.
+ * nothing had checked since; 37 with the one that holds every label an app
+ * can state once — 327 problems on 8.0.0.
  */
-export const GATE_COUNT = 36;
+export const GATE_COUNT = 37;

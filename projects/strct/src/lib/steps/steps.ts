@@ -10,6 +10,7 @@ import {
   contentChild,
   input,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 
 /** Where one step of a watched process has got to. */
 export type StrctStepPhase =
@@ -492,6 +493,8 @@ export class StrctStepAction {}
   ],
 })
 export class StrctSteps {
+  private readonly appText = strctLabels('steps');
+
   /** The steps, in order. */
   readonly steps = input.required<StrctStepState[]>();
   /**
@@ -529,7 +532,11 @@ export class StrctSteps {
   );
 
   protected readonly actionTpl = contentChild(StrctStepAction, { read: TemplateRef });
-  private readonly L = computed<StrctStepsLabels>(() => ({ ...STEP_LABELS, ...this.labels() }));
+  private readonly L = computed<StrctStepsLabels>(() => ({
+    ...STEP_LABELS,
+    ...this.appText,
+    ...this.labels(),
+  }));
 
   protected stateWord(state: StrctStepPhase): string {
     return this.L()[state];

@@ -39,6 +39,13 @@ jobs:
       # ΔE 0.12 in all six schemes, plus the contrast the token file promises.
       - name: Assert the accent is no verdict
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/colour-roles.mjs
+      # Every string the library renders was already an `@Input()`, so a screen
+      # could restate it — but none of it could be stated once, app-wide. 8.1
+      # routes 240 keys through `provideStrctLabels()`. The next text input
+      # someone writes will be `input('English')` unless this fails: measured
+      # 327 problems on 8.0.0, none here.
+      - name: Assert every label an app can state once
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/labels.mjs
       # A gate that runs nowhere is not a gate, and a measured claim citing
       # one is not measured. 7.26.0 shipped `alert-stack` and 7.27.0
       # `state-ribbon` — 137 checks between them, backing eight claims on the

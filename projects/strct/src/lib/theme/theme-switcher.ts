@@ -5,6 +5,7 @@ import {
   inject,
   input,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { StrctThemeService } from './theme.service';
 
@@ -140,6 +141,8 @@ import { StrctThemeService } from './theme.service';
   ],
 })
 export class StrctThemeSwitcher {
+  private readonly appText = strctLabels('themeSwitcher');
+
   protected readonly theme = inject(StrctThemeService);
 
   /** Labels for the Light / Dark mode buttons (localizable). */
@@ -149,6 +152,6 @@ export class StrctThemeSwitcher {
    * header's foreground would be invisible.
    */
   readonly tone = input<'header' | 'surface'>('header');
-  readonly lightLabel = input('Light');
-  readonly darkLabel = input('Dark');
+  readonly lightLabel = input(this.appText.lightLabel ?? 'Light');
+  readonly darkLabel = input(this.appText.darkLabel ?? 'Dark');
 }

@@ -13,6 +13,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctControlSize, strctControlHeight, strctIconSize } from '../control-size';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { StrctIcon } from '../icon/icon';
@@ -92,7 +93,7 @@ let dpUid = 0;
       <button
         type="button"
         class="strct-dp__icon"
-        aria-label="Open calendar"
+        [attr.aria-label]="openCalendarLabel()"
         [disabled]="isDisabled()"
         (click)="toggle()"
       >
@@ -293,6 +294,8 @@ let dpUid = 0;
   ],
 })
 export class StrctDatepicker implements ControlValueAccessor {
+  private readonly appText = strctLabels('datepicker');
+
   /**
    * Control size — the shared scale, so this lines up with the buttons and
    * fields beside it. Left unset it follows an enclosing [strctControlSize],
@@ -313,7 +316,9 @@ export class StrctDatepicker implements ControlValueAccessor {
   private readonly host = inject(ElementRef<HTMLElement>);
 
   /** Placeholder text when empty. */
-  readonly placeholder = input('Select a date');
+  readonly placeholder = input(this.appText.placeholder ?? 'Select a date');
+  /** Name of the button that opens the calendar — it has no visible text. */
+  readonly openCalendarLabel = input(this.appText.openCalendarLabel ?? 'Open calendar');
   /** Month names, January first (localizable). */
   readonly monthNames = input(MONTHS);
   /** Short weekday column labels, Sunday first (localizable). */
@@ -323,8 +328,8 @@ export class StrctDatepicker implements ControlValueAccessor {
   /** First day of the week: 0 = Sunday, 1 = Monday, … 6 = Saturday. */
   readonly weekStart = input(0);
   /** Accessible labels of the month navigation buttons (localizable). */
-  readonly prevMonthLabel = input('Previous month');
-  readonly nextMonthLabel = input('Next month');
+  readonly prevMonthLabel = input(this.appText.prevMonthLabel ?? 'Previous month');
+  readonly nextMonthLabel = input(this.appText.nextMonthLabel ?? 'Next month');
   protected readonly titleId = `strct-dp-title-${++dpUid}`;
 
   readonly value = signal('');

@@ -12,6 +12,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctButton } from '../button/button';
 import { focusFirstIn, keepTabInside, restoreFocus, saveFocusedElement } from '../overlay/focus';
 
@@ -157,6 +158,8 @@ let tourCounter = 0;
   ],
 })
 export class StrctTour {
+  private readonly appText = strctLabels('tour');
+
   private readonly elementRef = inject(ElementRef<HTMLElement>);
 
   /** Whether the tour is showing (two-way). */
@@ -164,10 +167,10 @@ export class StrctTour {
   /** The steps, in order. */
   readonly steps = input.required<StrctTourStep[]>();
   /** Localizable strings. */
-  readonly nextLabel = input('Next');
-  readonly backLabel = input('Back');
-  readonly skipLabel = input('Skip');
-  readonly doneLabel = input('Done');
+  readonly nextLabel = input(this.appText.nextLabel ?? 'Next');
+  readonly backLabel = input(this.appText.backLabel ?? 'Back');
+  readonly skipLabel = input(this.appText.skipLabel ?? 'Skip');
+  readonly doneLabel = input(this.appText.doneLabel ?? 'Done');
   /** The last step's Done was clicked (Escape / Skip emit `dismissed`). */
   readonly finished = output<void>();
   readonly dismissed = output<void>();

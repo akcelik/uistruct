@@ -11,6 +11,7 @@ import {
   input,
   output,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { NgTemplateOutlet } from '@angular/common';
 import { StrctCode } from '../code/code';
 import { StrctIcon } from '../icon/icon';
@@ -414,6 +415,8 @@ export class StrctMarkdownToken {
   ],
 })
 export class StrctMarkdown {
+  private readonly appText = strctLabels('markdown');
+
   /** The Markdown to read. */
   readonly source = input('');
   /**
@@ -447,7 +450,7 @@ export class StrctMarkdown {
    */
   readonly breaks = input(false, { transform: booleanAttribute });
   /** What a screen reader hears after an external link (localisable). */
-  readonly newTabLabel = input(' (opens in a new tab)');
+  readonly newTabLabel = input(this.appText.newTabLabel ?? ' (opens in a new tab)');
   /**
    * The token templates of the view that nested this one. A list item or a
    * quote is drawn by a nested view, which has no projected content of its

@@ -14,6 +14,7 @@ import {
   input,
   model,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { focusFirstIn, keepTabInside, restoreFocus, saveFocusedElement } from '../overlay/focus';
 import { lockBodyScroll, unlockBodyScroll } from '../overlay/scroll-lock';
@@ -263,6 +264,8 @@ export type StrctDrawerSize = 'sm' | 'md' | 'lg';
   ],
 })
 export class StrctDrawer {
+  private readonly appText = strctLabels('drawer');
+
   private readonly elementRef = inject(ElementRef<HTMLElement>);
   private readonly doc = inject(DOCUMENT);
 
@@ -277,9 +280,9 @@ export class StrctDrawer {
   /** Show the close button and allow backdrop/Esc dismissal. */
   readonly dismissable = input(true, { transform: booleanAttribute });
   /** Accessible name of the dialog when no `title` is set (localizable). */
-  readonly ariaLabel = input('Panel');
+  readonly ariaLabel = input(this.appText.ariaLabel ?? 'Panel');
   /** Accessible label of the X close button (localizable). */
-  readonly closeLabel = input('Close');
+  readonly closeLabel = input(this.appText.closeLabel ?? 'Close');
 
   protected readonly footerDef = contentChild(StrctDrawerFooter);
   protected readonly hasFooter = computed(() => !!this.footerDef());

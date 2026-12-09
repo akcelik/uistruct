@@ -7,6 +7,7 @@ import {
   input,
   model,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 
 type PageToken = number | 'dots';
@@ -115,12 +116,14 @@ type PageToken = number | 'dots';
   ],
 })
 export class StrctPagination {
+  private readonly appText = strctLabels('pagination');
+
   /** Accessible labels (localizable). */
-  readonly prevLabel = input('Previous page');
-  readonly nextLabel = input('Next page');
-  readonly regionLabel = input('Pagination');
+  readonly prevLabel = input(this.appText.prevLabel ?? 'Previous page');
+  readonly nextLabel = input(this.appText.nextLabel ?? 'Next page');
+  readonly regionLabel = input(this.appText.regionLabel ?? 'Pagination');
   /** Label prefix for the numbered page buttons, e.g. "Page 3". */
-  readonly pageLabel = input('Page');
+  readonly pageLabel = input(this.appText.pageLabel ?? 'Page');
 
   /** Total number of items. */
   readonly total = input.required<number>();

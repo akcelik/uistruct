@@ -8,6 +8,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 
 /** Toast visual types. */
@@ -291,10 +292,12 @@ const MAX_VISIBLE_TOASTS = 5;
   ],
 })
 export class StrctToastOutlet {
+  private readonly appText = strctLabels('toastOutlet');
+
   /** Accessible name of the notifications region (localizable). */
-  readonly regionLabel = input('Notifications');
+  readonly regionLabel = input(this.appText.regionLabel ?? 'Notifications');
   /** Accessible label of the dismiss button (localizable). */
-  readonly dismissLabel = input('Dismiss');
+  readonly dismissLabel = input(this.appText.dismissLabel ?? 'Dismiss');
   protected readonly service = inject(StrctToastService);
   protected readonly toasts = computed(() => this.service.toasts().slice(-MAX_VISIBLE_TOASTS));
   protected icon(type: StrctToastType): string {

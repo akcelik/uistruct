@@ -9,6 +9,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctOverlay, StrctOverlayPlacement } from '../overlay/overlay';
 import { restoreFocus, saveFocusedElement } from '../overlay/focus';
 
@@ -141,11 +142,13 @@ export type StrctSignpostPosition = 'top' | 'bottom' | 'left' | 'right';
   ],
 })
 export class StrctSignpost {
+  private readonly appText = strctLabels('signpost');
+
   private readonly host = inject(ElementRef<HTMLElement>);
   /** Popover placement relative to the trigger. */
   readonly position = input<StrctSignpostPosition>('bottom');
   /** Accessible name of the signpost dialog (localizable). */
-  readonly ariaLabel = input('Details');
+  readonly ariaLabel = input(this.appText.ariaLabel ?? 'Details');
   readonly open = signal(false);
 
   /** Where focus was when the popover opened — restored on Escape. */

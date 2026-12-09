@@ -10,6 +10,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { StrctAnnouncer } from '../a11y/announcer';
 import { StrctIcon } from '../icon/icon';
@@ -158,6 +159,8 @@ import { StrctIcon } from '../icon/icon';
   ],
 })
 export class StrctInlineEdit implements ControlValueAccessor {
+  private readonly appText = strctLabels('inlineEdit');
+
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly announcer = inject(StrctAnnouncer);
 
@@ -167,9 +170,9 @@ export class StrctInlineEdit implements ControlValueAccessor {
   private readonly cvaDisabled = signal(false);
   readonly isDisabled = computed(() => this.disabled() || this.cvaDisabled());
   /** Shown (muted) when the value is empty (localizable). */
-  readonly placeholder = input('Empty');
+  readonly placeholder = input(this.appText.placeholder ?? 'Empty');
   /** Accessible label of the pencil edit button and the input (localizable). */
-  readonly editLabel = input('Edit');
+  readonly editLabel = input(this.appText.editLabel ?? 'Edit');
   /** Builds the live-region announcement after a commit (localizable). */
   readonly announcement = input((value: string) =>
     value ? `Changed to ${value}` : 'Value cleared',

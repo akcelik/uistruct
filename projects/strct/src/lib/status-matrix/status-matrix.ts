@@ -11,6 +11,7 @@ import {
   signal,
   ElementRef,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { StrctStatus } from '../status';
 
@@ -497,6 +498,8 @@ const ROLLUP_ID = '__strct_rollup__';
   },
 })
 export class StrctStatusMatrix {
+  private readonly appText = strctLabels('statusMatrix');
+
   /** The checks, in the order they are read. */
   readonly rows = input<StrctMatrixAxis[]>([]);
   /** The subjects they are judged against. */
@@ -514,14 +517,14 @@ export class StrctStatusMatrix {
   /** Caption under the grid. */
   readonly label = input('');
   /** What is said when there is nothing to draw. */
-  readonly emptyText = input('No checks to show.');
+  readonly emptyText = input(this.appText.emptyText ?? 'No checks to show.');
   /**
    * Add a roll-up: `row` puts one along the bottom (the worst state in each
    * column), `col` one at the end (the worst in each row), `both` does both.
    */
   readonly rollup = input<StrctMatrixRollup>('none');
   /** What a roll-up line is called. */
-  readonly rollupLabel = input('Worst');
+  readonly rollupLabel = input(this.appText.rollupLabel ?? 'Worst');
   /**
    * Print each row's code before its label. On by default, and a row with no
    * `code` falls back to its `id`, which is what a catalogue of checks

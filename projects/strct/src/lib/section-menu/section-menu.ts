@@ -9,6 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, UrlTree } from '@angular/router';
@@ -412,6 +413,8 @@ export interface StrctMenuSection {
   ],
 })
 export class StrctSectionMenu {
+  private readonly appText = strctLabels('sectionMenu');
+
   /** Optional: these entries work with no router at all (href / button rows). */
   private readonly router = inject(Router, { optional: true });
   /** Bumped on every finished navigation, so the active state re-reads. */
@@ -439,7 +442,7 @@ export class StrctSectionMenu {
    */
   readonly density = input<'comfortable' | 'compact'>('comfortable');
   /** Accessible label for the nav landmark. */
-  readonly ariaLabel = input('Sections');
+  readonly ariaLabel = input(this.appText.ariaLabel ?? 'Sections');
   /** Emitted when an item is chosen. */
   readonly select = output<StrctMenuLink>();
 

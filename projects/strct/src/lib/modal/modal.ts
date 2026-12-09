@@ -16,6 +16,7 @@ import {
   TemplateRef,
   contentChild,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { NgTemplateOutlet } from '@angular/common';
 import { StrctIcon } from '../icon/icon';
 import { strctDevWarn } from '../util/dev-warn';
@@ -289,6 +290,8 @@ export class StrctModalContent {
   ],
 })
 export class StrctModal {
+  private readonly appText = strctLabels('modal');
+
   private readonly elementRef = inject(ElementRef<HTMLElement>);
   private readonly doc = inject(DOCUMENT);
 
@@ -314,7 +317,7 @@ export class StrctModal {
    */
   readonly chromeless = input(false, { transform: booleanAttribute });
   /** Accessible label of the X close button (localizable). */
-  readonly closeLabel = input('Close');
+  readonly closeLabel = input(this.appText.closeLabel ?? 'Close');
   /**
    * Allow closing via a backdrop click / the Escape key. **Off by default** —
    * a modal closes only through its X button or an explicit action button, so a
