@@ -229,6 +229,15 @@ jobs:
       # constant that happens to fit. 6 of its 9 checks fail on 7.6.0.
       - name: Assert a bar label is centred on its band
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/chart-bands.mjs
+      # BUG-91-01: a y-axis label that carries a unit is one line, on its line,
+      # and the gutter is measured from the widest label rather than fixed at
+      # 42px. Pixels, because the label's width is the browser's to decide and
+      # nothing else can tell wrapping from fitting: 10 of its 27 checks fail on
+      # 8.2.0, and the naive fix — `white-space: nowrap` with the gutter left
+      # fixed — trades the wrap for a label whose box lies across the plot,
+      # which 6 of them catch.
+      - name: Assert a y-axis label with a unit stays on one line
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/chart-axis-units.mjs
       # FR-88-01: a gap in a sparkline paints nothing and a lone reading paints
       # a dot. Pixels, because both come from CSS the specs cannot see:
       # stroke-linecap:butt removes the dot with all 1576 specs still passing,

@@ -9,6 +9,20 @@ stays here until it goes quiet.
 
 _Nothing open._
 
+### Closed on 2026-12-09, and moved to [`archive/`](archive/)
+
+- [**`archive/chart-y-ticks-with-units-wrap.md`**](archive/chart-y-ticks-with-units-wrap.md)
+  — BUG-91-01, filed 2026-12-09 against 7.31.0: every `strct-chart` with a unit in `axisFormat`
+  broke its y-axis labels onto two lines, because the label box was a fixed 34px inside a fixed
+  42px gutter. Shipped in **8.3.0**: the gutter is measured from the widest label the axis actually
+  prints, so the label stays on one line and the plot starts clear of it — `"80.0 GB"` takes it to
+  58px and `"24.0k IOPS"` to 80px, read at two window widths, with every label 0.00px off its
+  gridline. The old 42px is a floor, so a chart whose labels already fitted does not move. The
+  request's own account was off on two details, both in the library's favour: the _middle_ of a
+  two-line label stayed on its gridline (it was the two halves that straddled it, 9px either way),
+  and `"0 B"` was not the only one-line label — any unit of three characters or more wrapped at
+  every value, `"0 IOPS"` included.
+
 ### Closed on 2026-12-08, and moved to [`archive/`](archive/)
 
 - [**`archive/typed-rows-and-number-reads-what-was-meant.md`**](archive/typed-rows-and-number-reads-what-was-meant.md)

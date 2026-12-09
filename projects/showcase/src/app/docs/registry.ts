@@ -4923,6 +4923,20 @@ export const DOCS: DocCategory[] = [
       },
       {
         id: 'line',
+        measured: [
+          {
+            gate: 'chart-axis-units',
+            claim: 'A y-axis label that carries a unit is one line, on its gridline',
+            value: '27 checks at 2 widths; the gutter is read off the widest label',
+            since: '8.3.0',
+          },
+          {
+            gate: 'chart-bands',
+            claim: 'A category label is centred on its own band, within 1px',
+            value: '9 checks at 2 widths',
+            since: '7.6.1',
+          },
+        ],
         title: 'Line & area',
         selector: 'strct-chart',
         importNames: ['StrctChart', 'StrctChartSeries', 'StrctChartThreshold'],
@@ -5023,7 +5037,7 @@ export const DOCS: DocCategory[] = [
             type: 'boolean / number / ((v)=>string)|null',
             default: 'false / 3 / null',
             description:
-              'Persistent y-axis scale labels aligned to the gridlines; axisFormat falls back to valueFormat.',
+              'Persistent y-axis scale labels aligned to the gridlines; `axisFormat` falls back to `valueFormat`. The left gutter is measured from the widest label the axis actually prints, so a label that carries a unit (`"80.0 GB"`) stays on one line and the plot starts clear of it; the gutter never goes below the 42px it was, and never past a third of the chart.',
           },
           {
             name: 'thresholds',
