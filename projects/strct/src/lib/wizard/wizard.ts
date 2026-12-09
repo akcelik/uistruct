@@ -20,6 +20,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctButton } from '../button/button';
 import { strctDevWarn } from '../util/dev-warn';
 
@@ -671,6 +672,8 @@ export function provideStrctWizardDefaults(defaults: StrctWizardDefaults): Provi
   ],
 })
 export class StrctWizard {
+  private readonly appText = strctLabels('wizard');
+
   private readonly defaults = inject(STRCT_WIZARD_DEFAULTS, { optional: true });
   readonly steps = contentChildren(StrctStep);
   protected readonly asideDef = contentChild(StrctWizardAside);
@@ -713,19 +716,19 @@ export class StrctWizard {
    */
   readonly contentHeader = input(true, { transform: booleanAttribute });
   /** Label for the final-step button (default "Finish"). */
-  readonly finishLabel = input('Finish');
+  readonly finishLabel = input(this.appText.finishLabel ?? 'Finish');
   /** Labels for the Back / Next / Cancel buttons (localizable). */
-  readonly backLabel = input('Back');
-  readonly nextLabel = input('Next');
-  readonly cancelLabel = input('Cancel');
+  readonly backLabel = input(this.appText.backLabel ?? 'Back');
+  readonly nextLabel = input(this.appText.nextLabel ?? 'Next');
+  readonly cancelLabel = input(this.appText.cancelLabel ?? 'Cancel');
   /** Busy label while `submitting` (localizable). */
-  readonly submittingLabel = input('Submitting…');
+  readonly submittingLabel = input(this.appText.submittingLabel ?? 'Submitting…');
   /** Counter suffix in the rail: "2/5 {progressLabel}". */
-  readonly progressLabel = input('completed');
+  readonly progressLabel = input(this.appText.progressLabel ?? 'completed');
   /** Accessible name of the vertical step rail. */
-  readonly stepsLabel = input('Steps');
+  readonly stepsLabel = input(this.appText.stepsLabel ?? 'Steps');
   /** The word a skipped step is said with — "Validate, skipped". */
-  readonly skippedLabel = input('skipped');
+  readonly skippedLabel = input(this.appText.skippedLabel ?? 'skipped');
   /** Disable Finish and show a busy label while an async submit is in flight. */
   readonly submitting = input(false, { transform: booleanAttribute });
   /** Show a Cancel button on the left. */

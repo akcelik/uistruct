@@ -11,6 +11,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctControlSize, strctControlHeight, strctIconSize } from '../control-size';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { StrctIcon } from '../icon/icon';
@@ -192,6 +193,8 @@ let selectCounter = 0;
   ],
 })
 export class StrctSelect implements ControlValueAccessor {
+  private readonly appText = strctLabels('select');
+
   /**
    * Control size — the shared scale, so this lines up with the buttons and
    * fields beside it. Left unset it follows an enclosing [strctControlSize],
@@ -215,7 +218,7 @@ export class StrctSelect implements ControlValueAccessor {
   /** Available options (set `disabled: true` on an option to gray it out). */
   readonly options = input<StrctOption[]>([]);
   /** Muted text shown while no value is selected (localizable). */
-  readonly placeholder = input('Select…');
+  readonly placeholder = input(this.appText.placeholder ?? 'Select…');
   /**
    * The control's accessible name, where it is not inside a `strct-field`.
    * ARIA does not let a `combobox` take its name from its content, so a bare
@@ -225,7 +228,7 @@ export class StrctSelect implements ControlValueAccessor {
   /** Accessible name of the listbox (localizable). */
   readonly listLabel = input('');
   /** Text shown when `options` is empty (localizable). */
-  readonly emptyText = input('No options');
+  readonly emptyText = input(this.appText.emptyText ?? 'No options');
   /** Static disable flag (forms also drive it via setDisabledState). */
   readonly disabled = input(false, { transform: booleanAttribute });
   /**

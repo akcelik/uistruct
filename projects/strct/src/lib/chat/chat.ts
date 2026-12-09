@@ -15,6 +15,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctAvatar } from '../avatar/avatar';
 import { StrctIcon } from '../icon/icon';
 
@@ -120,12 +121,14 @@ export class StrctChatAttachment {}
   ],
 })
 export class StrctChatThread {
+  private readonly appText = strctLabels('chatThread');
+
   /** The assistant is composing: shows the typing indicator after the last message. */
   readonly busy = input(false, { transform: booleanAttribute });
   /** The thread's accessible name. */
-  readonly label = input('Conversation');
+  readonly label = input(this.appText.label ?? 'Conversation');
   /** What the typing indicator says to assistive tech. */
-  readonly typingLabel = input('Assistant is typing');
+  readonly typingLabel = input(this.appText.typingLabel ?? 'Assistant is typing');
   /** Keep the latest message in view — unless the reader scrolled up. */
   readonly autoScroll = input(true, { transform: booleanAttribute });
 
@@ -475,12 +478,14 @@ export class StrctChatMessage {
   ],
 })
 export class StrctChatComposer {
+  private readonly appText = strctLabels('chatComposer');
+
   /** The draft (two-way). */
   readonly value = model('');
   /** Placeholder text. */
   readonly placeholder = input('');
   /** The field's accessible name (visually hidden). */
-  readonly label = input('Message');
+  readonly label = input(this.appText.label ?? 'Message');
   /** Disabled while the assistant is busy, say. */
   readonly disabled = input(false, { transform: booleanAttribute });
   /**
@@ -495,13 +500,13 @@ export class StrctChatComposer {
    */
   readonly busy = input(false, { transform: booleanAttribute });
   /** What the Stop button is called. */
-  readonly stopLabel = input('Stop');
+  readonly stopLabel = input(this.appText.stopLabel ?? 'Stop');
   /** The reader asked for the reply to stop. */
   readonly stop = output<void>();
   /** How tall the box grows before it scrolls. */
   readonly maxRows = input(8);
   /** The send button's accessible name. */
-  readonly sendLabel = input('Send');
+  readonly sendLabel = input(this.appText.sendLabel ?? 'Send');
   /** The user sent the draft. */
   readonly send = output<string>();
 

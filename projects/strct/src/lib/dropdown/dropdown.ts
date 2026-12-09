@@ -12,6 +12,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { StrctOverlay } from '../overlay/overlay';
 import { strctDevWarn } from '../util/dev-warn';
@@ -113,6 +114,8 @@ import { strctDevWarn } from '../util/dev-warn';
   ],
 })
 export class StrctDropdown {
+  private readonly appText = strctLabels('dropdown');
+
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Horizontal alignment of the menu. */
   readonly align = input<'start' | 'end'>('start');
@@ -123,7 +126,7 @@ export class StrctDropdown {
    */
   readonly popover = input(false, { transform: booleanAttribute });
   /** Accessible name of the popover dialog (localizable). */
-  readonly popoverLabel = input('Filters');
+  readonly popoverLabel = input(this.appText.popoverLabel ?? 'Filters');
   /**
    * Only with `popover`: the panel's rows are controls in their own right — a
    * theme switcher, a filter — so they keep a real tab stop instead of the

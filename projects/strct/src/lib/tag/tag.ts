@@ -10,6 +10,7 @@ import {
   input,
   output,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { strctCheckHostInputs } from '../util/host-check';
 import { NgTemplateOutlet } from '@angular/common';
 import { StrctIcon } from '../icon/icon';
@@ -192,6 +193,8 @@ export type StrctTagStatus = 'neutral' | 'accent' | 'success' | 'warning' | 'cri
   ],
 })
 export class StrctTag {
+  private readonly appText = strctLabels('tag');
+
   private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
@@ -215,7 +218,7 @@ export class StrctTag {
   /** Hide the remove button (e.g. when the parent control is disabled). */
   readonly disabled = input(false, { transform: booleanAttribute });
   /** Accessible label for the remove button. */
-  readonly removeLabel = input('Remove');
+  readonly removeLabel = input(this.appText.removeLabel ?? 'Remove');
   /**
    * What activating the tag's body does, for assistive tech. The body's own
    * name is its text plus the leading slot — "Connected APP02" — which says

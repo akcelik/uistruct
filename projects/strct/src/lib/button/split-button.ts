@@ -6,6 +6,7 @@ import {
   input,
   output,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import {
   StrctDropdown,
   StrctDropdownDivider,
@@ -157,6 +158,8 @@ import { StrctMenuItem } from '../context-menu/menu';
   ],
 })
 export class StrctSplitButton {
+  private readonly appText = strctLabels('splitButton');
+
   /** Main action label. */
   readonly label = input.required<string>();
   /** Menu entries (StrctMenuItem: id, label, icon?, critical?, disabled?, hint?). */
@@ -168,7 +171,7 @@ export class StrctSplitButton {
   /** Disable both segments. */
   readonly disabled = input(false, { transform: booleanAttribute });
   /** Accessible name of the chevron (localizable). */
-  readonly menuLabel = input('More actions');
+  readonly menuLabel = input(this.appText.menuLabel ?? 'More actions');
   /** The main segment was clicked. */
   readonly action = output<void>();
   /** A menu entry was chosen. */

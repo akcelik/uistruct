@@ -6,6 +6,7 @@ import {
   computed,
   input,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctThresholds } from '../status';
 
 /** Progress bar color variants. `neutral` is the quiet one: queued, idle, unknown. */
@@ -343,6 +344,8 @@ export interface StrctProgressSegment {
   ],
 })
 export class StrctProgress {
+  private readonly appText = strctLabels('progress');
+
   /**
    * Current value, or `null` — the reading is not known.
    *
@@ -354,7 +357,7 @@ export class StrctProgress {
    */
   readonly value = input<number | null>(0);
   /** What an unread bar prints and says. */
-  readonly unreadText = input('Not read');
+  readonly unreadText = input(this.appText.unreadText ?? 'Not read');
   /** Accessible name of the bar (e.g. "CPU usage"). Falls back to "Progress". */
   readonly label = input('');
   /** Visual status color. */

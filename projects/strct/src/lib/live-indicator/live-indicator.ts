@@ -8,6 +8,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctStatus } from '../status';
 import { StrctStatusDot } from '../status-dot/status-dot';
 
@@ -97,6 +98,8 @@ const TONE: Record<StrctLiveState, StrctStatus> = {
   ],
 })
 export class StrctLiveIndicator {
+  private readonly appText = strctLabels('liveIndicator');
+
   /** What the view is doing. */
   readonly state = input<StrctLiveState>('live');
   /** Refresh period in ms — turns "Live" into "Live · updates every 5 s". */
@@ -110,7 +113,11 @@ export class StrctLiveIndicator {
   /** Only a view that is actually receiving data pulses. */
   protected readonly pulsing = computed(() => this.state() === 'live');
 
-  private readonly L = computed<StrctLiveLabels>(() => ({ ...DEFAULT_LABELS, ...this.labels() }));
+  private readonly L = computed<StrctLiveLabels>(() => ({
+    ...DEFAULT_LABELS,
+    ...this.appText,
+    ...this.labels(),
+  }));
 
   /** Re-read every 30 s, so "3 min ago" does not go stale on screen. */
   private readonly now = signal(Date.now());

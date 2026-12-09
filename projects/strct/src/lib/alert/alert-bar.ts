@@ -12,6 +12,7 @@ import {
   linkedSignal,
   output,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctAnnouncer } from '../a11y/announcer';
 import { StrctIcon } from '../icon/icon';
 import { strctCheckHostDisplay } from '../util/host-check';
@@ -317,6 +318,8 @@ function same(a: StrctAlertBarItem, b: StrctAlertBarItem): boolean {
   ],
 })
 export class StrctAlertBar {
+  private readonly appText = strctLabels('alertBar');
+
   private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly announcer = inject(StrctAnnouncer);
 
@@ -359,7 +362,11 @@ export class StrctAlertBar {
   /** The alert now being shown, after a page or a dismissal. */
   readonly shown = output<StrctAlertBarItem>();
 
-  protected readonly L = computed(() => ({ ...STRCT_ALERT_BAR_LABELS, ...this.labels() }));
+  protected readonly L = computed(() => ({
+    ...STRCT_ALERT_BAR_LABELS,
+    ...this.appText,
+    ...this.labels(),
+  }));
 
   /** The lone alert, when there is exactly one: rendered with no chrome. */
   protected readonly one = computed(() => {

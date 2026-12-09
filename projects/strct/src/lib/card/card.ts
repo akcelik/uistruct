@@ -8,6 +8,7 @@ import {
   input,
   model,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { StrctStatus } from '../status';
 
@@ -413,6 +414,8 @@ export class StrctCard {
   ],
 })
 export class StrctCardHeader {
+  private readonly appText = strctLabels('cardHeader');
+
   /** Optional leading icon (StrctIcon set). */
   readonly icon = input('');
   /** Card title. Left empty, the default slot renders as before. */
@@ -428,8 +431,8 @@ export class StrctCardHeader {
   /** Let a long heading wrap instead of ending in an ellipsis. */
   readonly wrap = input(false, { transform: booleanAttribute });
   /** Accessible labels for the collapse toggle (localizable). */
-  readonly collapseLabel = input('Collapse');
-  readonly expandLabel = input('Expand');
+  readonly collapseLabel = input(this.appText.collapseLabel ?? 'Collapse');
+  readonly expandLabel = input(this.appText.expandLabel ?? 'Expand');
 
   protected readonly card = inject(StrctCard, { optional: true });
 

@@ -9,6 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctControlSize, strctControlHeight, strctIconSize } from '../control-size';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { StrctIcon } from '../icon/icon';
@@ -158,6 +159,8 @@ const LEVEL_COLORS = [
   ],
 })
 export class StrctPassword implements ControlValueAccessor {
+  private readonly appText = strctLabels('password');
+
   /**
    * Control size — the shared scale, so this lines up with the buttons and
    * fields beside it. Left unset it follows an enclosing [strctControlSize],
@@ -184,16 +187,16 @@ export class StrctPassword implements ControlValueAccessor {
   /** Localized strength labels, weakest to strongest. */
   readonly strengthLabels = input(['Weak', 'Fair', 'Good', 'Strong']);
   /** aria-label of the reveal toggle when the password is hidden. */
-  readonly showLabel = input('Show password');
+  readonly showLabel = input(this.appText.showLabel ?? 'Show password');
   /** aria-label of the reveal toggle when the password is visible. */
-  readonly hideLabel = input('Hide password');
+  readonly hideLabel = input(this.appText.hideLabel ?? 'Hide password');
   /** Autocomplete hint; the default lets password managers work. */
   readonly autocomplete = input('current-password');
   /**
    * What the field says while Caps Lock is on. Empty draws nothing, for a
    * consumer putting its own words somewhere else from `(capsLock)`.
    */
-  readonly capsLockText = input('Caps Lock is on');
+  readonly capsLockText = input(this.appText.capsLockText ?? 'Caps Lock is on');
   /**
    * Caps Lock went on or off. Nothing is emitted before a key is typed into
    * the field: a browser cannot be asked for the state, only told it by a

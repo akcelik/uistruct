@@ -6,6 +6,7 @@ import {
   computed,
   input,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 
 /**
@@ -417,6 +418,8 @@ import { StrctIcon } from '../icon/icon';
   ],
 })
 export class StrctLogin {
+  private readonly appText = strctLabels('login');
+
   /** Maximum width in pixels. Ignored by `full`, which has no card to bound. */
   readonly maxWidth = input(880);
   /**
@@ -434,7 +437,7 @@ export class StrctLogin {
    */
   readonly bandTone = input<'critical' | 'warning' | 'success' | 'accent' | 'neutral'>('neutral');
   /** What the band is, for a screen reader; its content is the value. */
-  readonly bandLabel = input('Environment');
+  readonly bandLabel = input(this.appText.bandLabel ?? 'Environment');
 
   /** `split` is the old spelling of `layout="split"`. */
   protected readonly mode = computed<'center' | 'split' | 'full'>(() =>

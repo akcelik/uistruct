@@ -11,6 +11,7 @@ import {
   input,
   output,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { strctCheckHostInputs, strctCheckHostDisplay } from '../util/host-check';
 import { StrctIcon } from '../icon/icon';
 
@@ -165,6 +166,8 @@ export class StrctAlertActions {}
   ],
 })
 export class StrctAlert {
+  private readonly appText = strctLabels('alert');
+
   private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
@@ -199,7 +202,7 @@ export class StrctAlert {
    */
   readonly live = input(true, { transform: booleanAttribute });
   /** Accessible label of the dismiss button (localizable). */
-  readonly dismissLabel = input('Dismiss');
+  readonly dismissLabel = input(this.appText.dismissLabel ?? 'Dismiss');
   /**
    * Overrides the icon derived from `type` — a lock for a locked setting, a
    * shield for a security note, when the tone alone does not say what kind of

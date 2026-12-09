@@ -8,6 +8,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctCopy } from '../copy/copy';
 
 /** One row of a computed line diff. */
@@ -373,6 +374,8 @@ export function strctComputeDiff(before: string, after: string): StrctDiffRow[] 
   ],
 })
 export class StrctDiff {
+  private readonly appText = strctLabels('diff');
+
   /** The two texts to compare. */
   readonly before = input.required<string>();
   readonly after = input.required<string>();
@@ -381,13 +384,13 @@ export class StrctDiff {
   /** Context lines kept around changes before collapsing (0 disables collapsing). */
   readonly context = input(3);
   /** Header bits. */
-  readonly title = input('Diff');
+  readonly title = input(this.appText.title ?? 'Diff');
   readonly language = input('');
-  readonly beforeLabel = input('Before');
-  readonly afterLabel = input('After');
+  readonly beforeLabel = input(this.appText.beforeLabel ?? 'Before');
+  readonly afterLabel = input(this.appText.afterLabel ?? 'After');
   readonly copyable = input(true, { transform: booleanAttribute });
-  readonly copyAfterLabel = input('Copy new version');
-  readonly unchangedLabel = input('unchanged lines');
+  readonly copyAfterLabel = input(this.appText.copyAfterLabel ?? 'Copy new version');
+  readonly unchangedLabel = input(this.appText.unchangedLabel ?? 'unchanged lines');
   /** Scroll the body past this height (px); null grows freely. */
   readonly maxHeight = input<number | null>(null);
 

@@ -8,6 +8,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctControlSize, strctControlHeight, strctIconSize } from '../control-size';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import {
@@ -152,6 +153,8 @@ import {
   ],
 })
 export class StrctDatetimePicker implements ControlValueAccessor {
+  private readonly appText = strctLabels('datetimePicker');
+
   /**
    * Control size — the shared scale, so this lines up with the buttons and
    * fields beside it. Left unset it follows an enclosing [strctControlSize],
@@ -170,7 +173,7 @@ export class StrctDatetimePicker implements ControlValueAccessor {
   });
 
   /** Placeholder text of the date input when empty (localizable). */
-  readonly placeholder = input('Select a date');
+  readonly placeholder = input(this.appText.placeholder ?? 'Select a date');
   /** Minute granularity of the minute select (1 = every minute). */
   readonly minuteStep = input(1);
   /** Calendar localization — passed straight through to the embedded datepicker. */
@@ -179,11 +182,11 @@ export class StrctDatetimePicker implements ControlValueAccessor {
   readonly weekdayNamesFull = input(STRCT_DP_DOW_FULL);
   /** First day of the week: 0 = Sunday, 1 = Monday, … 6 = Saturday. */
   readonly weekStart = input(0);
-  readonly prevMonthLabel = input('Previous month');
-  readonly nextMonthLabel = input('Next month');
+  readonly prevMonthLabel = input(this.appText.prevMonthLabel ?? 'Previous month');
+  readonly nextMonthLabel = input(this.appText.nextMonthLabel ?? 'Next month');
   /** Accessible labels of the time selects (localizable). */
-  readonly hourLabel = input('Hour');
-  readonly minuteLabel = input('Minute');
+  readonly hourLabel = input(this.appText.hourLabel ?? 'Hour');
+  readonly minuteLabel = input(this.appText.minuteLabel ?? 'Minute');
   /** Static disable; forms' setDisabledState also drives the disabled state. */
   readonly disabled = input(false, { transform: booleanAttribute });
 

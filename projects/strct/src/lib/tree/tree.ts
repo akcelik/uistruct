@@ -14,6 +14,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon, StrctIconBadge, StrctIconMode, StrctIconStatus } from '../icon/icon';
 import { StrctBadge, StrctBadgeStatus } from '../badge/badge';
 import { StrctSpinner } from '../spinner/spinner';
@@ -1035,6 +1036,8 @@ export class StrctTreeNode {
   ],
 })
 export class StrctTree {
+  private readonly appText = strctLabels('tree');
+
   /** Data-driven node list; when set, projected content is ignored. */
   readonly nodes = input<StrctTreeNodeData[] | null>(null);
   /**
@@ -1077,7 +1080,7 @@ export class StrctTree {
    */
   readonly dropRefused = output<StrctTreeDropRefusal>();
   /** Wording of the row shown under a node whose children are being read (`node.loading`). */
-  readonly loadingLabel = input('Loading…');
+  readonly loadingLabel = input(this.appText.loadingLabel ?? 'Loading…');
   /** What each state is called after a node's label — translate once per tree. */
   readonly stateWords = input<StrctTreeStateWords>(defaultStateWords);
   /**

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, input } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 
 /** Spinner size variants. */
 export type StrctSpinnerSize = 'sm' | 'md' | 'lg';
@@ -103,10 +104,12 @@ export type StrctSpinnerSize = 'sm' | 'md' | 'lg';
   ],
 })
 export class StrctSpinner {
+  private readonly appText = strctLabels('spinner');
+
   /** Size variant. */
   readonly size = input<StrctSpinnerSize>('md');
   /** Accessible label (localizable). */
-  readonly label = input('Loading');
+  readonly label = input(this.appText.label ?? 'Loading');
   /**
    * Visible text beside the ring — "Reading…". It becomes the accessible name
    * too, so the spinner is not announced as "Loading" while it says something

@@ -16,6 +16,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
@@ -184,6 +185,8 @@ export class StrctShellService {
   ],
 })
 export class StrctShell {
+  private readonly appText = strctLabels('shell');
+
   /**
    * Id of the main region. Given one, the shell renders "Skip to main content"
    * as its first focusable element — invisible until focused. Null (the
@@ -191,9 +194,9 @@ export class StrctShell {
    */
   readonly skipLinkTarget = input<string | null>(null);
   /** The link's text (localisable). */
-  readonly skipLinkLabel = input('Skip to main content');
+  readonly skipLinkLabel = input(this.appText.skipLinkLabel ?? 'Skip to main content');
   /** The name of the backdrop that closes the navigation drawer on a phone. */
-  readonly closeNavLabel = input('Close navigation');
+  readonly closeNavLabel = input(this.appText.closeNavLabel ?? 'Close navigation');
   /**
    * Close the drawer when a navigation completes — the subscription every app
    * with a router ends up writing. It needs a `Router`; without one nothing
@@ -586,8 +589,10 @@ export class StrctHeaderAction {
   ],
 })
 export class StrctHeader {
+  private readonly appText = strctLabels('header');
+
   /** Accessible label of the mobile drawer toggle. */
-  readonly drawerToggleAriaLabel = input('Toggle navigation');
+  readonly drawerToggleAriaLabel = input(this.appText.drawerToggleAriaLabel ?? 'Toggle navigation');
   /**
    * A thin line in a product's colour under the header — a colour token or
    * any CSS colour. It is drawn inset, so the header keeps its height and
@@ -602,7 +607,7 @@ export class StrctHeader {
    */
   readonly overflowBreakpoint = input(600);
   /** The "More" trigger's accessible name (localisable). */
-  readonly overflowLabel = input('More');
+  readonly overflowLabel = input(this.appText.overflowLabel ?? 'More');
 
   protected readonly actions = contentChildren(StrctHeaderAction);
   /** Whether the viewport is below `overflowBreakpoint`. */

@@ -14,6 +14,7 @@ import {
   model,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { StrctKbd } from '../kbd/kbd';
 import { focusFirstIn, restoreFocus, saveFocusedElement } from '../overlay/focus';
@@ -254,15 +255,17 @@ function isTyping(event: KeyboardEvent): boolean {
   ],
 })
 export class StrctHotkeysHelp {
+  private readonly appText = strctLabels('hotkeysHelp');
+
   private readonly service = inject(StrctHotkeysService);
   private readonly host = inject(ElementRef<HTMLElement>);
   /** Overlay visibility (two-way; `?` toggles it too). */
   readonly open = model(false);
   /** Localizable strings. */
-  readonly title = input('Keyboard shortcuts');
-  readonly emptyText = input('No shortcuts registered.');
+  readonly title = input(this.appText.title ?? 'Keyboard shortcuts');
+  readonly emptyText = input(this.appText.emptyText ?? 'No shortcuts registered.');
   /** Accessible label of the × close button (localizable). */
-  readonly closeLabel = input('Close');
+  readonly closeLabel = input(this.appText.closeLabel ?? 'Close');
 
   /** Element that had focus before the overlay opened, restored on close. */
   private previousActive: HTMLElement | null = null;

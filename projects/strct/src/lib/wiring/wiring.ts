@@ -16,6 +16,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { StrctStatus } from '../status';
 
@@ -901,6 +902,8 @@ const round = (n: number): number => Math.round(n * 100) / 100;
   ],
 })
 export class StrctWiring {
+  private readonly appText = strctLabels('wiring');
+
   /** The devices, each with its ports. */
   readonly nodes = input<readonly StrctWiringNode[]>([]);
   /** The cables between those devices' ports. */
@@ -910,13 +913,13 @@ export class StrctWiring {
   /** Caption under the map. */
   readonly label = input('');
   /** What is said when there is nothing to draw. */
-  readonly emptyText = input('No wiring to show.');
+  readonly emptyText = input(this.appText.emptyText ?? 'No wiring to show.');
   /**
    * What a port with no drawn link says, unless it sets its own `unlinked`.
    * On a map read from a live protocol this is an unknown, not a fact:
    * `unlinkedText="nothing heard from a switch"` (FR-72-02).
    */
-  readonly unlinkedText = input('not wired');
+  readonly unlinkedText = input(this.appText.unlinkedText ?? 'not wired');
   /**
    * Makes the map one tab stop with the arrow keys inside it, the ports
    * buttons, and the cables clickable. Off by default, so a read-only diagram

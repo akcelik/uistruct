@@ -9,6 +9,7 @@ import {
   signal,
   viewChildren,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
 /** Star rating input. CVA value is the selected count (0–max). */
@@ -89,6 +90,8 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
   ],
 })
 export class StrctRating implements ControlValueAccessor {
+  private readonly appText = strctLabels('rating');
+
   /** Maximum allowed value or top of the value axis. */
   readonly max = input(5);
   /** Size variant. */
@@ -96,7 +99,7 @@ export class StrctRating implements ControlValueAccessor {
   /** Prevent user interaction. Stars stay focusable so AT users can read the value. */
   readonly readonly = input(false, { transform: booleanAttribute });
   /** Accessible name of the radiogroup. */
-  readonly ariaLabel = input('Rating');
+  readonly ariaLabel = input(this.appText.ariaLabel ?? 'Rating');
   /** Accessible label for each star button; receives the star index (1-based) and max. */
   readonly starAriaLabel = input<(star: number, max: number) => string>(
     (star, max) => `${star} of ${max}`,

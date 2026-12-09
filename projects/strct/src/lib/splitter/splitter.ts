@@ -11,6 +11,7 @@ import {
   model,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 
 /**
  * Two resizable panes with a draggable gutter — master/detail layouts where
@@ -124,6 +125,8 @@ import {
   ],
 })
 export class StrctSplitter {
+  private readonly appText = strctLabels('splitter');
+
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Start pane share in percent (two-way). */
   readonly split = model(50);
@@ -145,7 +148,7 @@ export class StrctSplitter {
   /** Stack panes vertically (gutter drags up/down). */
   readonly vertical = input(false, { transform: booleanAttribute });
   /** Accessible name of the separator (localizable). */
-  readonly gutterLabel = input('Resize panes');
+  readonly gutterLabel = input(this.appText.gutterLabel ?? 'Resize panes');
   /**
    * What the separator announces while the pane is collapsed (localizable).
    * A `separator` may not carry `aria-expanded` (axe `aria-allowed-attr`,
@@ -154,7 +157,7 @@ export class StrctSplitter {
    * `.strct-split__pane--collapsed` class, which is what this component
    * styles by.
    */
-  readonly collapsedLabel = input('Collapsed');
+  readonly collapsedLabel = input(this.appText.collapsedLabel ?? 'Collapsed');
   /** Keyboard nudge step in percent. */
   readonly step = input(3);
 

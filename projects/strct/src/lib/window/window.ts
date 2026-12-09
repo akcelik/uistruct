@@ -19,6 +19,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { restoreFocus, saveFocusedElement } from '../overlay/focus';
 
@@ -334,6 +335,8 @@ export class StrctWindowService {
   ],
 })
 export class StrctWindow {
+  private readonly appText = strctLabels('window');
+
   /** Whether the window exists on screen (two-way). */
   readonly open = model(false);
   /** Minimised to the dock (two-way). */
@@ -385,6 +388,7 @@ export class StrctWindow {
   protected readonly titleId = `strct-window-${++windowCounter}`;
   protected readonly L = computed<StrctWindowLabels>(() => ({
     ...WINDOW_LABELS,
+    ...this.appText,
     ...this.labels(),
   }));
 
@@ -764,9 +768,11 @@ export class StrctWindowDockItem {}
   ],
 })
 export class StrctWindowDock {
+  private readonly appText = strctLabels('windowDock');
+
   protected readonly service = inject(StrctWindowService);
   /** The dock's accessible name. */
-  readonly label = input('Minimized windows');
+  readonly label = input(this.appText.label ?? 'Minimized windows');
   /** The name of each chip's close button. */
   readonly closeLabel = input<(heading: string) => string>((heading) => `Close ${heading}`);
   /**

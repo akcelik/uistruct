@@ -13,6 +13,7 @@ import {
   input,
   untracked,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctStatus } from '../status';
 import { StrctStatusDot } from '../status-dot/status-dot';
 import { StrctAnnouncer } from '../a11y/announcer';
@@ -204,6 +205,8 @@ const TONE_VAR: Record<StrctStatus, string | null> = {
   ],
 })
 export class StrctStateRibbon {
+  private readonly appText = strctLabels('stateRibbon');
+
   private readonly shell = inject(StrctShellService, { optional: true });
   private readonly announcer = inject(StrctAnnouncer);
   private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -225,7 +228,7 @@ export class StrctStateRibbon {
    */
   readonly align = input<StrctStateRibbonAlign>('content');
   /** The group's accessible name (localisable). */
-  readonly label = input('System state');
+  readonly label = input(this.appText.label ?? 'System state');
   /** Announce a change of state or tone politely. */
   readonly announce = input(true, { transform: booleanAttribute });
 

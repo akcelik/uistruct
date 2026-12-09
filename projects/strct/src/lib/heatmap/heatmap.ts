@@ -10,6 +10,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctChartStatus } from '../charts/sparkline';
 import { StrctThresholds } from '../status';
 
@@ -190,6 +191,8 @@ function uniqueOrder(values: string[]): string[] {
   ],
 })
 export class StrctHeatmap {
+  private readonly appText = strctLabels('heatmap');
+
   /** Density values; a missing row × col intersection renders as an empty cell. */
   readonly data = input<StrctHeatmapCell[]>([]);
   /** Explicit row order (top → bottom). Absent: first-seen order in `data`. */
@@ -225,9 +228,9 @@ export class StrctHeatmap {
   /** Base color of the intensity ramp. */
   readonly status = input<StrctChartStatus>('accent');
   /** Shown when there is no data (localizable). */
-  readonly emptyText = input('No data');
+  readonly emptyText = input(this.appText.emptyText ?? 'No data');
   /** Accessible name of the chart, leading the role="img" summary (localizable). */
-  readonly ariaLabel = input('Heatmap');
+  readonly ariaLabel = input(this.appText.ariaLabel ?? 'Heatmap');
   /**
    * Factory for the role="img" aria summary (localizable); receives the
    * computed facts. When null, a default English summary is generated.

@@ -13,6 +13,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctControlSize, strctControlHeight, strctIconSize } from '../control-size';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { StrctIcon } from '../icon/icon';
@@ -381,6 +382,8 @@ export class StrctCascadeColumn {
   ],
 })
 export class StrctCascadeSelect extends StrctCascadeHost implements ControlValueAccessor {
+  private readonly appText = strctLabels('cascadeSelect');
+
   /**
    * Control size — the shared scale, so this lines up with the buttons and
    * fields beside it. Left unset it follows an enclosing [strctControlSize],
@@ -403,7 +406,7 @@ export class StrctCascadeSelect extends StrctCascadeHost implements ControlValue
   /** Available options. */
   readonly options = input<StrctCascadeOption[]>([]);
   /** Placeholder text when empty (localizable). */
-  readonly placeholder = input('Select…');
+  readonly placeholder = input(this.appText.placeholder ?? 'Select…');
   /** Static disable; forms' setDisabledState also drives the disabled state. */
   readonly disabled = input(false, { transform: booleanAttribute });
   /**

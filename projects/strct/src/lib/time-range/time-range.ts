@@ -11,6 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctButton } from '../button/button';
 import { StrctDropdown, StrctDropdownTrigger } from '../dropdown/dropdown';
 import { StrctIcon } from '../icon/icon';
@@ -205,6 +206,8 @@ export const STRCT_TIME_RANGE_PRESETS: StrctTimeRangePreset[] = [
   ],
 })
 export class StrctTimeRangePicker {
+  private readonly appText = strctLabels('timeRangePicker');
+
   /** The selected window, two-way. Null until the user (or you) picks one. */
   readonly range = model<StrctTimeRange | null>(null);
   /** Quick ranges shown in the left column. */
@@ -214,14 +217,14 @@ export class StrctTimeRangePicker {
   /** Trigger size — match it to the toolbar's buttons (sm strips). */
   readonly size = input<'sm' | 'md'>('md');
   /** Localizable strings. */
-  readonly dialogLabel = input('Time range');
-  readonly quickLabel = input('Quick ranges');
-  readonly absoluteLabel = input('Absolute range');
-  readonly fromLabel = input('From');
-  readonly toLabel = input('To');
-  readonly applyLabel = input('Apply');
+  readonly dialogLabel = input(this.appText.dialogLabel ?? 'Time range');
+  readonly quickLabel = input(this.appText.quickLabel ?? 'Quick ranges');
+  readonly absoluteLabel = input(this.appText.absoluteLabel ?? 'Absolute range');
+  readonly fromLabel = input(this.appText.fromLabel ?? 'From');
+  readonly toLabel = input(this.appText.toLabel ?? 'To');
+  readonly applyLabel = input(this.appText.applyLabel ?? 'Apply');
   readonly invalidLabel = input('"From" must be before "To".');
-  readonly placeholderLabel = input('Select time range');
+  readonly placeholderLabel = input(this.appText.placeholderLabel ?? 'Select time range');
   /** Fires on every commit (preset pick or absolute apply). */
   readonly applied = output<StrctTimeRange>();
 

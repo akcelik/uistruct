@@ -10,6 +10,7 @@ import {
   inject,
   input,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 
 /** Column definition for the table. */
 export interface StrctColumn {
@@ -292,6 +293,8 @@ export class StrctCellDef<T = any> {
   ],
 })
 export class StrctTable<T extends object = object> {
+  private readonly appText = strctLabels('table');
+
   /** Column definitions. */
   readonly columns = input.required<StrctColumn[]>();
   /** Data rows. Their type reaches the cell templates through `strctCellOf`. */
@@ -305,11 +308,11 @@ export class StrctTable<T extends object = object> {
   /** Highlight rows on hover. */
   readonly hover = input(false, { transform: booleanAttribute });
   /** Message shown when there are no rows. */
-  readonly emptyText = input('No data');
+  readonly emptyText = input(this.appText.emptyText ?? 'No data');
   /** Show skeleton rows while data is loading. */
   readonly loading = input(false, { transform: booleanAttribute });
   /** Accessible label for the scrollable region (localizable). */
-  readonly label = input('Table');
+  readonly label = input(this.appText.label ?? 'Table');
 
   private readonly cellDefs = contentChildren(StrctCellDef);
   private readonly cellMap = computed(() => {

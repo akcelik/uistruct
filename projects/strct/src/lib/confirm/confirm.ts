@@ -10,6 +10,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctButton } from '../button/button';
 import { StrctModal } from '../modal/modal';
 
@@ -124,12 +125,14 @@ export class StrctConfirmService {
   ],
 })
 export class StrctConfirmOutlet {
+  private readonly appText = strctLabels('confirmOutlet');
+
   /** Default confirm button label (localizable). */
-  readonly confirmLabel = input('Confirm');
+  readonly confirmLabel = input(this.appText.confirmLabel ?? 'Confirm');
   /** Default cancel button label (localizable). */
-  readonly cancelLabel = input('Cancel');
+  readonly cancelLabel = input(this.appText.cancelLabel ?? 'Cancel');
   /** Accessible label of the X close button (localizable). */
-  readonly closeLabel = input('Close');
+  readonly closeLabel = input(this.appText.closeLabel ?? 'Close');
 
   protected readonly service = inject(StrctConfirmService);
   protected readonly req = computed(() => this.service.active());

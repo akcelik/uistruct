@@ -10,6 +10,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctControlSize, strctControlHeight, strctIconSize } from '../control-size';
 import {
   AbstractControl,
@@ -145,6 +146,8 @@ import { STRCT_CONTROL_INVALID } from '../forms/control-invalid';
   ],
 })
 export class StrctNumber implements ControlValueAccessor, Validator {
+  private readonly appText = strctLabels('number');
+
   /**
    * Control size — the shared scale, so this lines up with the buttons and
    * fields beside it. Left unset it follows an enclosing [strctControlSize],
@@ -176,9 +179,9 @@ export class StrctNumber implements ControlValueAccessor, Validator {
    */
   readonly ariaLabel = input('');
   /** Accessible label of the + button (localizable). */
-  readonly incrementLabel = input('Increment');
+  readonly incrementLabel = input(this.appText.incrementLabel ?? 'Increment');
   /** Accessible label of the − button (localizable). */
-  readonly decrementLabel = input('Decrement');
+  readonly decrementLabel = input(this.appText.decrementLabel ?? 'Decrement');
   /** Static disable; forms' setDisabledState also drives the disabled state. */
   readonly disabled = input(false, { transform: booleanAttribute });
 

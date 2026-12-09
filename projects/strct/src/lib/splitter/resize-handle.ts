@@ -9,6 +9,7 @@ import {
   model,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 
 /**
  * The splitter's gutter, for layouts the splitter does not own — a shell grid,
@@ -45,6 +46,8 @@ import {
   },
 })
 export class StrctResizeHandle {
+  private readonly appText = strctLabels('resizeHandle');
+
   /** Which axis the handle resizes along: `'x'` (default) or `'y'`. */
   readonly axis = input<'x' | 'y'>('x', { alias: 'strctResizeHandle' });
   /** The size being dragged, in px (two-way). */
@@ -59,7 +62,7 @@ export class StrctResizeHandle {
   /** Whether it is collapsed (two-way). */
   readonly collapsed = model(false);
   /** What the handle announces while collapsed (localizable). */
-  readonly collapsedLabel = input('Collapsed');
+  readonly collapsedLabel = input(this.appText.collapsedLabel ?? 'Collapsed');
   /**
    * Which side of the handle the sized pane is on. `'before'` (default) grows
    * the pane as the pointer moves toward the inline/block end.

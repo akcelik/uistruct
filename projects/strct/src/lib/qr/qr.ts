@@ -5,6 +5,7 @@ import {
   computed,
   input,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctQrEcc, strctQrMatrix } from './encoder';
 
 /**
@@ -66,12 +67,14 @@ import { StrctQrEcc, strctQrMatrix } from './encoder';
   ],
 })
 export class StrctQr {
+  private readonly appText = strctLabels('qr');
+
   /** What the code carries — an `otpauth://` URI, a URL, any text. */
   readonly value = input.required<string>();
   /** Rendered size in px (the code is square). */
   readonly size = input(176);
   /** The code's accessible name. */
-  readonly label = input('QR code');
+  readonly label = input(this.appText.label ?? 'QR code');
   /** How much of the code a scanner may lose and still read it. */
   readonly errorCorrection = input<StrctQrEcc>('M');
   /** The quiet zone, in modules. Four is what the spec asks for. */

@@ -9,6 +9,7 @@ import {
   input,
   output,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
 import { FOCUSABLE_SELECTOR } from '../overlay/focus';
 
@@ -179,10 +180,12 @@ function isTextEntry(el: HTMLElement | null): boolean {
   ],
 })
 export class StrctToolbar {
+  private readonly appText = strctLabels('toolbar');
+
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Accessible name of the toolbar (localizable). */
-  readonly ariaLabel = input('Toolbar');
+  readonly ariaLabel = input(this.appText.ariaLabel ?? 'Toolbar');
   /** Roving axis: horizontal bars use Left/Right, vertical use Up/Down. */
   readonly orientation = input<'horizontal' | 'vertical'>('horizontal');
   /** Number of selected rows/items; > 0 shows the selection chip + clear ×. */
@@ -192,7 +195,7 @@ export class StrctToolbar {
   /** Builds the selection-chip label from the count (localizable). */
   readonly selectionLabel = input((n: number) => `${n} selected`);
   /** Accessible label of the × clear-selection button (localizable). */
-  readonly clearLabel = input('Clear selection');
+  readonly clearLabel = input(this.appText.clearLabel ?? 'Clear selection');
   /** The × was pressed — clear your selection state. */
   readonly cleared = output<void>();
 

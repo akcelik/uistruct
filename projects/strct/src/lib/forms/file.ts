@@ -7,6 +7,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { StrctIcon } from '../icon/icon';
 
@@ -38,7 +39,7 @@ import { StrctIcon } from '../icon/icon';
     >
       <strct-icon name="upload" [size]="20" />
       <div class="strct-file__prompt">
-        <strong>{{ dropLabel() }}</strong> or
+        <strong>{{ dropLabel() }}</strong> {{ orLabel() }}
         <span class="strct-file__browse">{{ browseLabel() }}</span>
       </div>
       <input
@@ -171,6 +172,8 @@ import { StrctIcon } from '../icon/icon';
   ],
 })
 export class StrctFile implements ControlValueAccessor {
+  private readonly appText = strctLabels('file');
+
   /** Multiple. */
   readonly multiple = input(false, { transform: booleanAttribute });
   /** Accept. */
@@ -178,11 +181,16 @@ export class StrctFile implements ControlValueAccessor {
   /** Static disable flag. */
   readonly disabled = input(false, { transform: booleanAttribute });
   /** Localized prompt text above the "browse" link. */
-  readonly dropLabel = input('Drag files here');
+  readonly dropLabel = input(this.appText.dropLabel ?? 'Drag files here');
   /** Localized text of the "browse" link. */
-  readonly browseLabel = input('browse');
+  readonly browseLabel = input(this.appText.browseLabel ?? 'browse');
+  /**
+   * The word between the two labels above — "Drag files here **or** browse".
+   * A conjunction is not punctuation: it is "veya" in Turkish, "ou" in French.
+   */
+  readonly orLabel = input(this.appText.orLabel ?? 'or');
   /** aria-label of the per-file remove button. */
-  readonly removeLabel = input('Remove');
+  readonly removeLabel = input(this.appText.removeLabel ?? 'Remove');
 
   readonly files = signal<File[]>([]);
   readonly dragging = signal(false);

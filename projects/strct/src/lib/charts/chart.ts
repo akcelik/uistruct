@@ -16,6 +16,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { strctLabels } from '../labels/labels';
 import { StrctChartStatus } from './sparkline';
 import { isVal, segs } from './gaps';
 
@@ -1134,6 +1135,8 @@ interface SeriesRender {
   ],
 })
 export class StrctChart {
+  private readonly appText = strctLabels('chart');
+
   /** Single-series data (or use `series`). `null` / `NaN` marks a gap — the line breaks. */
   readonly data = input<(number | null)[]>([]);
   /** Multiple series; when set it takes precedence over `data`. */
@@ -1194,7 +1197,7 @@ export class StrctChart {
    */
   readonly emphasis = input<StrctChartEmphasis[]>([]);
   /** Row label for a stacked column's total in the tooltip (localizable). */
-  readonly totalLabel = input('Total');
+  readonly totalLabel = input(this.appText.totalLabel ?? 'Total');
   /**
    * A column can be chosen. Click, Enter or Space picks the one under the
    * pointer or the focus; picking it again, or Escape, clears the choice.
@@ -1209,9 +1212,9 @@ export class StrctChart {
    */
   readonly selectedIndex = model<number | null>(null);
   /** Word a screen reader hears for the chosen column (localizable). */
-  readonly selectedLabel = input('selected');
+  readonly selectedLabel = input(this.appText.selectedLabel ?? 'selected');
   /** Text shown when there is no data. */
-  readonly emptyText = input<string>('No data');
+  readonly emptyText = input<string>(this.appText.emptyText ?? 'No data');
   /** Formatter for the live-mode "Xs ago" tooltip line (receives seconds). */
   readonly agoFormat = input<((seconds: number) => string) | null>(null);
   /**
@@ -1248,11 +1251,11 @@ export class StrctChart {
    */
   readonly times = input<(number | Date)[] | null>(null);
   /** Tooltip text for a gap (null) point. */
-  readonly gapText = input('no data');
+  readonly gapText = input(this.appText.gapText ?? 'no data');
   /** Accessible label of the reset-zoom chip (localizable). */
-  readonly resetLabel = input('Reset zoom');
+  readonly resetLabel = input(this.appText.resetLabel ?? 'Reset zoom');
   /** Live-mode tooltip text for the most recent point (localizable). */
-  readonly nowLabel = input('now');
+  readonly nowLabel = input(this.appText.nowLabel ?? 'now');
   /**
    * Factory for the role="img" aria summary (localizable); receives the
    * computed facts. When null, a default English summary is generated.
