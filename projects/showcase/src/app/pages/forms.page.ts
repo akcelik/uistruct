@@ -964,6 +964,36 @@ import { DemoBlock, PageHeader } from '../ui/demo';
     </app-demo>
 
     <app-demo
+      anchor="number-text"
+      heading="Number — what the text means"
+      description="BUG-89-02. One grammar for typed text: an optional −, digits, and at most one separator (. or ,) with no more fraction digits than step has. No grouping, no exponent, no 0x, no inner spaces. So the first field — a disk size that steps by whole gigabytes — refuses 2.048 instead of quietly holding two gigabytes where the operator meant two thousand and forty-eight, and the second takes either separator because it steps by thousandths. Text the field will not take holds NaN, never the last value and never empty: an empty field is a valid answer in many forms, and unreadable text must not be saved as one. The error comes through NG_VALIDATORS as { parse: { text } }, and blur keeps the rejected text on screen so the operator can see what was not taken."
+      code='<strct-number [min]="1" [max]="65536" [step]="1" [(ngModel)]="sizeGb" />'
+    >
+      <div class="field">
+        <strct-number
+          [min]="1"
+          [max]="65536"
+          [step]="1"
+          ariaLabel="Shared disk size in GB"
+          [ngModel]="sizeGb()"
+          (ngModelChange)="sizeGb.set($event)"
+        />
+        <span class="echo">size: {{ held(sizeGb()) }} · steps by 1 GB</span>
+      </div>
+      <div class="field">
+        <strct-number
+          [min]="0"
+          [max]="10"
+          [step]="0.001"
+          ariaLabel="Share of the host"
+          [ngModel]="share()"
+          (ngModelChange)="share.set($event)"
+        />
+        <span class="echo">share: {{ held(share()) }} · steps by 0.001</span>
+      </div>
+    </app-demo>
+
+    <app-demo
       anchor="datetime-picker"
       heading="Datetime picker"
       description="Date + time in one control: the calendar popover plus hour/minute selects under a shared field skin. minuteStep sets the minute granularity; the value is an ISO local datetime string."
@@ -1217,6 +1247,11 @@ export class FormsPage {
   // A catalogue that once allowed 100 now caps at 64. The field shows 100 and
   // marks itself invalid; it does not quietly become 64 (BUG-88-02).
   protected readonly storedVcpus = signal<number | null>(100);
+  protected readonly sizeGb = signal<number | null>(2048);
+  protected readonly share = signal<number | null>(1.5);
+  /** What the form holds — and "NaN" is a thing it can hold (BUG-89-02). */
+  protected readonly held = (v: number | null) =>
+    v === null ? '— (empty)' : Number.isNaN(v) ? 'NaN (not a number)' : String(v);
   protected readonly vcpus = signal<number | null>(4);
   protected readonly maintStart = signal('');
   protected readonly tsHost = signal<string | null>(null);

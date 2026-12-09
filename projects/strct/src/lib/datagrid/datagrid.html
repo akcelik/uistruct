@@ -548,7 +548,7 @@
                             class="strct-dg__editselect"
                             [options]="editorOptionsFor(row, col)"
                             [listLabel]="L().editCell + ': ' + col.label"
-                            [ngModel]="row[col.key]"
+                            [ngModel]="cellOf(row, col.key)"
                             (ngModelChange)="commitValue(row, col, $event)"
                             (keydown.escape)="cancelEdit($event)"
                             (click)="$event.stopPropagation()"
@@ -561,7 +561,7 @@
                             [min]="col.editorMin ?? null"
                             [max]="col.editorMax ?? null"
                             [step]="col.editorStep ?? 1"
-                            [ngModel]="row[col.key]"
+                            [ngModel]="cellOf(row, col.key)"
                             (ngModelChange)="editDraft.set($event)"
                             (keydown.enter)="commitDraft(row, col, $event)"
                             (keydown.escape)="cancelEdit($event)"
@@ -573,7 +573,7 @@
                           <input
                             class="strct-dg__editinput"
                             type="text"
-                            [value]="row[col.key] ?? ''"
+                            [value]="cellOf(row, col.key) ?? ''"
                             [attr.aria-label]="L().editCell + ': ' + col.label"
                             (keydown.enter)="commitEdit(row, col, $event)"
                             (keydown.escape)="cancelEdit($event)"
@@ -588,7 +588,7 @@
                         [ngTemplateOutletContext]="{
                           $implicit: row,
                           row,
-                          value: row[col.key],
+                          value: cellOf(row, col.key),
                           column: col,
                         }"
                       />
@@ -598,8 +598,10 @@
                       }}</span>
                     } @else {
                       {{ displayValue(row, col) }}
-                      @if (col.descriptionKey && row[col.descriptionKey]) {
-                        <span class="strct-dg__celldesc">{{ row[col.descriptionKey] }}</span>
+                      @if (col.descriptionKey && cellOf(row, col.descriptionKey)) {
+                        <span class="strct-dg__celldesc">{{
+                          cellOf(row, col.descriptionKey)
+                        }}</span>
                       }
                     }
                     <!-- The affordance a mouse never needed: a cell that
@@ -715,7 +717,7 @@
         <span class="strct-dg__pane-title">
           <ng-content select="[strctDetailPaneTitle]" />
           @if (!paneTitleDef()) {
-            {{ activeRow()![columns()[0].key] }}
+            {{ cellOf(activeRow()!, columns()[0].key) }}
           }
         </span>
         <span class="strct-dg__pane-meta">
@@ -736,7 +738,7 @@
       <div class="strct-dg__pane-body">
         <ng-container
           [ngTemplateOutlet]="detailDef()!.template"
-          [ngTemplateOutletContext]="{ $implicit: activeRow(), row: activeRow() }"
+          [ngTemplateOutletContext]="{ $implicit: activeRow()!, row: activeRow()! }"
         />
       </div>
     </aside>

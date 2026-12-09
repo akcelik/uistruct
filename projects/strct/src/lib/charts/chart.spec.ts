@@ -1,5 +1,9 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { StrctChart, StrctChartSummaryInfo } from './chart';
+
+/** The label line box the component nudges by; mirrored here on purpose, so a
+ *  change to it has to be made twice and noticed once. */
+const THR_LABEL_H_SPEC = 16;
 
 function build(inputs: Record<string, unknown>) {
   const fixture = TestBed.createComponent(StrctChart);
@@ -598,5 +602,717 @@ describe('StrctChart', () => {
     expect(s).toContain('<svg');
     expect(s).toContain('xmlns');
     expect(s).not.toContain('class=');
+  });
+});
+
+/**
+ * BUG-90-06. The crosshair is placed by `hoverX`, which used `xOf` — the
+ * line's own spread, from the plot's left edge to its right. A bar chart's
+ * columns sit at band centres, half a slot in from each edge, which is why
+ * `labelX` already picks `bandOf`. So the crosshair from `activeIndex`, or
+ * from the arrow keys, landed half a slot left of the first column and half a
+ * slot right of the last, and was on target only in the middle.
+ */
+describe('StrctChart — the crosshair on a bar chart', () => {
+  const centres = (el: HTMLElement): number[] =>
+    [...el.querySelectorAll('.strct-chart__bar')].map(
+      (b) => parseFloat(b.getAttribute('x')!) + parseFloat(b.getAttribute('width')!) / 2,
+    );
+
+  it('stands on the column at every index, the ends included', () => {
+    const data = [12, 40, 23, 35, 18, 44, 27, 31, 20, 38, 25, 42];
+    const drift: number[] = [];
+    for (let i = 0; i < data.length; i++) {
+      const el = build({
+        type: 'bar',
+        data,
+        labels: data.map((_, k) => `c${k}`),
+        width: 880,
+        min: 0,
+        max: 50,
+        activeIndex: i,
+      });
+      // On a bar chart the hover mark is the slot-wide lift (FR-90-02); it is
+      // placed by the same `hoverX` the hairline used, so this still measures
+      // the placement BUG-90-06 was about.
+      const band = el.querySelector('.strct-chart__lift')!;
+      const x = parseFloat(band.getAttribute('x')!) + parseFloat(band.getAttribute('width')!) / 2;
+      drift.push(Math.abs(x - centres(el)[i]));
+    }
+    // Every index, not just the middle one — a single index cannot tell a
+    // placement from a constant that happens to line up.
+    expect(Math.max(...drift)).toBeLessThan(0.5);
+  });
+
+  it('anchors the tooltip on the column too', () => {
+    const el = build({
+      type: 'bar',
+      data: [12, 40, 23],
+      labels: ['a', 'b', 'c'],
+      width: 880,
+      min: 0,
+      max: 50,
+      activeIndex: 0,
+    });
+    const tip = el.querySelector<HTMLElement>('.strct-chart__tip')!;
+    expect(Math.abs(parseFloat(tip.style.left) - centres(el)[0])).toBeLessThan(0.5);
+  });
+});
+
+/**
+ * FR-90-05. The automatic y domain was computed from the visible values
+ * alone, so a threshold above the tallest column was drawn outside the plot.
+ * On a capacity card that is the usual case, not the edge one: the stranded VM
+ * is *larger* than any member's free memory, which is exactly why it is
+ * stranded — and that comparison is the whole picture.
+ */
+describe('StrctChart — a threshold stays in the picture', () => {
+  const yOfThreshold = (el: HTMLElement): number =>
+    parseFloat(el.querySelector('.strct-chart__threshold')!.getAttribute('y1')!);
+  const topOfPlot = (el: HTMLElement): number =>
+    Math.min(
+      ...[...el.querySelectorAll('.strct-chart__grid')].map((g) =>
+        parseFloat(g.getAttribute('y1')!),
+      ),
+    );
+  const capacity = {
+    type: 'bar',
+    data: [42, 38, 31],
+    labels: ['a', 'b', 'c'],
+    width: 880,
+    height: 240,
+    thresholds: [{ value: 64, label: '64 GB', status: 'critical' }],
+  };
+
+  it('includes threshold values in the automatic domain, so the gap is visible', () => {
+    const el = build(capacity);
+    const y = yOfThreshold(el);
+    const barTops = [...el.querySelectorAll('.strct-chart__bar')].map((b) =>
+      parseFloat(b.getAttribute('y')!),
+    );
+
+    // Above every column — 64 is above every value — and standing clear of the
+    // plot's top edge rather than pinned to it, which is what says "64, and
+    // the roomiest member has 42".
+    expect(y).toBeLessThan(Math.min(...barTops));
+    expect(y).toBeGreaterThan(topOfPlot(el));
+    // The arithmetic the picture rests on: 42 of a 64-and-a-tenth-headroom
+    // scale leaves the tallest column around a third of the plot below the
+    // line. Left out of the domain, yOf clamped the line to the top edge and
+    // the tallest column sat flush against it.
+    const plotH = 240 - 14 - topOfPlot(el) + topOfPlot(el);
+    expect(Math.min(...barTops) - y).toBeGreaterThan(plotH * 0.2);
+  });
+
+  it('lets an explicit max win — the line pins to the top edge, as asked', () => {
+    const open = yOfThreshold(build(capacity));
+    const capped = yOfThreshold(build({ ...capacity, max: 50 }));
+
+    // An app that states its own scale gets it: 64 is off the top of 0–50, so
+    // the line clamps to the plot's edge instead of stretching the scale.
+    expect(capped).toBe(topOfPlot(build({ ...capacity, max: 50 })));
+    expect(capped).toBeLessThan(open);
+  });
+
+  it('keeps two close labels apart while the lines stay on their values', () => {
+    // The card's own case: two stranded VMs whose sizes are 2 GB apart. The
+    // labels are the VM names, which is how a reader knows which VM is
+    // stranded, so a label drawn over another is a label lost.
+    const el = build({
+      ...capacity,
+      thresholds: [
+        { value: 64, label: 'sql-prd-01', status: 'critical' },
+        { value: 62, label: 'erp-app-01', status: 'critical' },
+      ],
+    });
+    const lineY = [...el.querySelectorAll('.strct-chart__threshold')].map((l) =>
+      parseFloat(l.getAttribute('y1')!),
+    );
+    const labelY = [...el.querySelectorAll<HTMLElement>('.strct-chart__thr')].map((d) =>
+      parseFloat(d.style.top),
+    );
+
+    // 64 and 62 of a ~70 scale: the lines are a handful of pixels apart, which
+    // is the point — they must not be moved to make room for text.
+    expect(Math.abs(lineY[0] - lineY[1])).toBeLessThan(THR_LABEL_H_SPEC);
+    // The labels are.
+    expect(labelY).toHaveLength(2);
+    expect(Math.abs(labelY[0] - labelY[1])).toBeGreaterThanOrEqual(THR_LABEL_H_SPEC);
+    // And the higher value keeps the higher label: nudging goes down the list,
+    // so the order still reads.
+    expect(labelY[0]).toBeLessThan(labelY[1]);
+  });
+
+  it('keeps a nudged label inside the plot', () => {
+    // Four labels at the very bottom: nudging down would run them out of the
+    // box, so the run is pushed back up instead.
+    const el = build({
+      ...capacity,
+      data: [2, 3, 1],
+      thresholds: [0.1, 0.2, 0.3, 0.4].map((v, i) => ({ value: v, label: `t${i}` })),
+    });
+    const labelY = [...el.querySelectorAll<HTMLElement>('.strct-chart__thr')].map((d) =>
+      parseFloat(d.style.top),
+    );
+    // The plot's floor read off the drawing itself, not a padding constant.
+    const floor = Math.max(
+      ...[...el.querySelectorAll('.strct-chart__bar')].map(
+        (b) => parseFloat(b.getAttribute('y')!) + parseFloat(b.getAttribute('height')!),
+      ),
+    );
+    expect(labelY).toHaveLength(4);
+    expect(Math.max(...labelY)).toBeLessThanOrEqual(floor);
+  });
+
+  it('leaves a chart with no thresholds on the domain it always had', () => {
+    const withNone = build({ ...capacity, thresholds: [] });
+    const bars = [...withNone.querySelectorAll('.strct-chart__bar')].map((b) =>
+      parseFloat(b.getAttribute('y')!),
+    );
+    // 42 against a 42×1.1 ceiling: the tallest column still reaches ~91% of
+    // the plot, so adding thresholds to the domain changed nothing for the
+    // charts that have none.
+    const top = topOfPlot(withNone);
+    const floor = 240 - 14;
+    expect((floor - Math.min(...bars)) / (floor - top)).toBeGreaterThan(0.85);
+  });
+});
+
+/**
+ * FR-90-04. A capacity picture needs a colour that means "context, not news"
+ * — what is left free beside what arrives — and a way to let the members that
+ * take nothing step back without being removed from the answer.
+ */
+describe('StrctChart — a neutral role and categories that step back', () => {
+  const bars = (el: HTMLElement) => [...el.querySelectorAll('.strct-chart__bar')];
+
+  it('resolves the neutral role to its theme token, not to a status colour', () => {
+    const el = build({ type: 'bar', data: [3, 2], labels: ['a', 'b'], status: 'neutral' });
+    expect(bars(el)[0].getAttribute('fill')).toBe('var(--chart-neutral)');
+  });
+
+  it('offers neutral to a threshold as well as to a series', () => {
+    const el = build({
+      type: 'bar',
+      data: [3, 2],
+      labels: ['a', 'b'],
+      thresholds: [{ value: 4, label: 'quiet', status: 'neutral' }],
+    });
+    expect(el.querySelector('.strct-chart__threshold')!.getAttribute('stroke')).toBe(
+      'var(--chart-neutral)',
+    );
+  });
+
+  it('mutes a category by mixing with the plot surface, not by going transparent', () => {
+    const el = build({
+      type: 'bar',
+      data: [3, 2, 4],
+      labels: ['a', 'b', 'c'],
+      status: 'success',
+      emphasis: ['normal', 'muted', 'normal'],
+    });
+    const [a, b, c] = bars(el);
+    expect(a.getAttribute('fill')).toBe('var(--success)');
+    expect(c.getAttribute('fill')).toBe('var(--success)');
+    // A real colour mixed against the surface — an alpha fill would show
+    // whatever is behind it, which differs by theme and under a hover band.
+    expect(b.getAttribute('fill')).toBe('color-mix(in oklab, var(--success) 45%, var(--bg-1))');
+    expect(b.getAttribute('fill-opacity')).toBeNull();
+    expect(b.getAttribute('opacity')).toBeNull();
+  });
+
+  it('keeps a muted column readable by its edge, which the fill cannot do', () => {
+    // Measured: at 45% the fill reads 1.60–2.45:1 against --bg-1 on the six
+    // schemes, under WCAG's 3:1 for a graphical object — and no mix share
+    // fixes that, because reducing contrast is what muting is. The edge keeps
+    // its own undimmed colour so the shape stays discernible.
+    const el = build({
+      type: 'bar',
+      data: [3, 2],
+      labels: ['a', 'b'],
+      status: 'success',
+      emphasis: ['normal', 'muted'],
+    });
+    const [a, b] = bars(el);
+    expect(a.getAttribute('stroke')).toBeNull();
+    expect(b.getAttribute('stroke')).toBe('var(--success)');
+    expect(b.getAttribute('stroke-width')).toBe('1');
+  });
+
+  it('treats a short or missing emphasis list as all normal', () => {
+    const el = build({
+      type: 'bar',
+      data: [3, 2, 4],
+      labels: ['a', 'b', 'c'],
+      status: 'success',
+      emphasis: ['muted'],
+    });
+    const fills = bars(el).map((b) => b.getAttribute('fill'));
+    expect(fills[0]).toContain('color-mix');
+    expect(fills[1]).toBe('var(--success)');
+    expect(fills[2]).toBe('var(--success)');
+  });
+});
+
+/**
+ * FR-90-01. Bars were drawn only for a single series, so `type="bar"` with
+ * `series` fell through to lines and a capacity card could not show what
+ * arrives on top of what is left free.
+ */
+describe('StrctChart — stacked bars', () => {
+  const capacity = {
+    type: 'bar',
+    stacked: true,
+    labels: ['hv-1', 'hv-2', 'hv-3'],
+    width: 880,
+    height: 240,
+    min: 0,
+    max: 100,
+    series: [
+      { data: [40, 20, null], label: 'arriving', color: 'success' },
+      { data: [20, 30, null], label: 'left free', color: 'neutral' },
+    ],
+  };
+  const segs = (el: HTMLElement) =>
+    [...el.querySelectorAll('.strct-chart__bar--seg')].map((r) => ({
+      x: parseFloat(r.getAttribute('x')!),
+      y: parseFloat(r.getAttribute('y')!),
+      w: parseFloat(r.getAttribute('width')!),
+      h: parseFloat(r.getAttribute('height')!),
+      fill: r.getAttribute('fill'),
+    }));
+
+  it('draws one segment per series per category, bottom-up in series order', () => {
+    const el = segs(build(capacity));
+    // Two categories have data, two series each; the all-null third draws
+    // nothing but keeps its slot (its label is still rendered below).
+    expect(el).toHaveLength(4);
+
+    const col1 = el.filter((s) => Math.abs(s.x - el[0].x) < 0.5);
+    expect(col1).toHaveLength(2);
+    // Series order is bottom-up: 'arriving' sits under 'left free', so the
+    // first series' rect is the lower one (larger y).
+    expect(col1[0].y).toBeGreaterThan(col1[1].y);
+    expect(col1[0].fill).toBe('var(--success)');
+    expect(col1[1].fill).toBe('var(--chart-neutral)');
+  });
+
+  it('builds the column from the sum, so a stack of 40+20 is twice a stack of 20+10', () => {
+    const el = segs(
+      build({
+        ...capacity,
+        series: [
+          { data: [40, 20], label: 'a', color: 'success' },
+          { data: [20, 10], label: 'b', color: 'neutral' },
+        ],
+      }),
+    );
+    const colH = (x: number) =>
+      el.filter((s) => Math.abs(s.x - x) < 0.5).reduce((t, s) => t + s.h, 0);
+    const xs = [...new Set(el.map((s) => s.x))].sort((a, b) => a - b);
+    // 60 against 30 on a 0–100 scale. The hairline gaps between segments come
+    // out of the total, so this is a ratio with a pixel of slack, not an
+    // identity.
+    expect(colH(xs[0]) / colH(xs[1])).toBeGreaterThan(1.9);
+    expect(colH(xs[0]) / colH(xs[1])).toBeLessThan(2.1);
+  });
+
+  it('closes the stack over a null rather than crediting it as zero', () => {
+    const el = segs(
+      build({
+        ...capacity,
+        series: [
+          { data: [40, 40], label: 'a', color: 'success' },
+          { data: [null, 20], label: 'b', color: 'neutral' },
+        ],
+      }),
+    );
+    const xs = [...new Set(el.map((s) => s.x))].sort((a, b) => a - b);
+    const col1 = el.filter((s) => Math.abs(s.x - xs[0]) < 0.5);
+    const col2 = el.filter((s) => Math.abs(s.x - xs[1]) < 0.5);
+    // One segment where the second series reported nothing, two where it did.
+    expect(col1).toHaveLength(1);
+    expect(col2).toHaveLength(2);
+    // And the one that reported is the same height in both columns: a null is
+    // not a zero segment pushed under it.
+    expect(Math.abs(col1[0].h - col2[0].h)).toBeLessThan(1.5);
+  });
+
+  it('keeps a slot for a category whose every segment is null', () => {
+    const el = build(capacity);
+    // Three labels, three bands, four rects.
+    expect([...el.querySelectorAll('.strct-chart__labels span')]).toHaveLength(3);
+    expect(segs(el)).toHaveLength(4);
+  });
+
+  it('leaves a hairline of plot surface between segments', () => {
+    const el = segs(build(capacity));
+    const col1 = el.filter((s) => Math.abs(s.x - el[0].x) < 0.5);
+    const upperBottom = col1[1].y + col1[1].h;
+    // The lower segment's top edge sits below the upper segment's bottom edge:
+    // colour alone cannot say where one ends, measured at 1.56–2.00:1 for
+    // neutral against success.
+    expect(col1[0].y - upperBottom).toBeGreaterThan(0);
+    expect(col1[0].y - upperBottom).toBeLessThanOrEqual(1.01);
+  });
+
+  it('puts the stack on the band centre, like the labels', () => {
+    const el = build(capacity);
+    const xs = [...new Set(segs(el).map((s) => s.x))].sort((a, b) => a - b);
+    const w = parseFloat(el.querySelector('.strct-chart__bar--seg')!.getAttribute('width')!);
+    const labels = [...el.querySelectorAll<HTMLElement>('.strct-chart__labels span')].map((s) =>
+      parseFloat(s.style.left),
+    );
+    expect(Math.abs(xs[0] + w / 2 - labels[0])).toBeLessThan(0.5);
+  });
+
+  /**
+   * The slot was divided out of `data()`, which a stacked chart never fills —
+   * so the plot was divided by nothing and one slot was as wide as the whole
+   * plot, putting every column after the first off the canvas. The browser
+   * gate found it at 64 columns; this measures it at 3 and at 64. The canvas
+   * is read off the drawing rather than assumed, since the chart measures its
+   * own element and falls back to its own width before it is laid out.
+   */
+  it('keeps every column inside the canvas, however many categories there are', () => {
+    for (const n of [3, 64]) {
+      const el = build({
+        ...capacity,
+        labels: Array.from({ length: n }, (_, i) => `hv-${i + 1}`),
+        series: [
+          { data: Array.from({ length: n }, () => 40), label: 'arriving', color: 'success' },
+          { data: Array.from({ length: n }, () => 20), label: 'left free', color: 'neutral' },
+        ],
+      });
+      const canvas = parseFloat(el.querySelector('svg')!.getAttribute('viewBox')!.split(' ')[2]);
+      const drawn = segs(el);
+      expect(drawn).toHaveLength(n * 2);
+      for (const seg of drawn) {
+        expect(seg.x).toBeGreaterThanOrEqual(0);
+        expect(seg.x + seg.w).toBeLessThanOrEqual(canvas);
+      }
+
+      // One x per category, evenly spaced, and the n slots together fill the
+      // plot — so the columns spread across it instead of piling at its edge.
+      // Exact values, not rounded ones: two segments of one category carry the
+      // same x, so the set is the category count, and 64 steps multiply any
+      // rounding by 64.
+      const xs = [...new Set(drawn.map((seg) => seg.x))].sort((p, q) => p - q);
+      expect(xs).toHaveLength(n);
+      const step = xs[1] - xs[0];
+      for (let i = 1; i < n; i++) expect(xs[i] - xs[i - 1]).toBeCloseTo(step, 2);
+      expect(step * n).toBeCloseTo(canvas - 16, 1);
+    }
+  });
+
+  it('still falls through to lines for a multi-series bar chart that is not stacked', () => {
+    // Grouped bars are out of scope, so this keeps the behaviour it had.
+    const el = build({ ...capacity, stacked: false });
+    expect(el.querySelectorAll('.strct-chart__bar--seg')).toHaveLength(0);
+    expect(el.querySelectorAll('.strct-chart__line').length).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * FR-90-02. Pointer hover was switched off for single-series bars while the
+ * keyboard handler had no such exception, so the two behaved differently on
+ * the same chart — and neither could reach a stacked column, which did not
+ * exist yet.
+ */
+describe('StrctChart — bars answer the pointer and the keyboard', () => {
+  const stack = {
+    type: 'bar',
+    stacked: true,
+    labels: ['hv-1', 'hv-2', 'hv-3'],
+    width: 880,
+    height: 240,
+    min: 0,
+    max: 100,
+    series: [
+      { data: [40, 20, 10], label: 'arriving', color: 'success' },
+      { data: [20, 30, 50], label: 'left free', color: 'neutral' },
+    ],
+  };
+  const lift = (el: HTMLElement) => el.querySelector('.strct-chart__lift');
+  const key = (fixture: ComponentFixture<StrctChart>, k: string) => {
+    fixture.nativeElement
+      .querySelector('svg')
+      .dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    fixture.detectChanges();
+  };
+
+  it('lifts the whole slot, not a hairline — a 6px column needs a wider target', () => {
+    const el = build({ ...stack, activeIndex: 1 });
+    const band = lift(el)!;
+    expect(band).toBeTruthy();
+    // No hairline on a band chart: it says nothing about which band.
+    expect(el.querySelector('.strct-chart__cross')).toBeNull();
+
+    const segW = parseFloat(el.querySelector('.strct-chart__bar--seg')!.getAttribute('width')!);
+    const bandW = parseFloat(band.getAttribute('width')!);
+    // The column is 60% of its slot, so the lift is wider than the column.
+    expect(bandW).toBeGreaterThan(segW);
+    expect(Math.abs(bandW * 0.6 - segW)).toBeLessThan(0.5);
+    // Full height of the plot, so a short column is as easy to point at.
+    expect(parseFloat(band.getAttribute('height')!)).toBeGreaterThan(200);
+  });
+
+  it('centres the lift on the column it lifts', () => {
+    const el = build({ ...stack, activeIndex: 2 });
+    const band = lift(el)!;
+    const bandMid =
+      parseFloat(band.getAttribute('x')!) + parseFloat(band.getAttribute('width')!) / 2;
+    const segs = [...el.querySelectorAll('.strct-chart__bar--seg')].map(
+      (r) => parseFloat(r.getAttribute('x')!) + parseFloat(r.getAttribute('width')!) / 2,
+    );
+    expect(Math.min(...segs.map((x) => Math.abs(x - bandMid)))).toBeLessThan(0.5);
+  });
+
+  it('moves with the arrow keys and reports the index, as a line chart does', () => {
+    const fixture = TestBed.createComponent(StrctChart);
+    for (const [k, v] of Object.entries(stack)) fixture.componentRef.setInput(k, v);
+    const seen: (number | null)[] = [];
+    fixture.componentInstance.hoverIndex.subscribe((i) => seen.push(i));
+    fixture.detectChanges();
+
+    key(fixture, 'ArrowRight');
+    const first = lift(fixture.nativeElement)!.getAttribute('x');
+    key(fixture, 'ArrowRight');
+    const second = lift(fixture.nativeElement)!.getAttribute('x');
+
+    expect(seen).toEqual([0, 1]);
+    expect(first).not.toBe(second);
+
+    key(fixture, 'End');
+    expect(seen.at(-1)).toBe(2);
+    key(fixture, 'Home');
+    expect(seen.at(-1)).toBe(0);
+    key(fixture, 'Escape');
+    expect(seen.at(-1)).toBeNull();
+    expect(lift(fixture.nativeElement)).toBeNull();
+  });
+
+  it('names the segments top-down and then the total', () => {
+    const el = build({ ...stack, activeIndex: 0 });
+    const rows = [...el.querySelectorAll('.strct-chart__tip-row')].map((r) => ({
+      label: r.querySelector('.strct-chart__tip-rl')?.textContent?.trim(),
+      value: r.querySelector('.strct-chart__tip-rv')?.textContent?.trim(),
+      total: r.classList.contains('strct-chart__tip-row--total'),
+    }));
+    // Read the way the column is drawn: 'left free' is the segment on top.
+    expect(rows.map((r) => r.label)).toEqual(['left free', 'arriving', 'Total']);
+    expect(rows.map((r) => r.value)).toEqual(['20', '40', '60']);
+    expect(rows.at(-1)!.total).toBe(true);
+    // And the category it belongs to.
+    expect(el.querySelector('.strct-chart__tip-l')!.textContent!.trim()).toBe('hv-1');
+  });
+
+  it('says nothing about a total for a column with no readings at all', () => {
+    const el = build({
+      ...stack,
+      series: [
+        { data: [40, null], label: 'arriving', color: 'success' },
+        { data: [20, null], label: 'left free', color: 'neutral' },
+      ],
+      activeIndex: 1,
+    });
+    // 0 would be a measurement nobody made.
+    expect(el.querySelector('.strct-chart__tip-row--total')).toBeNull();
+  });
+
+  it('lifts a muted column too — stepping back is not stepping out', () => {
+    const el = build({
+      type: 'bar',
+      data: [40, 20, 10],
+      labels: ['a', 'b', 'c'],
+      width: 880,
+      emphasis: ['normal', 'muted', 'normal'],
+      activeIndex: 1,
+    });
+    expect(lift(el)).toBeTruthy();
+    const muted = [...el.querySelectorAll('.strct-chart__bar')][1];
+    expect(muted.getAttribute('fill')).toContain('color-mix');
+  });
+});
+
+describe('StrctChart — the lift is behind the column', () => {
+  it('paints before the columns, so an opaque surface cannot cover them', () => {
+    const el = build({
+      type: 'bar',
+      data: [40, 20, 10],
+      labels: ['a', 'b', 'c'],
+      width: 880,
+      activeIndex: 1,
+    });
+    // SVG paints in document order. A lift drawn after the bars would hide the
+    // bar it is lifting, which is the opposite of lifting it.
+    const marks = [...el.querySelectorAll('.strct-chart__lift, .strct-chart__bar')].map((n) =>
+      n.classList.contains('strct-chart__lift') ? 'lift' : 'bar',
+    );
+    expect(marks[0]).toBe('lift');
+    expect(marks.slice(1).every((m) => m === 'bar')).toBe(true);
+  });
+});
+
+/**
+ * FR-90-03. There was no way to choose a column: the only outputs were
+ * `hoverIndex` and `brushChange`, and a brush selects a range of time, not a
+ * category. A capacity card needs the chart and the grid under it to point at
+ * the same member.
+ */
+describe('StrctChart — picking a column', () => {
+  const stack = {
+    type: 'bar',
+    stacked: true,
+    selectable: true,
+    labels: ['hv-1', 'hv-2', 'hv-3'],
+    width: 880,
+    height: 240,
+    min: 0,
+    max: 100,
+    series: [
+      { data: [40, 20, 10], label: 'arriving', color: 'success' },
+      { data: [20, 30, 50], label: 'left free', color: 'neutral' },
+    ],
+  };
+  const ring = (el: HTMLElement) => el.querySelector('.strct-chart__ring');
+  const mk = (extra: Record<string, unknown> = {}) => {
+    const fixture = TestBed.createComponent(StrctChart);
+    for (const [k, v] of Object.entries({ ...stack, ...extra }))
+      fixture.componentRef.setInput(k, v);
+    fixture.detectChanges();
+    return fixture;
+  };
+  const key = (fixture: ComponentFixture<StrctChart>, k: string) => {
+    fixture.nativeElement
+      .querySelector('svg')
+      .dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    fixture.detectChanges();
+  };
+
+  it('draws a ring around the whole stack, with an offset, and no fill', () => {
+    const el = mk({ selectedIndex: 0 }).nativeElement as HTMLElement;
+    const r = ring(el)!;
+    expect(r.getAttribute('fill')).toBeNull();
+
+    const segs = [...el.querySelectorAll('.strct-chart__bar--seg')]
+      .map((n) => ({
+        x: parseFloat(n.getAttribute('x')!),
+        y: parseFloat(n.getAttribute('y')!),
+        w: parseFloat(n.getAttribute('width')!),
+        h: parseFloat(n.getAttribute('height')!),
+      }))
+      .filter((n) => Math.abs(n.x - parseFloat(r.getAttribute('x')!) - 2) < 0.6);
+    expect(segs.length).toBe(2);
+
+    // Encloses both segments, standing 2px off each edge.
+    const top = Math.min(...segs.map((p) => p.y));
+    const bottom = Math.max(...segs.map((p) => p.y + p.h));
+    expect(parseFloat(r.getAttribute('y')!)).toBeCloseTo(top - 2, 1);
+    expect(parseFloat(r.getAttribute('height')!)).toBeCloseTo(bottom - top + 4, 1);
+    expect(parseFloat(r.getAttribute('width')!)).toBeCloseTo(segs[0].w + 4, 1);
+    // The segments keep their own colours while it is selected.
+    const fills = [...el.querySelectorAll('.strct-chart__bar--seg')]
+      .slice(0, 2)
+      .map((n) => n.getAttribute('fill'));
+    expect(fills).toEqual(['var(--success)', 'var(--chart-neutral)']);
+  });
+
+  it('picks with Enter and Space, and the same column again clears it', () => {
+    const fixture = mk();
+    const seen: (number | null)[] = [];
+    fixture.componentInstance.selectedIndex.subscribe((i) => seen.push(i));
+
+    key(fixture, 'ArrowRight'); // hover column 0
+    key(fixture, 'Enter');
+    expect(seen).toEqual([0]);
+    expect(ring(fixture.nativeElement)).toBeTruthy();
+
+    key(fixture, 'Enter'); // the same column again
+    expect(seen).toEqual([0, null]);
+    expect(ring(fixture.nativeElement)).toBeNull();
+
+    key(fixture, ' ');
+    expect(seen).toEqual([0, null, 0]);
+  });
+
+  it('clears the choice with Escape before it clears the hover', () => {
+    const fixture = mk();
+    key(fixture, 'ArrowRight');
+    key(fixture, 'Enter');
+    expect(ring(fixture.nativeElement)).toBeTruthy();
+
+    key(fixture, 'Escape');
+    expect(ring(fixture.nativeElement)).toBeNull();
+    // The hover survives the first Escape — the choice is the more deliberate
+    // of the two, so it goes first.
+    expect(fixture.nativeElement.querySelector('.strct-chart__lift')).toBeTruthy();
+    key(fixture, 'Escape');
+    expect(fixture.nativeElement.querySelector('.strct-chart__lift')).toBeNull();
+  });
+
+  it('draws the ring from the input without emitting, so a grid can drive it', () => {
+    const fixture = mk();
+    const seen: (number | null)[] = [];
+    fixture.componentInstance.selectedIndex.subscribe((i) => seen.push(i));
+
+    fixture.componentRef.setInput('selectedIndex', 2);
+    fixture.detectChanges();
+
+    expect(ring(fixture.nativeElement)).toBeTruthy();
+    // Nothing emitted: this is how the chart and a datagrid point at the same
+    // row without chasing each other.
+    expect(seen).toEqual([]);
+  });
+
+  it('ignores the gesture when selectable is off', () => {
+    const fixture = mk({ selectable: false });
+    const seen: (number | null)[] = [];
+    fixture.componentInstance.selectedIndex.subscribe((i) => seen.push(i));
+    key(fixture, 'ArrowRight');
+    key(fixture, 'Enter');
+    expect(seen).toEqual([]);
+    expect(ring(fixture.nativeElement)).toBeNull();
+  });
+
+  it('keeps the chosen and hovered labels through xTicks thinning', () => {
+    const labels = Array.from({ length: 24 }, (_, i) => `hv-${i + 1}`);
+    const fixture = mk({
+      labels,
+      series: [
+        { data: labels.map((_, i) => i + 1), label: 'arriving', color: 'success' },
+        { data: labels.map(() => 5), label: 'left free', color: 'neutral' },
+      ],
+      xTicks: 4,
+      selectedIndex: 17,
+    });
+    key(fixture, 'End'); // hover the last column
+    const shown = [...fixture.nativeElement.querySelectorAll('.strct-chart__labels span')].map(
+      (s: HTMLElement) => s.textContent!.trim(),
+    );
+    // Four ticks plus the two the reader is working with.
+    expect(shown).toContain('hv-18');
+    expect(shown).toContain('hv-24');
+    expect(shown.length).toBeLessThanOrEqual(6);
+  });
+
+  it('announces the column, its segments and that it is chosen', () => {
+    const fixture = mk({ selectedIndex: 0 });
+    key(fixture, 'ArrowRight');
+    const live = fixture.nativeElement.querySelector('.strct-chart__live');
+    expect(live.getAttribute('aria-live')).toBe('polite');
+    expect(live.textContent!.trim()).toBe('hv-1, arriving 40, left free 20, selected');
+  });
+
+  it('says nothing about a ring for a column that drew nothing', () => {
+    const fixture = mk({
+      series: [
+        { data: [40, null], label: 'arriving', color: 'success' },
+        { data: [20, null], label: 'left free', color: 'neutral' },
+      ],
+      selectedIndex: 1,
+    });
+    // A ring around an empty slot would claim a member the picture never drew.
+    expect(ring(fixture.nativeElement)).toBeNull();
   });
 });

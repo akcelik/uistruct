@@ -13,6 +13,7 @@ const COLOR: Record<StrctChartStatus, string> = {
   success: 'var(--success)',
   warning: 'var(--warning)',
   critical: 'var(--critical)',
+  neutral: 'var(--chart-neutral)',
 };
 
 /**

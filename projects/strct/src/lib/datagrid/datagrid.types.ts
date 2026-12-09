@@ -125,10 +125,15 @@ export const DG_LABELS: StrctDatagridLabels = {
 };
 
 /** Resolves a stable identity for a row: a property key, or a function. */
-export type StrctRowId = string | ((row: StrctRow) => unknown);
+export type StrctRowId<T extends object = StrctRow> = string | ((row: T) => unknown);
 
-/** Column definition for the datagrid. */
-export interface StrctDatagridColumn {
+/**
+ * Column definition for the datagrid. `T` is the row type its callbacks are
+ * asked about; it defaults to `StrctRow`, so untyped columns are unchanged
+ * (FR-89-01). `key` stays a string: a grid keys computed and action columns
+ * that are no field of the row.
+ */
+export interface StrctDatagridColumn<T extends object = StrctRow> {
   key: string;
   label: string;
   sortable?: boolean;
@@ -172,11 +177,11 @@ export interface StrctDatagridColumn {
    * sorted by its bytes, a formatted date by its timestamp. `null` and `''`
    * are "unread" and sort last in both directions.
    */
-  sortValue?: (row: StrctRow) => unknown;
+  sortValue?: (row: T) => unknown;
   /** Full control of the order, when a key is not enough. Wins over `sortValue`. */
-  comparator?: (a: StrctRow, b: StrctRow) => number;
+  comparator?: (a: T, b: T) => number;
   /** What an export writes for this column; defaults to the stored value. */
-  exportValue?: (row: StrctRow) => unknown;
+  exportValue?: (row: T) => unknown;
   /**
    * Keep this column visible while a `detailPane` is open. Without any, the
    * list collapses to its first column — which cuts a long name in half and
@@ -193,7 +198,7 @@ export interface StrctDatagridColumn {
    * rule that holds a value the host no longer reports lists it for that row
    * only, rather than every row's picker carrying every other row's.
    */
-  editorOptions?: StrctOption[] | ((row: StrctRow) => StrctOption[]);
+  editorOptions?: StrctOption[] | ((row: T) => StrctOption[]);
   /** Bounds and step for `editor: 'number'`. */
   editorMin?: number;
   editorMax?: number;
@@ -215,7 +220,7 @@ export interface StrctDatagridColumn {
 export type StrctDatagridFilters = Record<string, string | unknown[]>;
 
 /** How rows are picked. Replaces `selectable`, `selectionMode`, `selectionColumn`, `rowSelectable`, `groupSelect`, `initialSelection`. */
-export interface StrctDatagridSelection {
+export interface StrctDatagridSelection<T extends object = StrctRow> {
   /** Rows can be picked at all. */
   enabled?: boolean;
   /** `multiple` (tick column) or `single` (a native radio group). */
@@ -223,7 +228,7 @@ export interface StrctDatagridSelection {
   /** `none` drops the tick / radio column: the row itself is the control. */
   column?: 'auto' | 'none';
   /** Which rows may be picked — a string is the reason the row cannot. */
-  rowSelectable?: (row: StrctRow) => boolean | string;
+  rowSelectable?: (row: T) => boolean | string;
   /** A group header's tick picks the group's rows. */
   groupSelect?: boolean;
   /** Ids ticked on first render. */

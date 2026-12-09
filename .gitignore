@@ -60,4 +60,7 @@ visual-artifacts/
 a11y-artifacts/
 glyph-distinct.json
 sparkline-gaps.json
+bar-interaction.json
+# scripts/typed-rows.mjs writes fixtures here and removes them again
+.typed-rows/
 *.log

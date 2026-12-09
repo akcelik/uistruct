@@ -10,6 +10,7 @@ import {
   effect,
   inject,
   input,
+  model,
   output,
   signal,
   untracked,
@@ -32,6 +33,9 @@ export type StrctChartCurve = 'smooth' | 'linear' | 'step';
  */
 export type StrctChartSlot =
   'chart-1' | 'chart-2' | 'chart-3' | 'chart-4' | 'chart-5' | 'chart-6' | 'chart-7' | 'chart-8';
+
+/** Per-category emphasis: `'muted'` steps a category back without recolouring it. */
+export type StrctChartEmphasis = 'normal' | 'muted';
 
 /** A series color role: a semantic status, or a categorical palette slot. */
 export type StrctChartColor = StrctChartStatus | StrctChartSlot;
@@ -109,6 +113,43 @@ export interface StrctChartSummaryInfo {
   latest?: string;
 }
 
+/**
+ * The line box of a threshold label — `var(--text-sm)` at weight 600. Used to
+ * keep two labels from being drawn on top of each other; a pixel constant
+ * because the label does not scale with the plot. `.strct-chart__thr` pins its
+ * `line-height` to this number: at the inherited 18px line box the nudge was
+ * shorter than the label and two of them still overlapped by 2px.
+ */
+const THR_LABEL_H = 16;
+
+/**
+ * How much of its own colour a muted mark keeps, mixed with the plot surface.
+ *
+ * Measured, and the measurement changed the design. A muted column is still
+ * data — it is part of the answer, because it too is shorter than the
+ * threshold — so WCAG's 3:1 floor for a graphical object applies to it. But
+ * reducing contrast is the whole of what muting *is*: at this share the fill
+ * reads 1.60–2.45:1 against `--bg-1` across the six palette × mode schemes,
+ * and even at a 95% share the quietest role only reaches 2.98. No share of a
+ * mix satisfies both.
+ *
+ * So the fill is not what carries the shape. A muted column keeps a 1px edge
+ * in its own undimmed colour, which is 3.2–5.5:1 on every scheme, and WCAG is
+ * satisfied by a graphical object whose boundary is discernible. The fill is
+ * free to be quiet, which is what the request actually asked for.
+ */
+const MUTED_MIX = 45;
+
+/**
+ * The hairline of plot surface left between two stacked segments. Colour
+ * cannot carry that boundary on its own: `neutral` beside `success` measures
+ * 1.56–2.00:1, well under the 3:1 two adjacent areas need (FR-90-01).
+ */
+const SEG_GAP = 1;
+
+/** How far the selection ring stands off the stack it encloses. */
+const RING_OFFSET = 2;
+
 interface Pt {
   x: number;
   y: number;
@@ -119,6 +160,7 @@ const COLOR: Record<StrctChartStatus, string> = {
   success: 'var(--success)',
   warning: 'var(--warning)',
   critical: 'var(--critical)',
+  neutral: 'var(--chart-neutral)',
 };
 
 /** Fallback width (px) before the element is measured. */
@@ -323,6 +365,7 @@ interface SeriesRender {
           (pointerup)="onUp()"
           (lostpointercapture)="onUp()"
           (pointerleave)="onLeave()"
+          (click)="onClick($event)"
           (dblclick)="onDblClick()"
           (keydown)="onKey($event)"
           (blur)="onLeave()"
@@ -362,16 +405,49 @@ interface SeriesRender {
             />
           }
 
-          @if (type() === 'bar' && !isMulti()) {
-            @for (b of bars(); track $index) {
-              <rect
-                class="strct-chart__bar"
-                [attr.x]="b.x"
-                [attr.y]="b.y"
-                [attr.width]="b.w"
-                [attr.height]="b.h"
-                [attr.fill]="color()"
-              />
+          @if (isBand() && interactive() && hoverX() !== null) {
+            <!-- Behind the columns, because it is a surface and not a mark —
+                 drawn here rather than with the crosshair, since SVG paints in
+                 document order and an opaque lift drawn later would cover the
+                 column it is lifting. A 6px column also needs a target wider
+                 than itself, and a hairline on a band says nothing about which
+                 band, so the lift is the whole slot at full height (FR-90-02). -->
+            <rect
+              class="strct-chart__lift"
+              [attr.x]="hoverX()! - bandSlot() / 2"
+              [attr.y]="pad.t"
+              [attr.width]="bandSlot()"
+              [attr.height]="height() - pad.t - pad.b"
+            />
+          }
+
+          @if (isBand()) {
+            @if (isMulti()) {
+              @for (seg of stackedBars(); track seg.key) {
+                <rect
+                  class="strct-chart__bar strct-chart__bar--seg"
+                  [attr.x]="seg.x"
+                  [attr.y]="seg.y"
+                  [attr.width]="seg.w"
+                  [attr.height]="seg.h"
+                  [attr.fill]="seg.fill"
+                  [attr.stroke]="seg.stroke"
+                  [attr.stroke-width]="seg.stroke ? 1 : null"
+                />
+              }
+            } @else {
+              @for (b of bars(); track $index) {
+                <rect
+                  class="strct-chart__bar"
+                  [attr.x]="b.x"
+                  [attr.y]="b.y"
+                  [attr.width]="b.w"
+                  [attr.height]="b.h"
+                  [attr.fill]="b.fill"
+                  [attr.stroke]="b.stroke"
+                  [attr.stroke-width]="b.stroke ? 1 : null"
+                />
+              }
             }
           } @else {
             <g [attr.clip-path]="'url(#' + clipId + ')'">
@@ -436,65 +512,6 @@ interface SeriesRender {
               </g>
             </g>
 
-            @for (t of thresholdLines(); track $index) {
-              <line
-                class="strct-chart__threshold"
-                [class.strct-chart__threshold--dashed]="t.dashed"
-                [attr.x1]="pl()"
-                [attr.x2]="width() - pad.r"
-                [attr.y1]="t.y"
-                [attr.y2]="t.y"
-                [attr.stroke]="t.color"
-              />
-            }
-
-            @if (brushRect(); as br) {
-              <rect
-                class="strct-chart__brush"
-                [attr.x]="br.x"
-                [attr.y]="pad.t"
-                [attr.width]="br.w"
-                [attr.height]="height() - pad.t - pad.b"
-              />
-            }
-
-            @if (interactive() && hoverX() !== null) {
-              <line
-                class="strct-chart__cross"
-                [attr.x1]="hoverX()"
-                [attr.x2]="hoverX()"
-                [attr.y1]="pad.t"
-                [attr.y2]="height() - pad.b"
-              />
-              @if (!isMulti() && hoverPt(); as hp) {
-                <line
-                  class="strct-chart__cross"
-                  [attr.x1]="pl()"
-                  [attr.x2]="width() - pad.r"
-                  [attr.y1]="hp.y"
-                  [attr.y2]="hp.y"
-                />
-                <circle
-                  class="strct-chart__hoverdot"
-                  [attr.cx]="hp.x"
-                  [attr.cy]="hp.y"
-                  r="3.5"
-                  [attr.fill]="color()"
-                />
-              }
-              @if (isMulti()) {
-                @for (d of hoverDots(); track $index) {
-                  <circle
-                    class="strct-chart__hoverdot"
-                    [attr.cx]="d.x"
-                    [attr.cy]="d.y"
-                    r="3.5"
-                    [attr.fill]="d.color"
-                  />
-                }
-              }
-            }
-
             @if (!isMulti() && live() && head(); as h) {
               <g class="strct-chart__head" [attr.transform]="'translate(' + h.x + ',' + h.y + ')'">
                 <circle class="strct-chart__pulse" r="3" [attr.fill]="color()" />
@@ -502,7 +519,91 @@ interface SeriesRender {
               </g>
             }
           }
+
+          <!-- Shared marks: a threshold, a brush and the hover crosshair belong
+               to the plot, not to one kind of plot. They used to sit inside the
+               the @else branch, so a bar chart drew none of them — the threshold
+               that carries a capacity chart's whole message was absent from the
+               picture while its own label was printed (FR-90-05), and the
+               crosshair never appeared at all (BUG-90-06, FR-90-02). -->
+          @for (t of thresholdLines(); track $index) {
+            <line
+              class="strct-chart__threshold"
+              [class.strct-chart__threshold--dashed]="t.dashed"
+              [attr.x1]="pl()"
+              [attr.x2]="width() - pad.r"
+              [attr.y1]="t.y"
+              [attr.y2]="t.y"
+              [attr.stroke]="t.color"
+            />
+          }
+
+          @if (brushRect(); as br) {
+            <rect
+              class="strct-chart__brush"
+              [attr.x]="br.x"
+              [attr.y]="pad.t"
+              [attr.width]="br.w"
+              [attr.height]="height() - pad.t - pad.b"
+            />
+          }
+
+          @if (selectionRing(); as ring) {
+            <rect
+              class="strct-chart__ring"
+              [attr.x]="ring.x"
+              [attr.y]="ring.y"
+              [attr.width]="ring.w"
+              [attr.height]="ring.h"
+            />
+          }
+
+          @if (interactive() && hoverX() !== null) {
+            @if (!isBand()) {
+              <line
+                class="strct-chart__cross"
+                [attr.x1]="hoverX()"
+                [attr.x2]="hoverX()"
+                [attr.y1]="pad.t"
+                [attr.y2]="height() - pad.b"
+              />
+            }
+            <!-- The value line and its dot are for a point on a line. A
+                 column's own top edge already states its value, and the
+                 request asks for the band and nothing else on a bar chart. -->
+            @if (!isBand() && !isMulti() && hoverPt(); as hp) {
+              <line
+                class="strct-chart__cross"
+                [attr.x1]="pl()"
+                [attr.x2]="width() - pad.r"
+                [attr.y1]="hp.y"
+                [attr.y2]="hp.y"
+              />
+              <circle
+                class="strct-chart__hoverdot"
+                [attr.cx]="hp.x"
+                [attr.cy]="hp.y"
+                r="3.5"
+                [attr.fill]="color()"
+              />
+            }
+            @if (isMulti()) {
+              @for (d of hoverDots(); track $index) {
+                <circle
+                  class="strct-chart__hoverdot"
+                  [attr.cx]="d.x"
+                  [attr.cy]="d.y"
+                  r="3.5"
+                  [attr.fill]="d.color"
+                />
+              }
+            }
+          }
         </svg>
+
+        @if (liveColumn(); as said) {
+          <span class="strct-chart__live" aria-live="polite">{{ said }}</span>
+        }
 
         @if (yAxis()) {
           @for (t of yAxisTicks(); track t.value) {
@@ -512,7 +613,7 @@ interface SeriesRender {
 
         @for (t of thresholdLines(); track $index) {
           @if (t.label) {
-            <div class="strct-chart__thr" [style.top.px]="t.y" [style.color]="t.color">
+            <div class="strct-chart__thr" [style.top.px]="t.labelY" [style.color]="t.color">
               {{ t.label }}
             </div>
           }
@@ -552,6 +653,12 @@ interface SeriesRender {
                     <span class="strct-chart__tip-rl">{{ r.label }}</span>
                   }
                   <span class="strct-chart__tip-rv">{{ r.text }}</span>
+                </span>
+              }
+              @if (hoverTotal(); as total) {
+                <span class="strct-chart__tip-row strct-chart__tip-row--total">
+                  <span class="strct-chart__tip-rl">{{ totalLabel() }}</span>
+                  <span class="strct-chart__tip-rv">{{ total }}</span>
                 </span>
               }
             </div>
@@ -818,12 +925,41 @@ interface SeriesRender {
         color: var(--t3);
         font-variant-numeric: tabular-nums;
       }
+      .strct-chart__tip-row--total {
+        margin-top: 2px;
+        padding-top: 2px;
+        border-top: 1px solid var(--b2);
+        font-weight: 600;
+      }
+      .strct-chart__live {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .strct-chart__ring {
+        fill: none;
+        stroke: var(--acc);
+        stroke-width: 2;
+        rx: 2;
+        pointer-events: none;
+      }
+      .strct-chart__lift {
+        fill: var(--bg-h);
+        pointer-events: none;
+      }
       .strct-chart__thr {
         position: absolute;
         right: 2px;
         transform: translateY(-50%);
         pointer-events: none;
         font-size: var(--text-sm);
+        /* The box has to be exactly as tall as the step the layout nudges by,
+           or two labels a nudge apart still overlap — the browser gate found
+           them 2px into each other at the inherited 18px line box. */
+        line-height: 16px;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
         background: var(--bg-1);
@@ -1047,6 +1183,33 @@ export class StrctChart {
   readonly axisFormat = input<((v: number) => string) | null>(null);
   /** Horizontal reference / threshold lines. */
   readonly thresholds = input<StrctChartThreshold[]>([]);
+  /**
+   * Per-category emphasis, aligned with `labels` / `data`. A `'muted'`
+   * category steps back — drawn at reduced contrast against the plot's own
+   * surface — without changing colour, so what its colour *means* is
+   * untouched. It stays in the picture because it is part of the answer (a
+   * member that takes nothing is still shorter than the threshold), and it
+   * stays hoverable, selectable and announced. Shorter than `data` or empty:
+   * the rest are normal (FR-90-04).
+   */
+  readonly emphasis = input<StrctChartEmphasis[]>([]);
+  /** Row label for a stacked column's total in the tooltip (localizable). */
+  readonly totalLabel = input('Total');
+  /**
+   * A column can be chosen. Click, Enter or Space picks the one under the
+   * pointer or the focus; picking it again, or Escape, clears the choice.
+   * Band charts only — picking a point on a line is a different gesture
+   * (FR-90-03).
+   */
+  readonly selectable = input(false, { transform: booleanAttribute });
+  /**
+   * The chosen column, two-way. Setting it from outside draws the ring
+   * **without emitting**, which is what lets a datagrid drive the chart and
+   * the chart drive the datagrid without the two chasing each other.
+   */
+  readonly selectedIndex = model<number | null>(null);
+  /** Word a screen reader hears for the chosen column (localizable). */
+  readonly selectedLabel = input('selected');
   /** Text shown when there is no data. */
   readonly emptyText = input<string>('No data');
   /** Formatter for the live-mode "Xs ago" tooltip line (receives seconds). */
@@ -1277,10 +1440,28 @@ export class StrctChart {
     return out;
   });
 
+  /**
+   * Threshold values the automatic domain has to make room for.
+   *
+   * A threshold is part of the picture, not an annotation over it. On a
+   * capacity chart the line sits *above* every column — the stranded VM is
+   * larger than any member's free memory, which is exactly why it is stranded
+   * — and that gap is the comparison the chart exists to make. Left out of the
+   * domain, `yOf` clamped the line to the plot's top edge, so a line labelled
+   * "64 GB" was drawn at the height of 46 with the tallest column flush
+   * against it: the one thing the reader had to see was the one thing the
+   * picture denied them (FR-90-05).
+   */
+  private readonly thresholdValues = computed(() =>
+    this.thresholds()
+      .map((t) => t.value)
+      .filter((v) => Number.isFinite(v)),
+  );
+
   private readonly yMax = computed(() => {
     const explicit = this.max();
     if (explicit != null) return explicit || 1;
-    const m = Math.max(0, ...this.visibleValues());
+    const m = Math.max(0, ...this.visibleValues(), ...this.thresholdValues());
     return m === 0 ? 1 : m * 1.1;
   });
   private readonly yMin = computed(() => this.min() ?? 0);
@@ -1345,6 +1526,112 @@ export class StrctChart {
   );
 
   // ── Multi-series geometry ─────────────────────────────────────
+  /**
+   * Stacked bar segments: one rect per series per category, bottom-up in
+   * series order, each in its series' colour (FR-90-01).
+   *
+   * A null segment draws nothing and the stack closes over it — the column is
+   * the sum of its real segments, so a member that reported nothing for one
+   * series is not credited with a zero. A category whose segments are all null
+   * keeps its slot and draws nothing, the same gap rule as everywhere else.
+   *
+   * The y domain already came from column totals rather than from individual
+   * segments: `visibleValues` has summed stacks since stacked lines shipped,
+   * and a bar stack is the same arithmetic.
+   */
+  /**
+   * The ring around the chosen column: an outline around the whole stack with
+   * an offset, so the segment colours keep their meaning while a column is
+   * selected. A fill would overwrite what each segment says (FR-90-03).
+   *
+   * Null when nothing is chosen, when the chart is not a band chart, or when
+   * the chosen column drew nothing — a ring around an empty slot would say a
+   * member had been picked that the picture never showed.
+   */
+  protected readonly selectionRing = computed(() => {
+    const i = this.selectedIndex();
+    if (i == null || !this.isBand()) return null;
+    const [s, e] = this.domain();
+    if (i < s || i > e) return null;
+    const marks = this.isMulti()
+      ? this.stackedBars().filter((b) => b.i === i)
+      : this.bars().filter((b) => b.i === i);
+    if (!marks.length) return null;
+    const top = Math.min(...marks.map((m) => m.y));
+    const bottom = Math.max(...marks.map((m) => m.y + m.h));
+    const x = Math.min(...marks.map((m) => m.x));
+    const w = Math.max(...marks.map((m) => m.w));
+    return {
+      x: x - RING_OFFSET,
+      y: top - RING_OFFSET,
+      w: w + RING_OFFSET * 2,
+      h: bottom - top + RING_OFFSET * 2,
+    };
+  });
+
+  protected readonly stackedBars = computed(() => {
+    const ser = this.seriesResolved();
+    if (!ser || !this.stacked() || this.type() !== 'bar') return [];
+    const [s, e] = this.domain();
+    const N = this.nx();
+    const base = this.height() - PAD.b;
+    const slot = this.bandSlot();
+    const w = slot * 0.6;
+    const lo = this.yMin();
+    const span = this.yMax() - lo || 1;
+    const h = this.chartH();
+    const out: {
+      key: string;
+      i: number;
+      si: number;
+      label: string;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      fill: string;
+      stroke: string | null;
+    }[] = [];
+    const last = Math.min(e, N - 1);
+    for (let gi = s; gi <= last; gi++) {
+      let acc = 0;
+      let drawn = 0;
+      for (let si = 0; si < ser.length; si++) {
+        const data = ser[si].data ?? [];
+        const offset = N - data.length;
+        const li = gi - offset;
+        const v = li >= 0 && li < data.length ? data[li] : null;
+        // Negative values are out of scope for a stack: they would have to
+        // grow downwards and the request says so.
+        if (!isVal(v) || v <= 0) continue;
+        const yBottom = base - ((acc - lo) / span) * h;
+        acc += v;
+        const yTop = base - ((acc - lo) / span) * h;
+        const full = yBottom - yTop;
+        // A hairline of plot surface between segments. Measured and needed:
+        // `neutral` against `success` is only 1.56–2.00:1, so colour alone
+        // cannot say where one segment ends and the next begins. Capped at a
+        // third of the segment so a thin one does not vanish into its own gap.
+        const gap = drawn > 0 ? Math.min(SEG_GAP, full / 3) : 0;
+        const color = colorOf(ser[si].color ?? ser[si].status ?? this.status());
+        out.push({
+          key: gi + ':' + si,
+          i: gi,
+          si,
+          label: ser[si].label ?? '',
+          x: this.bandOf(gi) - w / 2,
+          y: yTop,
+          w,
+          h: Math.max(0, full - gap),
+          fill: this.emphasisFill(color, gi),
+          stroke: this.emphasisEdge(color, gi),
+        });
+        drawn++;
+      }
+    }
+    return out;
+  });
+
   protected readonly multiSeries = computed<SeriesRender[]>(() => {
     const s = this.seriesResolved();
     if (!s) return [];
@@ -1438,20 +1725,55 @@ export class StrctChart {
     const last = Math.min(e, d.length - 1);
     const slot = this.bandSlot();
     const w = slot * 0.6;
-    const out: { x: number; y: number; w: number; h: number }[] = [];
+    const out: {
+      i: number;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      fill: string;
+      stroke: string | null;
+    }[] = [];
     for (let i = s; i <= last; i++) {
       const v = d[i];
       if (!isVal(v)) continue;
       const h = ((Math.max(0, v) - this.yMin()) / (this.yMax() - this.yMin() || 1)) * this.chartH();
       out.push({
+        i,
         x: this.bandOf(i) - w / 2,
         y: base - Math.max(0, h),
         w,
         h: Math.max(0, h),
+        fill: this.emphasisFill(this.color(), i),
+        stroke: this.emphasisEdge(this.color(), i),
       });
     }
     return out;
   });
+
+  /**
+   * A mark's fill, stepped back when its category is muted.
+   *
+   * `color-mix` against the plot's own surface, not opacity: an alpha fill
+   * shows whatever happens to be behind it, which is a different colour in
+   * each theme and different again under a hovered band — the "opacity trick
+   * that only works on white" the request rules out. Mixing produces a real
+   * colour that is the same wherever it is drawn (FR-90-04).
+   */
+  protected emphasisFill(color: string, i: number): string {
+    return this.emphasis()[i] === 'muted'
+      ? `color-mix(in oklab, ${color} ${MUTED_MIX}%, var(--bg-1))`
+      : color;
+  }
+
+  /**
+   * The edge that keeps a muted mark's shape readable — see {@link MUTED_MIX}.
+   * Its own colour, undimmed; nothing for a normal mark, which does not need
+   * one because its fill already clears the floor.
+   */
+  protected emphasisEdge(color: string, i: number): string | null {
+    return this.emphasis()[i] === 'muted' ? color : null;
+  }
 
   // ── Axes ───────────────────────────────────────────────────────
   /** Horizontal gridlines — one per y tick, so they line up with the axis labels. */
@@ -1493,14 +1815,34 @@ export class StrctChart {
     return out;
   });
 
-  protected readonly thresholdLines = computed(() =>
-    this.thresholds().map((t) => ({
-      y: this.yOf(t.value),
-      color: COLOR[t.status ?? 'warning'],
-      dashed: t.dashed ?? true,
-      label: t.label ?? '',
-    })),
-  );
+  protected readonly thresholdLines = computed(() => {
+    const out = this.thresholds().map((t) => {
+      const y = this.yOf(t.value);
+      return {
+        y,
+        labelY: y,
+        color: COLOR[t.status ?? 'warning'],
+        dashed: t.dashed ?? true,
+        label: t.label ?? '',
+      };
+    });
+    // Two thresholds a few pixels apart had their labels drawn on top of each
+    // other, so neither could be read — and on a capacity card the labels are
+    // the VM names, which is how the reader knows *which* VM is stranded. The
+    // lines stay where their values are; only the labels are nudged down, in
+    // value order, by the height of a label (FR-90-05).
+    const labelled = out.filter((t) => t.label).sort((a, b) => a.y - b.y);
+    let floor = -Infinity;
+    for (const t of labelled) {
+      t.labelY = Math.max(t.y, floor + THR_LABEL_H);
+      floor = t.labelY;
+    }
+    // If nudging ran past the plot, push the whole run back up so the last
+    // label is still inside it; overlapping is bad, invisible is worse.
+    const over = floor - (this.height() - PAD.b);
+    if (over > 0) for (const t of labelled) t.labelY -= over;
+    return out;
+  });
 
   protected readonly displayLabels = computed(() => {
     const ls = this.labels();
@@ -1515,19 +1857,69 @@ export class StrctChart {
     } else {
       idxs = Array.from({ length: Math.max(0, last - s + 1) }, (_, k) => s + k);
     }
+    // Thinning hides most labels at 64 columns, and the two columns the reader
+    // is working with are exactly the ones whose names they need: the one
+    // under the pointer and the one they picked (FR-90-03).
+    for (const keep of [this.dispIdx(), this.selectedIndex()]) {
+      if (keep != null && keep >= s && keep <= last && !idxs.includes(keep)) idxs.push(keep);
+    }
+    idxs.sort((a, b) => a - b);
     return idxs
       .filter((i) => i >= 0 && i < ls.length)
       .map((i) => ({
         text: fmt ? fmt(ls[i], i) : ls[i],
         i,
+        emphasis: i === this.selectedIndex() || i === this.dispIdx(),
       }));
+  });
+
+  /**
+   * What a screen reader hears for one column: its name, each segment with its
+   * series label and value, and whether it is the chosen one.
+   *
+   * Announced through a live region rather than by making every column a
+   * focusable node. With 64 columns the node approach adds 64 tab stops to a
+   * card whose own keyboard gesture is already ←/→, and the request leaves the
+   * mechanism to the library (FR-90-03).
+   */
+  protected columnAria(i: number): string {
+    const f = this.valueFormat();
+    const fmt = (v: number) => (f ? f(v) : String(v));
+    const parts: string[] = [this.labels()[i] ?? `column ${i + 1}`];
+    const ser = this.seriesResolved();
+    if (ser) {
+      const N = this.nx();
+      for (const x of ser) {
+        const data = x.data ?? [];
+        const li = i - (N - data.length);
+        const v = li >= 0 && li < data.length ? data[li] : null;
+        if (isVal(v)) parts.push(`${x.label ?? 'series'} ${fmt(v)}`);
+      }
+    } else {
+      const v = this.data()[i];
+      if (isVal(v)) parts.push(fmt(v));
+    }
+    if (this.selectedIndex() === i) parts.push(this.selectedLabel());
+    return parts.join(', ');
+  }
+
+  /** The announcement for whichever column the reader is on, or has chosen. */
+  protected readonly liveColumn = computed(() => {
+    if (!this.isBand() || this.isEmpty()) return '';
+    const i = this.dispIdx() ?? this.selectedIndex();
+    return i == null ? '' : this.columnAria(i);
   });
 
   // ── Hover (driven by dispIdx: local pointer, else external activeIndex) ──
   protected readonly hoverX = computed<number | null>(() => {
     const i = this.dispIdx();
     if (i == null) return null;
-    return this.xOf(i);
+    // A band's centre on a bar chart, the point's own x otherwise — the same
+    // choice `labelX` already makes. Placing this with `xOf` put the crosshair
+    // and the tooltip half a slot left of the first column and half a slot
+    // right of the last, on target only in the middle: 24px out at 12 columns
+    // and 880px, which is wider than the gap between two columns (BUG-90-06).
+    return this.labelX(i);
   });
 
   /**
@@ -1575,7 +1967,11 @@ export class StrctChart {
   protected readonly hoverPt = computed<Pt | null>(() => {
     const i = this.dispIdx();
     const p = this.points();
-    return i != null && i >= 0 && i < p.length ? p[i] : null;
+    if (i == null || i < 0 || i >= p.length) return null;
+    const pt = p[i];
+    if (!pt) return null;
+    // Same correction as `hoverX`: the value mark belongs over the column.
+    return this.isBand() ? { x: this.bandOf(i), y: pt.y } : pt;
   });
   protected readonly hoverValue = computed(() => {
     const i = this.dispIdx();
@@ -1633,13 +2029,42 @@ export class StrctChart {
 
   /** Per-series value at the hovered index (multi-series tooltip; bands as `avg (min–max)`).
    *  Gap slots stay listed with `gapText`, like the single-series gap tip. */
+  /**
+   * The hovered column's total — the sum of its real segments.
+   *
+   * A stack's segments answer "how much of this is arriving" and the total
+   * answers "how much is there", which is the number the reader came for.
+   * Empty for anything that is not a stack, and empty for a column with no
+   * readings at all, because 0 would be a measurement (FR-90-02).
+   */
+  protected readonly hoverTotal = computed(() => {
+    const i = this.dispIdx();
+    const ser = this.seriesResolved();
+    if (i == null || !ser || !this.stacked() || ser.length < 2) return '';
+    const N = this.nx();
+    let sum = 0;
+    let any = false;
+    for (const x of ser) {
+      const data = x.data ?? [];
+      const li = i - (N - data.length);
+      const v = li >= 0 && li < data.length ? data[li] : null;
+      if (isVal(v)) {
+        sum += v;
+        any = true;
+      }
+    }
+    if (!any) return '';
+    const f = this.valueFormat();
+    return f ? f(sum) : String(sum);
+  });
+
   protected readonly hoverRows = computed(() => {
     const i = this.dispIdx();
     const s = this.multiSeries();
     if (i == null || !s.length) return [];
     const f = this.valueFormat();
     const fmt = (v: number) => (f ? f(v) : String(v));
-    return s.map((x) => {
+    const rows = s.map((x) => {
       const li = i - x.offset;
       const raw = li >= 0 && li < x.data.length ? x.data[li] : null;
       const v = isVal(raw) ? raw : null;
@@ -1652,6 +2077,9 @@ export class StrctChart {
         text: v == null ? this.gapText() : fmt(v) + band,
       };
     });
+    // A stack is read the way it is drawn: the segment on top is named first,
+    // so the list and the column agree.
+    return this.isBand() && this.stacked() ? rows.reverse() : rows;
   });
 
   /** Per-series hover dots (multi-series). */
@@ -1758,12 +2186,24 @@ export class StrctChart {
    * labels by `chartW / (n−1)`, so in a 784px chart they were 183.5px and
    * 244.7px apart and only a two-category chart could line up.
    */
-  protected readonly isBand = computed(() => this.type() === 'bar' && !this.isMulti());
+  /**
+   * The x axis is a set of bands rather than a line of points: labels, hover
+   * and the crosshair all belong on a band's centre. True for a single-series
+   * bar chart and for a stacked one. A multi-series bar chart that is *not*
+   * stacked would be grouped bars, which the request puts out of scope, so it
+   * keeps falling through to lines as it always has.
+   */
+  protected readonly isBand = computed(
+    () => this.type() === 'bar' && (!this.isMulti() || this.stacked()),
+  );
 
   /** One category's slot, in px. */
   protected bandSlot(): number {
     const [s, e] = this.domain();
-    const last = Math.min(e, this.data().length - 1);
+    // `nx`, not `data().length`: a stacked bar chart is fed through `series`,
+    // where `data` is empty, and dividing the plot by nothing made every slot
+    // the whole plot — 63 of 64 columns drawn off the canvas (FR-90-02).
+    const last = Math.min(e, this.nx() - 1);
     return this.chartW() / Math.max(1, last - s + 1);
   }
 
@@ -1806,9 +2246,20 @@ export class StrctChart {
 
   /** Keyboard access: arrows walk the points; Escape unwinds brush → zoom → crosshair. */
   protected onKey(event: KeyboardEvent): void {
+    if ((event.key === 'Enter' || event.key === ' ') && this.selectable() && this.isBand()) {
+      const i = this.hoverIdx() ?? this.activeIndex();
+      if (i != null) {
+        event.preventDefault();
+        this.pick(i);
+      }
+      return;
+    }
     if (event.key === 'Escape') {
       if (this.brushDrag()) {
         this.brushDrag.set(null);
+      } else if (this.selectedIndex() != null && this.selectable()) {
+        // The choice is the more deliberate of the two, so it goes first.
+        this.selectedIndex.set(null);
       } else if (this.zoomed()) {
         this.resetZoom();
       } else {
@@ -1864,6 +2315,13 @@ export class StrctChart {
     const plFrac = this.pl() / this.width();
     const rFrac = PAD.r / this.width();
     const fx = ((event.clientX - rect.left) / rect.width - plFrac) / (1 - plFrac - rFrac);
+    if (this.isBand()) {
+      // A column owns its whole slot, so the slot the pointer is inside is the
+      // answer — not the nearest band centre, which would give the first and
+      // last columns half the target of the ones in the middle. Same mistake
+      // as BUG-90-06, one layer down.
+      return Math.max(s, Math.min(e, s + Math.floor(fx * (e - s + 1))));
+    }
     return Math.max(s, Math.min(e, s + Math.round(fx * (e - s))));
   }
 
@@ -1884,9 +2342,26 @@ export class StrctChart {
       if (i != null && i !== drag.b) this.brushDrag.set({ a: drag.a, b: i });
       return;
     }
-    if (!this.interactive() || (this.type() === 'bar' && !this.isMulti())) return;
+    if (!this.interactive()) return;
     const i = this.idxAt(event);
     if (i != null) this.setHover(i);
+  }
+
+  /**
+   * Pick the column at `i`, or clear the choice when it is already the chosen
+   * one. Only this path emits; writing `selectedIndex` from outside does not.
+   */
+  private pick(i: number | null): void {
+    if (!this.selectable() || !this.isBand()) return;
+    const next = i != null && i === this.selectedIndex() ? null : i;
+    if (next === this.selectedIndex()) return;
+    this.selectedIndex.set(next);
+  }
+
+  protected onClick(event: PointerEvent | MouseEvent): void {
+    if (!this.selectable() || !this.isBand() || this.isEmpty()) return;
+    const i = this.idxAt(event as PointerEvent);
+    if (i != null) this.pick(i);
   }
 
   protected onUp(): void {

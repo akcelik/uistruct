@@ -7,10 +7,31 @@ stays here until it goes quiet.
 
 ## Open
 
-Nothing open.
+_Nothing open._
 
 ### Closed on 2026-12-08, and moved to [`archive/`](archive/)
 
+- [**`archive/typed-rows-and-number-reads-what-was-meant.md`**](archive/typed-rows-and-number-reads-what-was-meant.md)
+  — FR-89-01 / BUG-89-02, filed 2026-12-08 after HyperStruct adopted 7.30.0 and counted what it still
+  works around. Shipped in **7.31.0**: `strct-datagrid` and `strct-table` take a row type, and from
+  `[rows]` it reaches every output, callback and typed column; `[strctCellOf]` and
+  `[strctRowDetailOf]` carry it into a projected template, the way `ngForOf` does, so
+  `{{ row.nmae }}` is a compile error. Nothing changes at run time, and a template that does not ask
+  for the type is unchanged. `strct-number` reads its text by one grammar instead of `Number()`, so
+  `4.096` in a whole-number field is refused rather than held as 4; rejected text holds `NaN`,
+  reports `{ parse: { text } }`, and stays on screen after blur. Three things the request did not
+  foresee are in the release notes, each measured — among them that a row type is usually an
+  `interface`, which TypeScript does not consider a `Record<string, unknown>`.
+- [**`archive/bars-that-tell-a-capacity-story.md`**](archive/bars-that-tell-a-capacity-story.md)
+  — FR-90-01…05 / BUG-90-06, filed 2026-12-08 while redesigning the card that answers "if this host
+  goes down, where do its VMs land?". Shipped in **7.31.0**: a bar chart stacks, answers the pointer
+  and the keyboard on the whole slot, and a column can be picked with a ring that says which;
+  `--chart-neutral` and `[emphasis]` let part of the picture step back without leaving it; a
+  threshold above every value stays inside the plot and two crowded labels are nudged apart. The
+  request's own account of two of its bugs was wrong in the app's favour — a bar chart drew **no**
+  threshold and **no** crosshair, and a high threshold was **clamped** to the plot's top edge, which
+  reads as a real value at the wrong place — and the work found two more: 63 of 64 columns drawn off
+  the canvas, and two labels still 2px into each other.
 - [**`archive/sparkline-gaps-and-number-shows-what-it-holds.md`**](archive/sparkline-gaps-and-number-shows-what-it-holds.md)
   — FR-88-01 / BUG-88-02, filed 2026-12-08 while HyperStruct was making every table and chart in the
   app say when a reading **failed** instead of drawing it as empty or zero. Both items came from one
