@@ -35,7 +35,7 @@
  * app states once, five of which fail on 8.0.0; 1653 with the three for a
  * glyph drawn as elements rather than markup.
  */
-export const SPEC_COUNT = 1655;
+export const SPEC_COUNT = 1656;
 
 /**
  * Gate scripts a workflow runs: every script in `scripts/` except the

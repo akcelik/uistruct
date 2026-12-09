@@ -2507,7 +2507,11 @@ export class StrctChart {
       t.textContent = content;
       clone.appendChild(t);
     };
-    for (const tick of this.yAxisTicks()) text(this.pl() - 6, tick.y + 3.5, tick.text, 'end');
+    // The same gap the screen's label box uses, read from the same constant:
+    // the two were 6 and 8, so a downloaded chart put its y labels 2px closer
+    // to the plot than the chart it was a picture of.
+    for (const tick of this.yAxisTicks())
+      text(this.pl() - Y_AXIS_LABEL_GAP, tick.y + 3.5, tick.text, 'end');
     if (hasLabels) {
       for (const l of this.displayLabels())
         text(this.xOf(l.i), this.height() + 12, l.text, 'middle');

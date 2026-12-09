@@ -15,7 +15,7 @@ build on anything older, and several distro packages still ship 22.22.x.
 npm ci
 npx ng build strct      # library
 npx ng build showcase   # docs app
-npm test                # both projects — 1655 specs (scripts/spec-count.mjs holds this figure)
+npm test                # both projects — 1656 specs (scripts/spec-count.mjs holds this figure)
 npx ng lint             # template a11y rules are errors: justify any opt-out inline
 node scripts/a11y-smoke.mjs          # axe-core gate over 23 key routes (needs Chrome)
 node scripts/visual-regression.mjs   # pixel-diff key routes vs committed baselines

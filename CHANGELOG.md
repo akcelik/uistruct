@@ -5,6 +5,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.3.1] - 2026-12-09
+
+### Fixed
+
+- **A downloaded chart put its y-axis labels 2px closer to the plot than the
+  chart it was a picture of.** The screen's label box ends at the gutter less
+  `Y_AXIS_LABEL_GAP` (8px) while `toSVG()` anchored its tick text at the
+  gutter less a hard-coded 6. Measured, not inferred: against 8.3.0 the export
+  anchors at **x=36** where the screen's box ends at **34**. Both read the one
+  constant now, and a spec that fails on 8.3.0 (`expected [ 36 ] to deeply
+equal [ 34 ]`) holds them together.
+
+  The font still differs between the two on purpose — a standalone SVG cannot
+  resolve `--mono` or `--text-sm`, so the export bakes in `monospace` at 10px
+  — which is why the spec checks the anchor rather than the drawn width.
+
 ## [8.3.0] - 2026-12-09
 
 An axis label says which unit it is in. `.strct-chart__ytick` had a fixed 34px
