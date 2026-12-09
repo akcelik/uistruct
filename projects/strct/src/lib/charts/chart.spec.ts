@@ -270,6 +270,43 @@ describe('StrctChart', () => {
     ]).toEqual(['42']);
   });
 
+  /**
+   * The exported SVG and the screen drew the same label in two places: the DOM
+   * box ends at `pl − 8` and `toSVG()` anchored its text at `pl − 6`, so a
+   * downloaded chart sat 2px closer to the plot than the one it was a picture
+   * of. Both read the same constant now. The font does differ on purpose — a
+   * standalone SVG cannot resolve `--mono` or `--text-sm`, so the export bakes
+   * in `monospace` at 10px — and that is why this checks the anchor, not the
+   * width of the drawn text.
+   */
+  it('ends an exported y-axis label where the screen ends it', () => {
+    const fixture = TestBed.createComponent(StrctChart);
+    fixture.componentRef.setInput('data', [0, 40960, 81920]);
+    fixture.componentRef.setInput('max', 81920);
+    fixture.componentRef.setInput('yAxis', true);
+    fixture.componentRef.setInput('yTicks', 3);
+    fixture.componentRef.setInput('axisFormat', (v: number) =>
+      v > 0 ? (v / 1024).toFixed(1) + ' GB' : '0 B',
+    );
+    fixture.detectChanges();
+
+    // On screen the box is at left: 0 with text-align: end, so its width IS the
+    // x the label's right edge lands on.
+    const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.strct-chart__ytick',
+    );
+    const screenEnd = Number.parseFloat(box?.style.width ?? '');
+    expect(screenEnd).toBeGreaterThan(0);
+
+    // In the export the ticks are the text-anchor="end" nodes, so x IS that edge.
+    const ends = [...fixture.componentInstance.toSVG().matchAll(/<text\b[^>]*>/g)]
+      .map((m) => m[0])
+      .filter((t) => t.includes('text-anchor="end"'))
+      .map((t) => Number(/ x="([-\d.]+)"/.exec(t)?.[1]));
+    expect(ends.length).toBe(3);
+    expect([...new Set(ends)]).toEqual([screenEnd]);
+  });
+
   it('leaves the plot edge where it was when the y-axis is off', () => {
     const el = build({ data: [1, 2, 3] });
     expect(el.querySelector('.strct-chart__ytick')).toBeNull();
