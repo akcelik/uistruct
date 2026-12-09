@@ -1,15 +1,16 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
-  ElementRef,
-  ViewEncapsulation,
-  booleanAttribute,
   computed,
+  DestroyRef,
+  DOCUMENT,
+  ElementRef,
   inject,
   input,
   model,
   signal,
+  ViewEncapsulation,
 } from '@angular/core';
 import { strctLabels } from '../labels/labels';
 
@@ -125,6 +126,8 @@ import { strctLabels } from '../labels/labels';
   ],
 })
 export class StrctSplitter {
+  private readonly doc = inject(DOCUMENT);
+
   private readonly appText = strctLabels('splitter');
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -190,9 +193,9 @@ export class StrctSplitter {
     event.preventDefault();
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     this.dragging.set(true);
-    document.addEventListener('pointermove', this.moveHandler);
-    document.addEventListener('pointerup', this.upHandler);
-    document.addEventListener('pointercancel', this.upHandler);
+    this.doc.addEventListener('pointermove', this.moveHandler);
+    this.doc.addEventListener('pointerup', this.upHandler);
+    this.doc.addEventListener('pointercancel', this.upHandler);
   }
 
   private onDragMove(event: PointerEvent): void {
@@ -215,9 +218,9 @@ export class StrctSplitter {
   }
 
   private removeDragListeners(): void {
-    document.removeEventListener('pointermove', this.moveHandler);
-    document.removeEventListener('pointerup', this.upHandler);
-    document.removeEventListener('pointercancel', this.upHandler);
+    this.doc.removeEventListener('pointermove', this.moveHandler);
+    this.doc.removeEventListener('pointerup', this.upHandler);
+    this.doc.removeEventListener('pointercancel', this.upHandler);
   }
 
   /** Document direction — pointer coordinates and arrow keys are physical, panes are logical. */

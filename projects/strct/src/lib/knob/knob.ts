@@ -1,15 +1,16 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
-  ViewEncapsulation,
   computed,
+  DestroyRef,
+  DOCUMENT,
+  ElementRef,
   forwardRef,
+  HostListener,
   inject,
   input,
   signal,
-  ElementRef,
-  HostListener,
+  ViewEncapsulation,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
@@ -142,6 +143,8 @@ const COLOR: Record<StrctKnobStatus, string> = {
   ],
 })
 export class StrctKnob implements ControlValueAccessor {
+  private readonly doc = inject(DOCUMENT);
+
   private readonly elementRef = inject(ElementRef<HTMLElement>);
 
   /** Minimum allowed value. */
@@ -204,9 +207,9 @@ export class StrctKnob implements ControlValueAccessor {
   }
 
   private endDrag(): void {
-    window.removeEventListener('pointermove', this.onMove);
-    window.removeEventListener('pointerup', this.onUp);
-    window.removeEventListener('pointercancel', this.onUp);
+    this.doc.defaultView?.removeEventListener('pointermove', this.onMove);
+    this.doc.defaultView?.removeEventListener('pointerup', this.onUp);
+    this.doc.defaultView?.removeEventListener('pointercancel', this.onUp);
   }
 
   protected onPointerDown(event: PointerEvent): void {
@@ -215,9 +218,9 @@ export class StrctKnob implements ControlValueAccessor {
     (this.elementRef.nativeElement.firstElementChild as HTMLElement)?.focus?.();
     this.dragStartY = event.clientY;
     this.dragStartValue = this.value();
-    window.addEventListener('pointermove', this.onMove);
-    window.addEventListener('pointerup', this.onUp);
-    window.addEventListener('pointercancel', this.onUp);
+    this.doc.defaultView?.addEventListener('pointermove', this.onMove);
+    this.doc.defaultView?.addEventListener('pointerup', this.onUp);
+    this.doc.defaultView?.addEventListener('pointercancel', this.onUp);
   }
 
   @HostListener('keydown', ['$event'])

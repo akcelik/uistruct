@@ -91,6 +91,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx ng build strct
+      # The library has to survive a machine with no DOM. Rendered for real in
+      # Node — no window, no global document, Angular's own server DOM — 39 of
+      # 132 components threw on 8.1.0: 34 of them because strct-icon set
+      # [innerHTML] on an <svg>, which that DOM does not implement. Runs on the
+      # published bundle, so it checks what consumers install.
+      - name: Assert every component renders on a server
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ssr.mjs
 
   a11y-smoke:
     runs-on: ubuntu-latest

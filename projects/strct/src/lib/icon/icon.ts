@@ -756,6 +756,79 @@ export type StrctIconMode = 'none' | 'maintenance' | 'maintenanceEntering';
 // One warning per unknown name per app run — enough to surface the bug
 // without flooding the console from a list render.
 const warnedUnknownIcons = new Set<string>();
+
+/** One drawn shape of a glyph, as the template renders it. */
+interface StrctGlyphShape {
+  tag: 'path' | 'circle' | 'rect' | 'ellipse' | 'line';
+  attrs: Record<string, string>;
+}
+
+/**
+ * Attributes the template binds, per shape. Measured across the 200 built-in
+ * glyphs: `path` uses `d`, `stroke-dasharray`, `pathLength`; `circle` adds
+ * `fill` and `stroke`; `rect` uses the box plus `rx`. The lists are a little
+ * wider than that, and anything outside them sends the glyph down the
+ * `[innerHTML]` branch rather than dropping an attribute nobody would notice
+ * was gone — which is how the dashed frame on `vm` would have been lost.
+ */
+const GLYPH_ATTRS: Record<StrctGlyphShape['tag'], readonly string[]> = {
+  path: ['d', 'fill', 'stroke', 'stroke-dasharray', 'pathLength'],
+  circle: ['cx', 'cy', 'r', 'fill', 'stroke', 'stroke-dasharray', 'pathLength'],
+  rect: [
+    'x',
+    'y',
+    'width',
+    'height',
+    'rx',
+    'ry',
+    'fill',
+    'stroke',
+    'stroke-dasharray',
+    'pathLength',
+  ],
+  ellipse: ['cx', 'cy', 'rx', 'ry', 'fill', 'stroke', 'stroke-dasharray', 'pathLength'],
+  line: ['x1', 'y1', 'x2', 'y2', 'fill', 'stroke', 'stroke-dasharray', 'pathLength'],
+};
+
+/**
+ * Glyph markup → shapes the template can draw as real elements.
+ *
+ * The built-in glyphs are a closed vocabulary — measured across all 200:
+ * `path` (295), `circle` (123), `rect` (84), `ellipse` (2) and `line` (1),
+ * with no `<g>`, no text node and no nesting. Drawing them as elements rather
+ * than assigning `[innerHTML]` on the `<svg>` is what makes the icon render on
+ * a server: Angular creates `<svg>` with `createElementNS`, and Angular's own
+ * server DOM throws `NotYetImplemented` for `innerHTML` in the SVG namespace
+ * (it supports it in the HTML namespace, which is why `.strct-icon__raw`
+ * already worked).
+ *
+ * Returns `null` for anything this does not fully recognise, so a glyph an app
+ * registered with `registerStrctIcon()` — which may hold `<g>`, `<text>` or a
+ * gradient — still goes through `[innerHTML]` and renders in a browser exactly
+ * as before, rather than silently losing parts of itself.
+ */
+function parseGlyph(markup: string): StrctGlyphShape[] | null {
+  if (markup === '') return [];
+  const shapes: StrctGlyphShape[] = [];
+  let rest = markup;
+  while (rest.length) {
+    const m = rest.match(/^\s*<(path|circle|rect|ellipse|line)\b((?:[^>"]|"[^"]*")*?)\s*\/?>/);
+    if (!m) return null; // a tag, a text node or a shape we do not model
+    const attrs: Record<string, string> = {};
+    let attrRest = m[2];
+    while (attrRest.trim().length) {
+      const a = attrRest.match(/^\s*([\w-]+)="([^"]*)"/);
+      if (!a) return null; // an attribute shape we do not model
+      if (!GLYPH_ATTRS[m[1] as StrctGlyphShape['tag']].includes(a[1])) return null; // not bound below
+      attrs[a[1]] = a[2];
+      attrRest = attrRest.slice(a[0].length);
+    }
+    shapes.push({ tag: m[1] as StrctGlyphShape['tag'], attrs });
+    rest = rest.slice(m[0].length);
+    if (!rest.trim().length) break;
+  }
+  return shapes;
+}
 /** One warning per app run for a count and a mode asking for the same corner. */
 let warnedCountOverMode = false;
 
@@ -765,7 +838,85 @@ let warnedCountOverMode = false;
   encapsulation: ViewEncapsulation.None,
   template: `@if (isRaw()) {
       <span class="strct-icon__raw" [innerHTML]="rawSvg()"></span>
+    } @else if (shapes(); as drawn) {
+      <svg
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        [attr.stroke-width]="strokeWidth()"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        role="img"
+        [attr.aria-label]="accessibleLabel() || null"
+        [attr.aria-hidden]="accessibleLabel() ? null : 'true'"
+      >
+        @for (s of drawn; track $index) {
+          @switch (s.tag) {
+            @case ('path') {
+              <path
+                [attr.d]="s.attrs['d'] ?? null"
+                [attr.fill]="s.attrs['fill'] ?? null"
+                [attr.stroke]="s.attrs['stroke'] ?? null"
+                [attr.stroke-dasharray]="s.attrs['stroke-dasharray'] ?? null"
+                [attr.pathLength]="s.attrs['pathLength'] ?? null"
+              />
+            }
+            @case ('circle') {
+              <circle
+                [attr.cx]="s.attrs['cx'] ?? null"
+                [attr.cy]="s.attrs['cy'] ?? null"
+                [attr.r]="s.attrs['r'] ?? null"
+                [attr.fill]="s.attrs['fill'] ?? null"
+                [attr.stroke]="s.attrs['stroke'] ?? null"
+                [attr.stroke-dasharray]="s.attrs['stroke-dasharray'] ?? null"
+                [attr.pathLength]="s.attrs['pathLength'] ?? null"
+              />
+            }
+            @case ('rect') {
+              <rect
+                [attr.x]="s.attrs['x'] ?? null"
+                [attr.y]="s.attrs['y'] ?? null"
+                [attr.width]="s.attrs['width'] ?? null"
+                [attr.height]="s.attrs['height'] ?? null"
+                [attr.rx]="s.attrs['rx'] ?? null"
+                [attr.ry]="s.attrs['ry'] ?? null"
+                [attr.fill]="s.attrs['fill'] ?? null"
+                [attr.stroke]="s.attrs['stroke'] ?? null"
+                [attr.stroke-dasharray]="s.attrs['stroke-dasharray'] ?? null"
+                [attr.pathLength]="s.attrs['pathLength'] ?? null"
+              />
+            }
+            @case ('ellipse') {
+              <ellipse
+                [attr.cx]="s.attrs['cx'] ?? null"
+                [attr.cy]="s.attrs['cy'] ?? null"
+                [attr.rx]="s.attrs['rx'] ?? null"
+                [attr.ry]="s.attrs['ry'] ?? null"
+                [attr.fill]="s.attrs['fill'] ?? null"
+                [attr.stroke]="s.attrs['stroke'] ?? null"
+                [attr.stroke-dasharray]="s.attrs['stroke-dasharray'] ?? null"
+                [attr.pathLength]="s.attrs['pathLength'] ?? null"
+              />
+            }
+            @case ('line') {
+              <line
+                [attr.x1]="s.attrs['x1'] ?? null"
+                [attr.y1]="s.attrs['y1'] ?? null"
+                [attr.x2]="s.attrs['x2'] ?? null"
+                [attr.y2]="s.attrs['y2'] ?? null"
+                [attr.fill]="s.attrs['fill'] ?? null"
+                [attr.stroke]="s.attrs['stroke'] ?? null"
+                [attr.stroke-dasharray]="s.attrs['stroke-dasharray'] ?? null"
+                [attr.pathLength]="s.attrs['pathLength'] ?? null"
+              />
+            }
+          }
+        }
+      </svg>
     } @else {
+      <!-- A glyph this component does not model: an app's own, registered with
+           registerStrctIcon(). Unchanged in a browser; it is the one icon
+           shape a server cannot draw. -->
       <svg
         viewBox="0 0 16 16"
         fill="none"
@@ -1325,6 +1476,16 @@ export class StrctIcon {
     }
     return this.sanitizer.bypassSecurityTrustHtml(glyph ?? '');
   });
+  /**
+   * The glyph as shapes, or `null` when it is not one this component models —
+   * which sends it down the `[innerHTML]` branch instead. Reads `svg()` for
+   * the unknown-name warning, so a bad name still says so exactly once.
+   */
+  protected readonly shapes = computed<StrctGlyphShape[] | null>(() => {
+    this.svg();
+    return parseGlyph(STRCT_ICONS[this.iconName()] ?? '');
+  });
+
   protected readonly rawSvg = computed<SafeHtml>(() =>
     this.sanitizer.bypassSecurityTrustHtml(STRCT_RAW_ICONS[this.iconName()] ?? ''),
   );

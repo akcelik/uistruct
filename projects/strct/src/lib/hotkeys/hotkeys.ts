@@ -1,18 +1,19 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
+  DOCUMENT,
+  effect,
   ElementRef,
   HostListener,
-  Injectable,
-  OnDestroy,
-  ViewEncapsulation,
-  computed,
-  effect,
   inject,
+  Injectable,
   input,
   model,
+  OnDestroy,
   signal,
+  ViewEncapsulation,
 } from '@angular/core';
 import { strctLabels } from '../labels/labels';
 import { StrctIcon } from '../icon/icon';
@@ -72,6 +73,8 @@ function expand(combo: string): string[] {
  */
 @Injectable({ providedIn: 'root' })
 export class StrctHotkeysService implements OnDestroy {
+  private readonly doc = inject(DOCUMENT);
+
   private readonly registry = signal<StrctHotkey[]>([]);
   /** All registered hotkeys (for the help overlay). */
   readonly hotkeys = this.registry.asReadonly();
@@ -79,7 +82,7 @@ export class StrctHotkeysService implements OnDestroy {
   private readonly listener = (event: KeyboardEvent) => this.onKeydown(event);
 
   constructor() {
-    document.addEventListener('keydown', this.listener);
+    this.doc.addEventListener('keydown', this.listener);
   }
 
   /** Register a hotkey; the returned function unregisters it. */
@@ -102,7 +105,7 @@ export class StrctHotkeysService implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    document.removeEventListener('keydown', this.listener);
+    this.doc.removeEventListener('keydown', this.listener);
   }
 }
 
