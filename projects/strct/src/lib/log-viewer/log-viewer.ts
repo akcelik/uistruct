@@ -299,7 +299,9 @@ export class StrctLogViewer {
   readonly wrapLimitNote = input(
     this.appText.wrapLimitNote ?? 'Line limit reached — wrapping disabled',
   );
+  /** Unit after the line count in the header — "1 204 lines". */
   readonly linesLabel = input(this.appText.linesLabel ?? 'lines');
+  /** Shown in place of the stream when there is nothing to show. */
   readonly emptyLabel = input(this.appText.emptyLabel ?? 'No log lines.');
 
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
