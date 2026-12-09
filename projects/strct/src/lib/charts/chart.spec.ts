@@ -240,6 +240,44 @@ describe('StrctChart', () => {
     expect(build({ data: [1, 2, 3] }).querySelector('.strct-chart__ytick')).toBeNull();
   });
 
+  /**
+   * BUG-91-01. The gutter was a fixed 42px with a 34px label box, so any
+   * `axisFormat` that adds a unit printed a label wider than the box and it
+   * broke at the space: "80.0 GB" became "80.0" over "GB". How wide the gutter
+   * grows to can only be measured in a real browser, and
+   * `scripts/chart-axis-units.mjs` measures it. What is held here is the other
+   * half: the box is BOUND to the gutter instead of being a constant in the
+   * stylesheet, and with nothing measured the gutter is still the 42px it
+   * always was — which is exactly what a server renders.
+   */
+  it('binds the y-axis label box to the gutter and falls back to the old one', () => {
+    const el = build({
+      data: [0, 40960, 81920],
+      max: 81920,
+      yAxis: true,
+      yTicks: 3,
+      axisFormat: (v: number) => (v > 0 ? (v / 1024).toFixed(1) + ' GB' : '0 B'),
+    });
+    const ticks = [...el.querySelectorAll<HTMLElement>('.strct-chart__ytick')];
+    expect(ticks.length).toBe(3);
+    // The label the bug was filed about is printed whole, never shortened.
+    expect(ticks.map((t) => t.textContent?.trim())).toContain('80.0 GB');
+    // Bound to the gutter's own arithmetic (42 − 8), not set in the stylesheet.
+    for (const t of ticks) expect(t.style.width).toBe('34px');
+    // Nothing was measured here, so the plot starts where it always did.
+    expect([
+      ...new Set([...el.querySelectorAll('.strct-chart__grid')].map((g) => g.getAttribute('x1'))),
+    ]).toEqual(['42']);
+  });
+
+  it('leaves the plot edge where it was when the y-axis is off', () => {
+    const el = build({ data: [1, 2, 3] });
+    expect(el.querySelector('.strct-chart__ytick')).toBeNull();
+    expect([
+      ...new Set([...el.querySelectorAll('.strct-chart__grid')].map((g) => g.getAttribute('x1'))),
+    ]).toEqual(['8']);
+  });
+
   it('draws one gridline per yTicks tick', () => {
     expect(build({ data: [1, 2, 3] }).querySelectorAll('.strct-chart__grid').length).toBe(3);
     expect(

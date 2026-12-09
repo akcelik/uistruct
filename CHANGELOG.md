@@ -5,6 +5,56 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.3.0] - 2026-12-09
+
+An axis label says which unit it is in. `.strct-chart__ytick` had a fixed 34px
+box inside a fixed 42px gutter and wrapped freely, so any `axisFormat` that
+adds a unit printed a label too wide for it and the label broke at the space:
+**"80.0 GB" became "80.0" over "GB"**, and the half-line each piece sat from
+the gridline it named was measured at exactly 9px — half of the 18px line box.
+
+### Fixed
+
+- **A y-axis tick label is one line, and the gutter is measured from the
+  widest label the axis actually prints** (BUG-91-01). `Y_AXIS_GUTTER` is now
+  only a floor: a chart whose labels already fitted keeps the exact 42px
+  gutter and 34px label box it had, and nothing that was right moves. Measured
+  on the two filed formatters, at two window widths: `"80.0 GB"` takes the
+  gutter to **58px** and `"24.0k IOPS"` to **80px** — same data, only the
+  formatter differs — with every label **0.00px** off its gridline.
+- The gutter follows the label, not the chart: both widths read the same 58 /
+  80px. It is capped at a third of the chart's width, because a formatter can
+  return anything and a label that leaves no plot is worse than a clipped one.
+
+### Measured
+
+- **27 browser checks** in the new `scripts/chart-axis-units.mjs`, wired into
+  CI. **10 of them fail on 8.2.0.** The naive fix fails too, which is the
+  point of the gate: `white-space: nowrap` with the gutter left fixed stops
+  the wrapping and puts the label's box across the plot instead — **6 checks**
+  catch that, and the filed request predicted it in those words.
+- **126 visual baselines**, of which only the two `line` page crops move, and
+  they move because the page carries a new demo. The 12 other baselines
+  `--update` rewrote were measured against unmodified `main` first and drift
+  there too (0.034–0.040%), so they were reverted rather than baked in.
+- **132 of 132 components still render on a server**: the measurement runs in
+  `afterEveryRender`, which never runs there, so SSR renders the floor.
+- **1655 specs**, two new. One fails on 8.2.0 (`expected '' to be '34px'`):
+  the label box is bound to the gutter now instead of being set in the
+  stylesheet. The other guards the y-axis-off case, and passes on 8.2.0 too.
+
+### Noted
+
+Two things the request's own account had slightly off, both in the library's
+favour and neither changing the fix:
+
+- It expected the _middle_ of a two-line label to sit half a line below its
+  gridline. The box's middle stayed **on** the line — `translateY(-50%)` saw
+  to that — and it was the two halves that straddled it, 9px either way.
+- It read `"0 B"` as the one label that stayed on one line. True for `"0 B"`,
+  but any unit of three characters or more wrapped at **every** value: the
+  IOPS fixture broke `"0 IOPS"` onto two lines as well.
+
 ## [8.2.0] - 2026-12-09
 
 The library runs where there is no browser. Nothing had ever rendered it on a

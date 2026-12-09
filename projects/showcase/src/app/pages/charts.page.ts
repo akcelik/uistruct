@@ -199,6 +199,47 @@ import { DemoBlock, PageHeader } from '../ui/demo';
     </app-demo>
 
     <app-demo
+      anchor="line-axis-units"
+      owner="line"
+      heading="Axis labels that carry their unit"
+      description='BUG-91-01. A tick label says which unit the axis is in, so the axis needs no separate caption. The left gutter is measured from the widest label the axis actually prints: the label stays on one line, centred on its gridline, and a longer unit widens the gutter instead of folding into it. Before 8.3.0 the gutter was a fixed 42px with a 34px label box, so "80.0 GB" broke after the space and sat half a line below the gridline it named. The two charts below carry the same shape of data and differ only in their formatter — the wider unit gets the wider gutter.'
+      code='<strct-chart [data]="memMb" yAxis [axisFormat]="byteText" [valueFormat]="byteText" />'
+    >
+      <div class="chart-box chart-box--stack">
+        <div id="axis-units-gb">
+          <strct-chart
+            [data]="memMb"
+            yAxis
+            grid
+            area
+            [min]="0"
+            [max]="81920"
+            [labels]="hours"
+            [xTicks]="7"
+            [axisFormat]="byteText"
+            [valueFormat]="byteText"
+            [height]="170"
+          />
+        </div>
+        <div id="axis-units-iops">
+          <strct-chart
+            [data]="iopsSeries"
+            yAxis
+            grid
+            area
+            [min]="0"
+            [max]="24000"
+            [labels]="hours"
+            [xTicks]="7"
+            [axisFormat]="iopsText"
+            [valueFormat]="iopsText"
+            [height]="170"
+          />
+        </div>
+      </div>
+    </app-demo>
+
+    <app-demo
       anchor="line-categorical"
       owner="line"
       heading="Categorical series — theme data palette"
@@ -1743,6 +1784,20 @@ export class ChartsPage implements OnDestroy {
     { value: 90, status: 'critical', label: 'cap' },
   ];
   protected readonly pctFormat = (v: number) => v.toFixed(0) + '%';
+
+  // BUG-91-01 fixture: HyperStruct's own size text — the label carries its unit,
+  // because a bare number hides which unit the axis is in. Input is MB.
+  protected readonly byteText = (mb: number): string => {
+    if (mb <= 0) return '0 B';
+    if (mb >= 1024 * 1024) return (mb / (1024 * 1024)).toFixed(2) + ' TB';
+    if (mb >= 1024) return (mb / 1024).toFixed(1) + ' GB';
+    return mb.toFixed(0) + ' MB';
+  };
+  /** A deliberately wider unit, so the gutter cannot be a constant that happens to fit. */
+  protected readonly iopsText = (v: number): string =>
+    v >= 1000 ? (v / 1000).toFixed(1) + 'k IOPS' : v.toFixed(0) + ' IOPS';
+  protected readonly memMb = [20480, 30720, 26624, 51200, 45056, 65536, 40960];
+  protected readonly iopsSeries = [4200, 9800, 7400, 15600, 12400, 21000, 11800];
 
   // Monitoring demo: 30-minute CPU window with an agent outage (nulls) and a
   // min–max envelope around the per-bucket average.

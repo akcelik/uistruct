@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   ViewEncapsulation,
+  afterEveryRender,
   afterNextRender,
   booleanAttribute,
   computed,
@@ -15,6 +16,7 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { strctLabels } from '../labels/labels';
 import { StrctChartStatus } from './sparkline';
@@ -167,8 +169,22 @@ const COLOR: Record<StrctChartStatus, string> = {
 /** Fallback width (px) before the element is measured. */
 const W0 = 600;
 const PAD = { l: 8, r: 8, t: 14, b: 12 };
-/** Left gutter when the y-axis scale labels are shown. */
+/**
+ * Floor for the left gutter when the y-axis scale labels are shown. It was a
+ * fixed 42px with a 34px label box, and any `axisFormat` that adds a unit
+ * prints a label wider than that: "80.0 GB" broke after the space (BUG-91-01).
+ * The gutter is measured from the widest label the axis actually prints now,
+ * and this is only the floor — a chart whose labels already fitted keeps the
+ * exact gutter it had, so nothing that was right moves.
+ */
 const Y_AXIS_GUTTER = 42;
+/** Space between the label's right edge and the plot. The old 42 − 34. */
+const Y_AXIS_LABEL_GAP = 8;
+/**
+ * Ceiling, as a share of the chart's width: a formatter can return anything,
+ * and a label long enough to leave no plot is worse than a clipped label.
+ */
+const Y_AXIS_GUTTER_MAX = 0.33;
 
 let chartUid = 0;
 
@@ -608,7 +624,9 @@ interface SeriesRender {
 
         @if (yAxis()) {
           @for (t of yAxisTicks(); track t.value) {
-            <div class="strct-chart__ytick" [style.top.px]="t.y">{{ t.text }}</div>
+            <div #ytick class="strct-chart__ytick" [style.top.px]="t.y" [style.width.px]="ytickW()">
+              {{ t.text }}
+            </div>
           }
         }
 
@@ -917,7 +935,13 @@ interface SeriesRender {
       .strct-chart__ytick {
         position: absolute;
         left: 0;
-        width: ${Y_AXIS_GUTTER - 8}px;
+        /* One line, always: the gutter widens to fit instead of the label
+           folding into it. overflow: hidden only matters for the single frame
+           between the first paint and the measurement — it clips rather than
+           letting the label spill over the plot — and it does not hide the text
+           from scrollWidth, which is what measures it. */
+        white-space: nowrap;
+        overflow: hidden;
         text-align: end;
         transform: translateY(-50%);
         pointer-events: none;
@@ -1278,6 +1302,14 @@ export class StrctChart {
   /** Measured pixel width → 1:1 viewBox so dots / glow stay crisp at any size. */
   protected readonly width = signal(W0);
   private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('svg');
+  private readonly ytickRefs = viewChildren<ElementRef<HTMLElement>>('ytick');
+  /**
+   * Widest y-axis label in px, measured from the rendered ticks; 0 before the
+   * first read. Measured rather than computed from the string because
+   * `axisFormat` may return anything and `--mono` may not be the font this
+   * library ships — only the browser knows how wide the label came out.
+   */
+  private readonly yLabelW = signal(0);
 
   // Live-scroll state.
   protected readonly slidePx = signal(0);
@@ -1326,6 +1358,23 @@ export class StrctChart {
         ro.observe(el);
         destroyRef.onDestroy(() => ro.disconnect());
       }
+    });
+
+    // The gutter has to clear the widest label the axis prints, and only the
+    // browser knows how wide that came out: `axisFormat` can return anything.
+    // Read in the `read` phase, with the ticks already in the DOM — and because
+    // they are `white-space: nowrap`, `scrollWidth` is the full text width even
+    // while the box is still the narrow one, so a single pass settles it. It
+    // converges rather than oscillating: once the box is as wide as the text,
+    // `scrollWidth` reports that same width. Never runs on a server, which is
+    // why SSR renders the floor.
+    afterEveryRender({
+      read: () => {
+        if (!this.yAxis()) return;
+        let w = 0;
+        for (const r of this.ytickRefs()) w = Math.max(w, r.nativeElement.scrollWidth);
+        if (w && Math.abs(w - this.yLabelW()) > 0.5) this.yLabelW.set(w);
+      },
     });
 
     // On each new data frame in live mode, jump one step right then ease back to
@@ -1382,8 +1431,21 @@ export class StrctChart {
     return e > s ? [s, e] : [0, n - 1];
   });
 
-  /** Left padding: wider when the y-axis labels are shown. */
-  protected readonly pl = computed(() => (this.yAxis() ? Y_AXIS_GUTTER : PAD.l));
+  /**
+   * Left padding: wide enough for the widest label the y-axis actually prints.
+   * `Y_AXIS_GUTTER` is the floor, so a chart whose labels already fitted keeps
+   * the gutter it had; `yLabelW` is 0 until the first measurement, and on a
+   * server it stays 0, so SSR renders the floor.
+   */
+  protected readonly pl = computed(() => {
+    if (!this.yAxis()) return PAD.l;
+    const w = this.yLabelW();
+    if (!w) return Y_AXIS_GUTTER;
+    const ceiling = Math.max(Y_AXIS_GUTTER, this.width() * Y_AXIS_GUTTER_MAX);
+    return Math.min(Math.max(Y_AXIS_GUTTER, w + Y_AXIS_LABEL_GAP), ceiling);
+  });
+  /** The label box: the gutter, less the gap that keeps it off the plot. */
+  protected readonly ytickW = computed(() => this.pl() - Y_AXIS_LABEL_GAP);
   private chartW(): number {
     return this.width() - this.pl() - PAD.r;
   }
