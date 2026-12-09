@@ -153,12 +153,11 @@ for (const path of sheets(LIB)) {
     );
 }
 
-// The scale lives on :root, once — plus, for one major, once more inside the
-// [data-visual='6'] shim that hands an app back the 6.x values.
+// The scale lives on :root, once. The [data-visual='6'] shim used to declare
+// it a second time; 8.0.0 removed the shim, so there is nothing to subtract.
 const tokens = readFileSync(TOKENS, 'utf8');
 const rootBlock = tokens.match(/^:root \{$([\s\S]*?)^\}$/m)?.[1] ?? '';
-const shim = tokens.match(/^\[data-visual='6'\] \{$([\s\S]*?)^\}$/m)?.[1] ?? '';
-const live = tokens.replace(/^\[data-visual='6'\] \{$[\s\S]*?^\}$/m, '');
+const live = tokens;
 for (const name of SCALE) {
   const declarations = [...live.matchAll(new RegExp(`^\\s*${name}:`, 'gm'))].length;
   if (declarations === 0) problems.push(`${name} is not declared`);

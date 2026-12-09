@@ -276,8 +276,11 @@ export interface StrctProgressSegment {
         background: var(--acc);
         transition: width 0.3s ease;
       }
+      /* --chart-neutral, not --t3: "neutral" is a data role and has to mean
+         the same thing in a bar as it does in a gauge or a stacked column.
+         --t3 is a text colour that happened to be grey. */
       .strct-progress--neutral .strct-progress__fill {
-        background: var(--t3);
+        background: var(--chart-neutral);
       }
       .strct-progress--success .strct-progress__fill {
         background: var(--success);
@@ -290,7 +293,7 @@ export interface StrctProgressSegment {
       }
       /* A segment's own tone wins over the bar's, whatever the host class. */
       .strct-progress .strct-progress__fill--neutral {
-        background: var(--t3);
+        background: var(--chart-neutral);
       }
       .strct-progress .strct-progress__fill--accent {
         background: var(--acc);

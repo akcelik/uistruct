@@ -386,10 +386,44 @@ const ROUTES = [
   ['card-severity', '/components/card', '#examples', undefined, '.doc__examples'],
   ['hero-severity', '/components/hero', '#examples', undefined, '.doc__examples'],
 ];
+/**
+ * [name, palette, mode, wideOnly?] — arctic shoots every route; the other two
+ * palettes shoot `WIDE` only.
+ *
+ * Until 8.0.0 every one of the 98 baselines was arctic, so ember and sage had
+ * no pixel coverage at all — and the drift this file measures with
+ * MAX_MEAN_DRIFT is exactly a palette drift. Shooting all six schemes against
+ * all 49 cases would be 294 baselines and roughly three times the CI minute
+ * of the whole gate, most of it re-proving layout that cannot differ by
+ * palette. So the other four schemes shoot the cases where the palette is the
+ * subject: the dashboard, the severity ladders and the charts.
+ */
+const WIDE = new Set([
+  'alert-severity',
+  'card-severity',
+  'hero-severity',
+  'bar-categories',
+  'product-accent',
+  'progress-markers',
+  'button-solid',
+]);
 const SCHEMES = [
   ['arctic-dark', 'arctic', 'dark'],
   ['arctic-light', 'arctic', 'light'],
+  ['ember-dark', 'ember', 'dark', true],
+  ['ember-light', 'ember', 'light', true],
+  ['sage-dark', 'sage', 'dark', true],
+  ['sage-light', 'sage', 'light', true],
 ];
+
+const unknownWide = [...WIDE].filter((n) => !ROUTES.some(([name]) => name === n));
+if (unknownWide.length) {
+  console.error(
+    `✗ WIDE names no such case: ${unknownWide.join(', ')} — a typo here silently ` +
+      `drops a palette's only coverage of it.`,
+  );
+  process.exit(1);
+}
 
 const MIME = {
   '.html': 'text/html',
@@ -550,7 +584,7 @@ try {
   let failures = 0;
   const rows = [];
   let pinned = null;
-  for (const [schemeName, palette, mode] of SCHEMES) {
+  for (const [schemeName, palette, mode, wideOnly] of SCHEMES) {
     // One scheme at a time: these scripts share the page's global scope and
     // every one of them runs on every new document, so the second scheme's
     // script used to redeclare `const s`, throw, and never reach its own
@@ -571,6 +605,7 @@ try {
     });
     pinned = added?.identifier ?? null;
     for (const [routeName, route, anchor, prepare, selector] of ROUTES) {
+      if (wideOnly && !WIDE.has(routeName)) continue;
       const name = `${routeName}--${schemeName}`;
       await send('Page.navigate', { url: `http://127.0.0.1:${PORT}${route}` });
       await sleep(2600);

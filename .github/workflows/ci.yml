@@ -32,6 +32,13 @@ jobs:
       # sizes the scale cannot yet express only shrink.
       - name: Assert every size comes from the scale
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/token-scale.mjs
+      # The accent may not look like a verdict. For three releases each palette
+      # picked its own, and two of them landed on a status colour: sage's
+      # accent was ΔE 0.019 from --success and ember's 0.065 from --warning, so
+      # a primary button and "this is fine" were one colour. The gate holds
+      # ΔE 0.12 in all six schemes, plus the contrast the token file promises.
+      - name: Assert the accent is no verdict
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/colour-roles.mjs
       # A gate that runs nowhere is not a gate, and a measured claim citing
       # one is not measured. 7.26.0 shipped `alert-stack` and 7.27.0
       # `state-ribbon` — 137 checks between them, backing eight claims on the

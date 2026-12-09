@@ -15,12 +15,23 @@ export interface StrctDonutSegment {
   color?: string;
 }
 
+/**
+ * The default slice colours: the unjudged majority, then the three verdicts.
+ *
+ * Slots 1 and 5 were `--acc`, so a ring drew its largest slice in the
+ * interaction colour — and in sage that colour was ΔE 0.019 from `--success`,
+ * which made the biggest slice of every unconfigured donut look like good
+ * news. `--chart-1` is no better here: it is the categorical slot, and in
+ * ember it is the amber a reader has been taught to treat as a warning. The
+ * first slice of a ring nobody has coloured is simply the part with no verdict
+ * attached, which is what `--chart-neutral` is for.
+ */
 const PALETTE = [
-  'var(--acc)',
+  'var(--chart-neutral)',
   'var(--success)',
   'var(--warning)',
   'var(--critical)',
-  'color-mix(in srgb, var(--acc) 55%, var(--bg-1))',
+  'color-mix(in srgb, var(--chart-neutral) 55%, var(--bg-1))',
   'var(--t3)',
 ];
 
