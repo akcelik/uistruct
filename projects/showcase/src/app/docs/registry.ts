@@ -1638,7 +1638,14 @@ export const DOCS: DocCategory[] = [
           { name: 'step', type: 'number', default: '1', description: 'Increment.' },
           { name: 'size', type: 'number', default: '96', description: 'Diameter in pixels.' },
           { name: 'thickness', type: 'number', default: '9', description: 'Arc stroke width.' },
-          { name: 'status', type: CHART_STATUS, default: `'accent'`, description: 'Arc color.' },
+          {
+            name: 'status',
+            type: CHART_STATUS,
+            default: 'null',
+            description:
+              'Arc colour. Left unset the gauge states no verdict: neutral on its own, ' +
+              'and success when thresholds are given and the value is under them.',
+          },
           { name: 'label', type: 'string', default: `''`, description: 'Caption under the value.' },
         ],
         do: ['Use for a compact, glanceable single value (fan %, temperature).'],
@@ -5234,7 +5241,7 @@ export const DOCS: DocCategory[] = [
         selector: 'strct-donut',
         importNames: ['StrctDonut', 'StrctDonutSegment'],
         summary: 'Interactive proportional ring chart.',
-        lead: 'A donut chart for parts of a whole, with rounded, gapped slices and a sweep-in animation. Hover a slice (or its legend row) to highlight it — the others dim and the center reads out that slice’s value + share. Segments are `{ value; label; color? }`.',
+        lead: 'A donut chart for parts of a whole, with rounded, gapped slices and a sweep-in animation. Hover a slice (or its legend row) to highlight it — the others dim and the center reads out that slice’s value + share. Segments are `{ value; label; color? }`. A slice with no `color` is drawn from the default palette, which runs no-verdict first and then success, warning, critical — so a ring nobody has coloured never claims its largest slice is good news.',
         inputs: [
           {
             name: 'segments',
@@ -5305,7 +5312,14 @@ export const DOCS: DocCategory[] = [
         lead: 'A radial gauge for a single bounded value (0–100), with a semantic arc color.',
         inputs: [
           { name: 'value', type: 'number', default: '0', description: 'Value 0–100.' },
-          { name: 'status', type: CHART_STATUS, default: `'accent'`, description: 'Arc color.' },
+          {
+            name: 'status',
+            type: CHART_STATUS,
+            default: 'null',
+            description:
+              'Arc colour. Left unset the gauge states no verdict: neutral on its own, ' +
+              'and success when thresholds are given and the value is under them.',
+          },
           {
             name: 'thresholds',
             type: '{ warning?: number; critical?: number } | null',

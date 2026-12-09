@@ -5,6 +5,83 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.0.0] - 2026-12-09
+
+Colour means something. For three releases each palette picked its own accent
+and two of them picked a colour the status roles already owned — on a sage
+screen the primary button, the "98% OK" badge and an unconfigured memory gauge
+were one green. Green, amber and red belong to the verdicts now, and the
+accent is monochrome. **No input, output or exported name is renamed or
+removed**; see [docs/migration-8.md](docs/migration-8.md).
+
+### Changed
+
+- **The accent is no longer a colour.** Measured in OKLab on 7.31.0, `--acc`
+  sat ΔE **0.019** from `--success` in `sage-dark` (hue 15°) and 0.034 in
+  `sage-light`, and ΔE 0.057–0.065 from `--warning` in both ember schemes. At
+  0.019 they are the same colour — about one just-noticeable difference apart.
+  Only `arctic` was ever clear of it, at 0.121.
+
+  There was no third way. A rotation that clears the bar lands `ember` in
+  lilac (`#b295c9`, 119° away) because warning, critical and success own the
+  whole warm half of the wheel; a distinct accent per palette inside the free
+  band collapses, with `sage` at 236° reading as `#76a5c2` — arctic's blue.
+  And moving the **status** colours instead turns `sage`'s success grey
+  (`#4b4b4b`) and ember's warning near-black (`#484d06`).
+
+  So `--acc` is each palette's own hue at a chroma too low to read as a
+  colour, at the far end of the lightness range: `#ccd2d9` / `#31363b` for
+  arctic, `#d6d0c9` / `#3a342f` for ember, `#cbd3ce` / `#313733` for sage. The
+  separation is now ΔE **0.139–0.223**, and the accent's contrast against its
+  own surfaces went from 4.66–6.47:1 to **10.25–10.85:1**. The warmth of a
+  palette stays where it always was — the surfaces, the borders, the text
+  tint — and in the accent's own tint.
+
+- **A link is underlined.** On 7.31.0 the accent stood at **1.72–2.24:1**
+  against the body text beside it in five of the six schemes, with
+  `text-decoration: none` — under the 3:1 that WCAG 1.4.1 asks of a link told
+  apart by colour alone. With a monochrome accent it would be 1.01–1.24:1, so
+  the underline is what makes a link a link. Hover thickens it.
+
+- **`strct-gauge` states no verdict unless it is asked to.** `status`
+  defaulted to `'accent'`, so an unconfigured meter borrowed the palette's
+  colour — and in sage that colour meant "this is fine". It defaults to `null`
+  now: `neutral` on its own, `success` when `thresholds` are given and the
+  value is under them, because thresholds are what turn a reading into a
+  verdict. An **explicit** status is no longer overridden by the healthy
+  branch either: a meter asked to be neutral stays neutral.
+
+- **A donut's first default slice carries no verdict.** The slice palette ran
+  `--acc` first and then the three statuses, so a ring drew its largest slice
+  in the interaction colour. It is `--chart-neutral` now — and deliberately
+  not `--chart-1`, which is the amber `#c98500` in ember and would read as a
+  warning.
+
+- **`strct-progress`'s `neutral` draws `--chart-neutral`,** not `--t3`, a text
+  colour that happened to be grey. The default fill is still the accent: a
+  progress bar is how far along a task is, not a reading of a resource.
+
+- **`data-visual="6"` is removed,** as 7.0 said it would be.
+
+### Added
+
+- **`--acc-h`, the accent at the lightness the header needs.** `--hdr` is dark
+  in both themes and the light accent sat on it at **2.67–2.85:1**, under the
+  3:1 WCAG 1.4.11 asks of a graphical object; the line under `strct-header`
+  was drawing at that. `--acc-h` clears **10.05–12.20:1** in all six schemes.
+
+- **A 36th gate, `scripts/colour-roles.mjs`.** It holds ΔE ≥ 0.12 between
+  `--acc` and every status role in all six schemes, the 4.5:1 the token file
+  already promised on `--bg-0/1/2`, 3:1 for `--acc-h` on `--hdr`, and the link
+  underline. It fails on 7.31.0 with ten problems across four schemes.
+
+- **Pixel coverage for the other four schemes.** Every one of the 98 baselines
+  was `arctic`, so `ember` and `sage` had none — and the drift this gate
+  measures with `MAX_MEAN_DRIFT` is exactly a palette drift. Seven cases where
+  the palette is the subject now shoot in all six schemes, 126 baselines in
+  all; shooting all 49 in six would have been 294 and mostly re-proved layout
+  that cannot differ by palette.
+
 ## [7.31.0] - 2026-12-08
 
 Two requests, nine items, and three defects the work itself turned up. A bar

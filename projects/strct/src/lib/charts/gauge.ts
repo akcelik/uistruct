@@ -121,13 +121,21 @@ const COLOR: Record<StrctChartStatus, string> = {
 export class StrctGauge {
   /** Current value. */
   readonly value = input(0);
-  /** Visual status color. */
-  readonly status = input<StrctChartStatus>('accent');
+  /**
+   * Visual status colour. Left unset the gauge states no verdict: it draws in
+   * `'neutral'` on its own, and in `'success'` when `thresholds` are given and
+   * the value is under them — because thresholds are what turn a reading into
+   * a verdict.
+   *
+   * It used to default to `'accent'`, which made an unconfigured meter borrow
+   * the palette's colour. In sage that colour was ΔE 0.019 from `--success`,
+   * so a reading nobody had judged was drawn in the colour for "this is fine".
+   */
+  readonly status = input<StrctChartStatus | null>(null);
   /**
    * Optional value-driven thresholds. When set, the gauge picks its own status
    * from the value: `value >= critical` → critical, `>= warning` → warning, else
-   * the healthy base (`status`, or `'success'` when `status` is left at its
-   * default `'accent'`).
+   * the healthy base (`status`, or `'success'` when `status` is left unset).
    */
   readonly thresholds = input<StrctThresholds | null>(null);
   /** Label text. */
@@ -145,13 +153,16 @@ export class StrctGauge {
 
   /** Status after applying thresholds (falls back to `status` when none set). */
   protected readonly resolvedStatus = computed<StrctChartStatus>(() => {
+    const stated = this.status();
     const t = this.thresholds();
-    if (!t) return this.status();
+    if (!t) return stated ?? 'neutral';
     const v = this.value();
     if (t.critical != null && v >= t.critical) return 'critical';
     if (t.warning != null && v >= t.warning) return 'warning';
-    const base = this.status();
-    return base === 'accent' ? 'success' : base;
+    // Under every threshold is a verdict, so an unstated gauge goes green
+    // here and stays grey without them. An explicit status is never
+    // overridden — a meter asked to be neutral stays neutral.
+    return stated ?? 'success';
   });
 
   protected readonly color = computed(() => COLOR[this.resolvedStatus()]);

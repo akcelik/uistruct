@@ -457,9 +457,14 @@ export class StrctHeaderAction {
       }
       /* The product you are in is said three ways: its name, its icon, and a
          line in its colour under the header. An inset line, because an extra
-         border would change the height of everything under it. */
+         border would change the height of everything under it.
+
+         The fallback is --acc-h, not --acc: the header is dark in both themes,
+         and the light accent sat on it at 2.67-2.85:1 — under the 3:1 WCAG
+         1.4.11 asks of a graphical object. --acc-h is the palette's accent at
+         the lightness the header needs, 10.05-12.20:1 in all six schemes. */
       .strct-header--accent {
-        box-shadow: inset 0 -3px 0 var(--strct-header-accent, var(--acc));
+        box-shadow: inset 0 -3px 0 var(--strct-header-accent, var(--acc-h));
       }
       .strct-header__actions {
         display: flex;

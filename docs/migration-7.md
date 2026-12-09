@@ -240,7 +240,8 @@ Three things it deliberately does **not** do:
   in 7.0 — a filled primary action, a field that reads as a recess, severity
   carried on surface as well as hue, a card that groups by tone — are not
   reverted by it.
-- It is not permanent. The flag is removed in 8.0.
+- It is not permanent. The flag was removed in 8.0 — see
+  [migration-8.md](migration-8.md).
 
 ## Nothing else to do
 

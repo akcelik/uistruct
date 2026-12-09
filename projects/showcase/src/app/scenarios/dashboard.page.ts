@@ -45,7 +45,7 @@ interface Kpi {
 interface Usage {
   label: string;
   value: number;
-  status: 'accent' | 'success' | 'warning' | 'critical';
+  status: 'neutral' | 'accent' | 'success' | 'warning' | 'critical';
   detail: string;
 }
 interface EventItem {
@@ -189,7 +189,7 @@ const HEAT: number[][] = [
         <strct-card-block>
           <div class="gauges">
             <strct-gauge [value]="68" status="warning" label="CPU" [size]="120" />
-            <strct-gauge [value]="54" status="accent" label="Memory" [size]="120" />
+            <strct-gauge [value]="54" label="Memory" [size]="120" />
             <strct-gauge [value]="81" status="critical" label="Storage" [size]="120" />
           </div>
         </strct-card-block>
@@ -589,7 +589,7 @@ export class DashboardPage {
     { label: 'Volume-SSD-01', value: 68, status: 'warning', detail: '6.8 / 10 TB' },
     { label: 'LUN-SAN-01', value: 44, status: 'success', detail: '2.2 / 5 TB' },
     { label: 'S2D-Capacity', value: 88, status: 'critical', detail: '35.2 / 40 TB' },
-    { label: 'Backup-NFS', value: 21, status: 'accent', detail: '10.5 / 50 TB' },
+    { label: 'Backup-NFS', value: 21, status: 'neutral', detail: '10.5 / 50 TB' },
   ];
 
   protected readonly hours = ['00', '03', '06', '09', '12', '15', '18', '21', '24'];

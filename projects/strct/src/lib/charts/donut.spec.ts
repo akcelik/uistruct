@@ -97,4 +97,25 @@ describe('StrctDonut', () => {
     expect(rows.length).toBe(1);
     expect(rows[0].textContent).toContain('Running');
   });
+  // The first default slice was `--acc` — in sage ΔE 0.019 from --success, so
+  // the biggest slice of every unconfigured ring looked like good news. It is
+  // the no-verdict data role now, and not --chart-1 either: that slot is amber
+  // in ember, which reads as a warning.
+  it('colours its first default slice with no verdict at all', () => {
+    const el = build({ segments: SEGS }).nativeElement as HTMLElement;
+    const arcs = [...el.querySelectorAll('.strct-donut__arc')];
+    const first = arcs[0].getAttribute('stroke');
+    expect(first).toBe('var(--chart-neutral)');
+    expect(first).not.toBe('var(--acc)');
+    expect(first).not.toBe('var(--chart-1)');
+    // The verdict slots stay where they were.
+    expect(arcs[1].getAttribute('stroke')).toBe('var(--success)');
+    expect(arcs[2].getAttribute('stroke')).toBe('var(--warning)');
+  });
+
+  it('still lets a segment name its own colour', () => {
+    const el = build({ segments: [{ value: 1, color: 'var(--critical)' }] })
+      .nativeElement as HTMLElement;
+    expect(el.querySelector('.strct-donut__arc')!.getAttribute('stroke')).toBe('var(--critical)');
+  });
 });
