@@ -5,6 +5,69 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.2.0] - 2026-12-09
+
+The library runs where there is no browser. Nothing had ever rendered it on a
+server, and it did not survive one: rendered for real in Node — no `window`,
+no global `document`, Angular's own server DOM — **39 of 132 components
+threw**. This was not a regression; it had never worked.
+
+### Fixed
+
+- **`strct-icon` drew its glyph with `[innerHTML]` on an `<svg>`**, and that
+  one line took down every component that shows an icon — 34 of the 39.
+  Angular builds `<svg>` with `createElementNS`, and its server DOM
+  implements `innerHTML` in the HTML namespace but not in the SVG one. (The
+  neighbouring `.strct-icon__raw` span always worked, because a `<span>` is
+  in the HTML namespace.)
+
+  The glyph is now drawn as real `<path>` / `<circle>` / `<rect>` /
+  `<ellipse>` / `<line>` elements. That is possible because the built-in
+  vocabulary is closed — measured across all 200 glyphs: `path` (295),
+  `circle` (123), `rect` (84), `ellipse` (2), `line` (1), with no `<g>`, no
+  text node and no nesting. **The DOM is unchanged** (`svg > path`, as
+  before): 126 visual baselines match at 0.000% drift, and all 200 glyphs
+  draw as many shapes on a server as they declare.
+
+  A glyph the component does not model — one an app registered with
+  `registerStrctIcon()`, which may hold a `<g>`, a gradient or text — still
+  goes through `[innerHTML]` and renders in a browser exactly as it did. The
+  parser returns `null` for anything outside the modelled tags and attributes
+  rather than dropping part of a glyph silently; that is how `vm`'s dashed
+  frame would otherwise have been lost, and a spec caught it.
+
+- **Four reached for a global a server does not have**, all in teardown,
+  which is why they needed a destroy to show up: `document.addEventListener`
+  in the column-resize and splitter drags and in the hotkeys service,
+  `window.removeEventListener` in `strct-knob`, and `requestAnimationFrame`
+  in `strct-log-viewer`'s tail-follow effect. They read `inject(DOCUMENT)`
+  now — the pattern ten other components already used — and the
+  `requestAnimationFrame` one returns early, since there is no frame to wait
+  for and nothing to scroll.
+
+### Added
+
+- **A gate: `scripts/ssr.mjs`.** It boots one server application and creates,
+  renders and destroys every exported component in it — 132, including the
+  four that only exist inside a parent (`strct-header` and
+  `strct-vertical-nav` under `strct-shell`, `strct-cascade-column` under
+  `strct-cascade-select`, `strct-radio` under `strct-radio-group`), which are
+  created under that parent's injector rather than excused. It runs on the
+  published bundle, so it checks what consumers install. Measured **39
+  failures on 8.1.0, none on this tree**.
+
+  It also refuses to pass quietly: the first version exited 0 with an empty
+  report when the harness itself fell over inside the bootstrap, which is the
+  worst thing a gate can do. It now says so and fails.
+
+- **[docs/ssr.md](docs/ssr.md)** records what is held, what was fixed, and
+  the three limits — an app's own unmodelled glyph, the four nested
+  components, and the fact that the gate renders rather than interacts.
+
+`@angular/platform-server` is a devDependency, for the gate. **The library
+needs no provider and no configuration to render on a server**, and does not
+depend on it.
+
 ## [8.1.0] - 2026-12-09
 
 Text an app states once. Every string the library renders was already an

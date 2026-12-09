@@ -359,7 +359,9 @@ export class StrctLogViewer {
       this.totalHeight();
       if (!this.follow()) return;
       const el = this.scroller().nativeElement;
-      // After the DOM height settles.
+      // After the DOM height settles. On a server there is no frame to wait
+      // for and nothing to scroll, so there is nothing to do either.
+      if (typeof requestAnimationFrame === 'undefined') return;
       requestAnimationFrame(() => {
         this.suppressScrollEvent = true;
         el.scrollTop = el.scrollHeight;

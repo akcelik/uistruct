@@ -1,6 +1,12 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { StrctIcon, STRCT_ICONS, STRCT_ICON_GROUPS, STRCT_ICON_NAMES } from './icon';
+import {
+  StrctIcon,
+  STRCT_ICONS,
+  STRCT_ICON_GROUPS,
+  STRCT_ICON_NAMES,
+  registerStrctIcon,
+} from './icon';
 import { StrctButton } from '../button/button';
 
 describe('StrctIcon', () => {
@@ -290,7 +296,9 @@ describe('StrctIcon', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const fixture = TestBed.createComponent(StrctIcon);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('svg')?.innerHTML.trim()).toBeFalsy();
+    // Nothing drawn. (Not `innerHTML === ''`: the glyph is a @for now, which
+    // leaves Angular's own container marker behind.)
+    expect(fixture.nativeElement.querySelectorAll('svg > *')).toHaveLength(0);
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
   });
@@ -301,7 +309,7 @@ describe('StrctIcon', () => {
       const fixture = TestBed.createComponent(StrctIcon);
       fixture.componentRef.setInput('name', 'sheildCheck'); // typo on purpose
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('svg')?.innerHTML.trim()).toBeFalsy();
+      expect(fixture.nativeElement.querySelectorAll('svg > *')).toHaveLength(0);
     }
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0][0])).toContain('sheildCheck');
@@ -518,5 +526,50 @@ describe('StrctIcon — the VM family (strct-icons proposal, 7.24.0)', () => {
     // badge corner is taken by it.
     expect(el.querySelector('.strct-icon__badge--warning')).not.toBeNull();
     expect(el.querySelector('.strct-icon__badge--off')).not.toBeNull();
+  });
+});
+
+describe('a glyph drawn as elements, not as markup', () => {
+  it('loses nothing: every built-in glyph draws as many shapes as it declares', () => {
+    const SHAPE = /<(path|circle|rect|ellipse|line)\b/g;
+    const short: string[] = [];
+
+    for (const name of STRCT_ICON_NAMES) {
+      const declared = (STRCT_ICONS[name].match(SHAPE) ?? []).length;
+      const fixture = TestBed.createComponent(StrctIcon);
+      fixture.componentRef.setInput('name', name);
+      fixture.detectChanges();
+      const drawn = fixture.nativeElement.querySelectorAll('svg > *').length;
+      if (drawn !== declared) short.push(`${name}: drew ${drawn} of ${declared}`);
+    }
+
+    expect(short).toEqual([]);
+  });
+
+  it('keeps every attribute the glyph states — the dashed frame among them', () => {
+    const fixture = TestBed.createComponent(StrctIcon);
+    fixture.componentRef.setInput('name', 'vm');
+    fixture.detectChanges();
+
+    const dashed = fixture.nativeElement.querySelector('[stroke-dasharray]') as SVGElement;
+    expect(dashed).not.toBeNull();
+    expect(dashed.getAttribute('stroke-dasharray')).toBe(
+      STRCT_ICONS['vm'].match(/stroke-dasharray="([^"]*)"/)![1],
+    );
+  });
+
+  it('falls back to markup for a registered glyph it does not model', () => {
+    // An app's own icon may hold a <g>, a gradient or a text node. Drawing
+    // only the parts this component models would silently lose the rest, so
+    // an unmodelled glyph goes through [innerHTML] exactly as before.
+    registerStrctIcon('appOwn', '<g><path d="M1 1h4"/><text x="2" y="9">A</text></g>');
+    const fixture = TestBed.createComponent(StrctIcon);
+    fixture.componentRef.setInput('name', 'appOwn');
+    fixture.detectChanges();
+
+    const svg = fixture.nativeElement.querySelector('svg') as SVGElement;
+    expect(svg.querySelector('g')).not.toBeNull();
+    expect(svg.querySelector('text')?.textContent).toBe('A');
+    expect(svg.querySelector('path')?.getAttribute('d')).toBe('M1 1h4');
   });
 });

@@ -9,17 +9,18 @@ import {
   contentChild,
   contentChildren,
   DestroyRef,
-  Provider,
-  InjectionToken,
   Directive,
+  DOCUMENT,
   effect,
   ElementRef,
   HostListener,
-  NgZone,
   inject,
+  InjectionToken,
   input,
   model,
+  NgZone,
   output,
+  Provider,
   signal,
   TemplateRef,
   untracked,
@@ -282,6 +283,8 @@ export function provideStrctDatagridDefaults(defaults: StrctDatagridDefaults): P
  * {@link StrctRowOf}.
  */
 export class StrctDatagrid<T extends object = object> {
+  private readonly doc = inject(DOCUMENT);
+
   private readonly appText = strctLabels('datagrid');
 
   /** Column definitions. */
@@ -1078,8 +1081,8 @@ export class StrctDatagrid<T extends object = object> {
     const th = (e.target as HTMLElement).closest('th');
     if (!th) return;
     this.resizeState = { key, startX: e.clientX, startWidth: th.offsetWidth };
-    document.addEventListener('mousemove', this.onMove);
-    document.addEventListener('mouseup', this.onUp);
+    this.doc.addEventListener('mousemove', this.onMove);
+    this.doc.addEventListener('mouseup', this.onUp);
   }
 
   private onResizeMove(e: MouseEvent) {
@@ -1095,8 +1098,8 @@ export class StrctDatagrid<T extends object = object> {
 
   private onResizeEnd() {
     this.resizeState = null;
-    document.removeEventListener('mousemove', this.onMove);
-    document.removeEventListener('mouseup', this.onUp);
+    this.doc.removeEventListener('mousemove', this.onMove);
+    this.doc.removeEventListener('mouseup', this.onUp);
   }
 
   protected readonly activeRow = computed(() => {
@@ -2759,7 +2762,7 @@ export class StrctDatagrid<T extends object = object> {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+    const a = this.doc.createElement('a');
     a.href = url;
     a.download = filename;
     a.click();
@@ -2771,7 +2774,7 @@ export class StrctDatagrid<T extends object = object> {
     if (typeof document === 'undefined') return;
     const blob = new Blob(['\uFEFF' + this.toCSV()], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+    const a = this.doc.createElement('a');
     a.href = url;
     a.download = filename;
     a.click();
