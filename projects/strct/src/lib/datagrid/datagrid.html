@@ -67,7 +67,7 @@
     tabindex="0"
     role="region"
     [attr.aria-label]="regionName(L().rows)"
-    [style.max-height.px]="virtual() ? viewportHeight() : maxHeight()"
+    [style.max-height.px]="scrollCap()"
     (scroll)="virtual() && onScroll($event)"
   >
     <table
@@ -698,10 +698,7 @@
   </div>
 
   @if (paneOpen()) {
-    <aside
-      class="strct-dg__pane"
-      [style.max-height.px]="virtual() ? viewportHeight() : maxHeight()"
-    >
+    <aside class="strct-dg__pane" [style.max-height.px]="scrollCap()">
       <div class="strct-dg__pane-head">
         @if (narrowPane()) {
           <!-- The pane has taken the list's place, so there is a way back. -->

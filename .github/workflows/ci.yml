@@ -128,10 +128,22 @@ jobs:
       # 2.32% and was redrawn.
       - name: Assert a new glyph can be told apart at the size it is read at
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/glyph-distinct.mjs
+      # Two asks about the same question, 90 checks.
+      #
       # FR-69-02: a grid bounded to the space left in its pane, read at two
       # window heights because a number right for one and wrong for every
-      # other is the whole item. 15 checks.
-      - name: Assert a fill grid ends where its pane ends
+      # other is the whole item. 15 of them.
+      #
+      # FR-92-01: a grid that IS its frame, read at three frame heights with
+      # 0, 1, 200 rows and a failed read. 29 of the 90 fail on 8.3.1, where a
+      # 598px frame held a 108px grid with its scrollbar and footer mid-frame.
+      # Pixels, because every line of the acceptance is "within 1px of the
+      # frame's own edge", and the frames are dragged by writing their height
+      # rather than reloaded, which is the other half of what it asks. Each
+      # frame clips instead of scrolling, on purpose: it is what rules out
+      # getting the height from a measurement, which needs a scrolling
+      # ancestor to measure against.
+      - name: Assert a fill grid ends where its pane ends, and a filling one is its frame
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/fill-height.mjs
       # FR-71-01: a wiring map's cable lands on its port's centre line, leaves
       # and arrives level, carries its label inside the clear run it crosses,
