@@ -3984,6 +3984,26 @@ export const DOCS: DocCategory[] = [
             since: '7.23.0',
           },
           {
+            gate: 'fill-height',
+            claim: 'A grid asked to fill its frame is the frame’s height, at any frame height',
+            value: '398px in a 398px frame, 248 in 248, 598 in 598 — with 0, 1 and 200 rows',
+            since: '8.4.0',
+          },
+          {
+            gate: 'fill-height',
+            claim:
+              'Its horizontal scrollbar and its footer sit at the frame’s bottom, not mid-frame',
+            value:
+              'both edges within 1px of the frame’s own, in a frame that clips; 29 of 90 checks fail on 8.3.1',
+            since: '8.4.0',
+          },
+          {
+            gate: 'fill-height',
+            claim: 'A grid capped with `fill` ends where its pane ends, and the rows scroll',
+            value: 'the pane does not scroll at either of two window heights',
+            since: '7.6.0',
+          },
+          {
             gate: 'grid-layout',
             claim: 'The grid’s own layout',
             value: '17 checks',
@@ -4414,10 +4434,17 @@ export const DOCS: DocCategory[] = [
           },
           {
             name: 'maxHeight',
-            type: 'number | null',
+            type: `number | 'fill' | null`,
             default: 'null',
             description:
-              'Bound the grid’s own scroll box (px) with a sticky header — what `viewportHeight` does for `virtual`, for every other grid, grouped or not.',
+              "Bound the grid’s own scroll box with a sticky header — what `viewportHeight` does for `virtual`, for every other grid, grouped or not. A number is px; `'fill'` measures the space left in the nearest scrolling ancestor and re-measures when that ancestor or the window changes size. It is a **ceiling**: a grid with four rows stays four rows tall. `fillMin` (default 280) is the floor under which the page scrolls instead, and `provideStrctDatagridDefaults({ maxHeight: 'fill' })` states it once for an app.",
+          },
+          {
+            name: 'height',
+            type: `'fill' | '100%' | null`,
+            default: 'null',
+            description:
+              'This grid **is** its frame: it takes the whole height of whatever holds it, the rows scroll inside, and the horizontal scrollbar and the footer sit at the frame’s bottom edge. The opposite question from `maxHeight`, which is a ceiling and leaves a short grid short — right for a grid in a page, wrong for the one grid that is a docked pane’s whole content, where it put the scrollbar and the footer mid-frame with empty frame under them. Pure CSS: a column flex box of the frame’s height, so there is no measurement to be wrong and no frame of lag, and it works in a frame that clips rather than scrolls. The frame needs a height of its own; given one that is only as tall as its content the grid draws as it would have anyway. Not a provider default — "this grid is its frame" is never an app-wide policy.',
           },
           {
             name: 'paging',

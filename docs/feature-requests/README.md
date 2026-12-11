@@ -9,6 +9,23 @@ stays here until it goes quiet.
 
 _Nothing open._
 
+### Closed on 2026-12-11, and moved to [`archive/`](archive/)
+
+- [**`archive/datagrid-fill-stretches.md`**](archive/datagrid-fill-stretches.md)
+  — FR-92-01, filed 2026-12-11 by HyperStruct against 7.31.0: under `'fill'` a short grid is only
+  as tall as its rows, so in a frame of a set height — a docked pane dragged to 400px — the
+  horizontal scrollbar and the footer sat mid-frame with empty frame under them. Shipped in
+  **8.4.0** as the ask's second shape, `[height]="'fill'"`: the grid is its frame's height, the
+  rows scroll inside, and both edges sit within 1px of the frame's own — 398px in a 398px frame,
+  248 in 248, 598 in 598, with 0, 1 and 200 rows. The first shape (a `fillStretch` boolean that
+  takes the measured cap as a height too) was passed over on purpose: it needs a scrolling
+  ancestor to measure against, and the ask's own frames — a split pane, a fixed-height card —
+  clip rather than scroll, so a measured height could not be right in them. CSS does the
+  arithmetic instead, continuously and on the server. The request's reading of `fillMin` was
+  right, and the floor turned out to be worse than it looked: at a 250px frame the 280px floor
+  made the grid taller than its frame, so a frame that clips lost the footer altogether. A grid
+  that fills its frame has no floor.
+
 ### Closed on 2026-12-09, and moved to [`archive/`](archive/)
 
 - [**`archive/chart-y-ticks-with-units-wrap.md`**](archive/chart-y-ticks-with-units-wrap.md)

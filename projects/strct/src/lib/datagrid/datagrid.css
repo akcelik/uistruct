@@ -125,6 +125,51 @@
 .strct-dg-host--bounded .strct-dg__layout--paned > .strct-dg__pane {
   overflow-y: auto;
 }
+/* FR-92-01: a grid that IS its frame.
+
+   `maxHeight` is a ceiling, so it leaves a short grid short. That is right in
+   a page, where empty space under a four-row list is wasted, and wrong in a
+   frame whose height somebody else decided — a docked pane dragged to 400px,
+   a split pane, a fixed-height card. There the grid stopped after its rows
+   and put its horizontal scrollbar and its footer in the middle of the frame
+   with empty frame underneath.
+
+   A column flex box of the frame's height, and the browser does the
+   arithmetic: continuously, with no measurement that can be wrong and no
+   frame of lag. The toolbar, the bulk hint and the error band take their own
+   heights at the top, the footer takes its own at the bottom, the layout
+   takes what is left and the scroller stretches to the layout. The empty
+   space then sits inside the scroller, under the rows, so the scrollbar is at
+   the scroller's bottom edge and the footer is under it, against the frame.
+
+   `min-height: 0` is what makes it hold: a flex item will not go below its
+   content's height without it, so the rows would push the grid back out of
+   the frame. */
+.strct-dg-host--fills {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.strct-dg-host--fills > .strct-dg__toolbar,
+.strct-dg-host--fills > .strct-dg__bulk,
+.strct-dg-host--fills > .strct-dg__errorband,
+.strct-dg-host--fills > .strct-dg__foot {
+  flex: 0 0 auto;
+}
+.strct-dg-host--fills > .strct-dg__layout {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* The layout is `align-items: flex-start`, which is what keeps a short list
+   short everywhere else; `align-self` is the one child that opts out of it.
+   Stretch rather than `height: 100%`, which would have to resolve a
+   percentage against a flex item's used height. */
+.strct-dg-host--fills > .strct-dg__layout > .strct-dg__scroll,
+.strct-dg-host--fills > .strct-dg__layout > .strct-dg__pane {
+  align-self: stretch;
+  min-height: 0;
+}
 .strct-dg-host--virtual .strct-dg thead th,
 .strct-dg-host--bounded .strct-dg thead th {
   position: sticky;

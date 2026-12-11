@@ -267,7 +267,8 @@ export function provideStrctDatagridDefaults(defaults: StrctDatagridDefaults): P
     '[class.strct-dg-host--singleline]': 'singleLine()',
     '[class.strct-dg-host--fixedcols]': 'widthsApplied()',
     '[class.strct-dg-host--virtual]': 'virtual()',
-    '[class.strct-dg-host--bounded]': '!virtual() && maxHeightSetting() !== null',
+    '[class.strct-dg-host--bounded]': 'bounded()',
+    '[class.strct-dg-host--fills]': 'fillsFrame()',
     '[class.strct-dg-host--sticky]': 'stickyActive()',
     '[class.strct-dg-host--flush]': 'flush()',
   },
@@ -580,6 +581,36 @@ export class StrctDatagrid<T extends object = object> {
    */
   readonly fillMinInput = input<number | null>(null, { alias: 'fillMin' });
 
+  /**
+   * `'fill'` — this grid **is** its frame: it takes the whole height of
+   * whatever holds it, the rows scroll inside, and the horizontal scrollbar
+   * and the footer sit at the frame's bottom edge (FR-92-01). `'100%'` is a
+   * synonym, and a bare `height` means `'fill'` as well.
+   *
+   * This is the opposite question from `[maxHeight]`, which is a ceiling: a
+   * short `'fill'` grid in a page stays as short as its rows, because empty
+   * space under a four-row list in a page is wasted. In a frame whose height
+   * someone else decided — a docked pane dragged to 400px, a split pane, a
+   * fixed-height card — that same answer puts the horizontal scrollbar and
+   * the footer in the middle of the frame with empty frame under them.
+   *
+   * The frame has to have a height of its own for `100%` to mean anything. A
+   * grid asked to fill a box that is only as tall as its content draws as it
+   * would have anyway, which is the honest fallback.
+   *
+   * Deliberately not in `provideStrctDatagridDefaults`: `maxHeight: 'fill'`
+   * is a policy an app can hold for every grid it has, and "this grid is its
+   * frame" never is — it is true of the one grid that is a pane's whole
+   * content and wrong for every grid that sits in a page.
+   */
+  readonly heightInput = input<
+    'fill' | '100%' | null | undefined,
+    'fill' | '100%' | '' | null | undefined
+  >(undefined, {
+    alias: 'height',
+    transform: (v) => (v === '' ? 'fill' : v),
+  });
+
   private readonly dgDefaults = inject(STRCT_DATAGRID_DEFAULTS, { optional: true }) ?? {};
 
   /** What was asked for — a number, `'fill'`, or nothing — provider behind it. */
@@ -595,6 +626,25 @@ export class StrctDatagrid<T extends object = object> {
   /** The measured cap, written by the observer below. */
   private readonly fillCap = signal<number | null>(null);
 
+  /** `'fill'` or `'100%'` on `[height]` — the two mean the same thing. */
+  protected readonly heightSetting = computed<'fill' | null>(() =>
+    this.heightInput() == null ? null : 'fill',
+  );
+  /**
+   * Is this grid its frame? A virtual grid is not: its height is
+   * `[virtual].viewportHeight`, which is the same question answered already.
+   */
+  protected readonly fillsFrame = computed(() => !this.virtual() && this.heightSetting() !== null);
+  /**
+   * The scroll frame is a scroll frame — `overflow-y: auto` and a sticky
+   * header — whenever anything bounds it. Filling a frame bounds it just as
+   * a cap does; without this the rows of a grid that fills a 400px frame
+   * would simply run out of the bottom of it.
+   */
+  protected readonly bounded = computed(
+    () => !this.virtual() && (this.maxHeightSetting() !== null || this.heightSetting() !== null),
+  );
+
   /**
    * The cap in px, whatever was asked for. A `'fill'` grid reads `null` until
    * it has been measured once, which is one frame — the host carries
@@ -605,6 +655,22 @@ export class StrctDatagrid<T extends object = object> {
     const asked = this.maxHeightSetting();
     if (asked === 'fill') return this.fillCap();
     return typeof asked === 'number' ? asked : null;
+  });
+
+  /**
+   * The px cap the scroll frame actually carries, inline.
+   *
+   * A grid that fills its frame carries none, whatever else was asked for:
+   * its height is the frame's, and CSS is what knows the frame. An inline
+   * `max-height` beats the stylesheet, so the app-wide `maxHeight: 'fill'`
+   * policy — which is exactly the configuration FR-92-01 was filed against —
+   * would otherwise measure the room the rows need and shrink the grid back
+   * into the middle of its frame. One rule, no arithmetic: a grid that fills
+   * its frame is its frame's height, and nothing else bounds it.
+   */
+  protected readonly scrollCap = computed<number | null>(() => {
+    if (this.virtual()) return this.viewportHeight();
+    return this.fillsFrame() ? null : this.maxHeight();
   });
 
   /**
@@ -2596,7 +2662,11 @@ export class StrctDatagrid<T extends object = object> {
     // window height and wrong for every other, which is why 365 of
     // HyperStruct's 399 grids had no bound at all.
     afterNextRender(() => {
-      if (!this.fills()) return;
+      // A grid that fills its frame needs no measurement: the frame has a
+      // height and CSS reads it, continuously and for free. Measuring anyway
+      // would cost a ResizeObserver on three elements and the window to
+      // produce a number {@link scrollCap} then throws away.
+      if (!this.fills() || this.fillsFrame()) return;
       this.measureFill();
       if (typeof ResizeObserver === 'undefined') return;
       const host = this.hostRef.nativeElement;

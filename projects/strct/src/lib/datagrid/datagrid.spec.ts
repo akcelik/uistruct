@@ -2709,6 +2709,83 @@ describe('StrctDatagrid fill height (FR-69-02)', () => {
   });
 });
 
+/**
+ * FR-92-01 — `[height]="'fill'"`: the grid IS its frame. The geometry is
+ * `scripts/fill-height.mjs`, which reads the frame's edges in a browser at
+ * three frame heights; 29 of its 90 checks fail without this. What is left
+ * for jsdom is what the DOM carries: the class that turns the CSS on, and
+ * the inline `max-height` that must NOT be written.
+ */
+describe('StrctDatagrid fills its frame (FR-92-01)', () => {
+  const cols: StrctDatagridColumn[] = [{ key: 'name', label: 'Host' }];
+  const rows: StrctRow[] = [{ name: 'hv-01' }];
+
+  function make(inputs: Record<string, unknown> = {}, providers: unknown[] = []) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: providers as never[] });
+    const fixture = TestBed.createComponent(StrctDatagrid);
+    fixture.componentRef.setInput('columns', cols);
+    fixture.componentRef.setInput('rows', rows);
+    for (const [k, v] of Object.entries(inputs)) fixture.componentRef.setInput(k, v);
+    fixture.detectChanges();
+    return fixture;
+  }
+  const host = (f: ReturnType<typeof make>) => f.nativeElement as HTMLElement;
+  const scroll = (f: ReturnType<typeof make>) =>
+    host(f).querySelector('.strct-dg__scroll') as HTMLElement;
+
+  it('turns the frame-filling layout on, and bounds the scroller with it', () => {
+    // --fills is the column flex box; --bounded is what makes the scroller
+    // scroll and the header sticky. A grid that fills a 400px frame needs
+    // both, and `[height]` alone used to give it neither.
+    const f = make({ height: 'fill' });
+    expect(host(f).classList).toContain('strct-dg-host--fills');
+    expect(host(f).classList).toContain('strct-dg-host--bounded');
+  });
+
+  it("reads '100%' and a bare attribute as the same thing, and nothing as off", () => {
+    expect(host(make({ height: '100%' })).classList).toContain('strct-dg-host--fills');
+    expect(host(make({ height: '' })).classList).toContain('strct-dg-host--fills');
+    expect(host(make()).classList).not.toContain('strct-dg-host--fills');
+    expect(host(make({ height: null })).classList).not.toContain('strct-dg-host--fills');
+  });
+
+  it('writes no inline cap, even under an app-wide fill policy', () => {
+    // The whole fix: an inline max-height beats the stylesheet, so the
+    // app-wide `maxHeight: 'fill'` policy this was filed against would
+    // measure the room the rows need and shrink the grid back into the
+    // middle of its frame.
+    const f = make({ height: 'fill' }, [provideStrctDatagridDefaults({ maxHeight: 'fill' })]);
+    expect(scroll(f).style.maxHeight).toBe('');
+    // A px cap loses to it too: one rule, no arithmetic between the two.
+    expect(scroll(make({ height: 'fill', maxHeight: 320 })).style.maxHeight).toBe('');
+    // And without `[height]` that same px cap is still written, as ever.
+    expect(scroll(make({ maxHeight: 320 })).style.maxHeight).toBe('320px');
+  });
+
+  it('leaves a virtual grid to its viewport height', () => {
+    // A virtual grid's height is `[virtual].viewportHeight` — the same
+    // question, answered already. Filling a frame must not take it over.
+    const f = make({ height: 'fill', virtual: { enabled: true, viewportHeight: 360 } });
+    expect(host(f).classList).not.toContain('strct-dg-host--fills');
+    expect(scroll(f).style.maxHeight).toBe('360px');
+  });
+
+  it('ships the stretch as CSS, so no measurement decides it', () => {
+    make({ height: 'fill' });
+    const css = [...document.querySelectorAll('style')]
+      .map((s) => s.textContent ?? '')
+      .join('')
+      .replace(/\s+/g, ' ');
+    // Read off the stylesheet the component ships, because that is where the
+    // behaviour lives: a frame of lag and a wrong answer in a frame with no
+    // scrolling ancestor are what a measured height would have cost.
+    expect(css).toContain('.strct-dg-host--fills');
+    expect(css).toMatch(/\.strct-dg-host--fills \{[^}]*height: 100%/);
+    expect(css).toMatch(/\.strct-dg-host--fills > \.strct-dg__layout \{[^}]*flex: 1 1 auto/);
+  });
+});
+
 describe('StrctDatagrid — the row tints and the frame', () => {
   function sheet(): string {
     const fixture = TestBed.createComponent(StrctDatagrid);

@@ -19,6 +19,16 @@ import {
  * detail pane open, which is `align-self: stretch` inside an
  * `align-items: flex-start` layout and would otherwise stretch the grid past
  * its own cap.
+ *
+ * FR-92-01 is the other half of the same question, and the `#frame-*` boxes
+ * below are its cases: a grid that **is** its frame. Each frame has a height
+ * of its own and `overflow: hidden` — a fixed-height card, not a scrolling
+ * pane — which is on purpose: nothing in there scrolls, so there is no
+ * scrolling ancestor to measure against, and a grid that got its height from
+ * a measurement could not be right here at all. Each frame is also narrower
+ * than its columns, so the grid really does have a horizontal scrollbar to
+ * put somewhere. The gate drags the frames by writing their height, which is
+ * what a resize handle does.
  */
 @Component({
   selector: 'app-fill-height-scenario',
@@ -103,6 +113,77 @@ import {
         </ng-template>
       </strct-datagrid>
     </section>
+
+    <!-- FR-92-01. Four frames of a set height, each holding nothing but a
+         grid. The app-wide maxHeight="fill" policy the ask was filed
+         against is on them too, because the two settings have to agree
+         rather than fight. -->
+    <div class="fh__frames">
+      <div class="fh__frame" id="frame-one" aria-label="One row in a frame of a set height">
+        <strct-datagrid
+          flush
+          compact
+          singleLine
+          resizable
+          [height]="'fill'"
+          [maxHeight]="'fill'"
+          [columns]="cols"
+          [columnState]="frameWidths"
+          [paging]="{ pageSize: 50 }"
+          [rows]="one"
+        />
+      </div>
+      <!-- Not flush: this one draws its own border inside the frame, which is
+           the "fixed-height card" case. Under border-box its 100% includes
+           that border, and the gate reads the host's outer edges. -->
+      <div class="fh__frame" id="frame-zero" aria-label="No rows in a frame of a set height">
+        <strct-datagrid
+          compact
+          singleLine
+          [height]="'fill'"
+          [maxHeight]="'fill'"
+          [columns]="cols"
+          [columnState]="frameWidths"
+          [paging]="{ pageSize: 50 }"
+          [rows]="none"
+        />
+      </div>
+      <div
+        class="fh__frame"
+        id="frame-many"
+        aria-label="Two hundred rows in a frame of a set height"
+      >
+        <strct-datagrid
+          flush
+          compact
+          singleLine
+          [height]="'fill'"
+          [maxHeight]="'fill'"
+          [columns]="cols"
+          [columnState]="frameWidths"
+          [paging]="{ pageSize: 200 }"
+          [rows]="plenty"
+        />
+      </div>
+      <div
+        class="fh__frame"
+        id="frame-error"
+        aria-label="A read that failed, in a frame of a set height"
+      >
+        <strct-datagrid
+          flush
+          compact
+          singleLine
+          [height]="'fill'"
+          [maxHeight]="'fill'"
+          [columns]="cols"
+          [columnState]="frameWidths"
+          [paging]="{ pageSize: 50 }"
+          [rows]="one"
+          [error]="'The last read failed — showing what we had.'"
+        />
+      </div>
+    </div>
   `,
   styles: [
     `
@@ -150,6 +231,22 @@ import {
         font-size: var(--text-lg);
         font-weight: 600;
       }
+      /* FR-92-01. A frame of a set height that clips: no scrolling ancestor,
+         so nothing here can be measured against one. Narrower than the
+         columns, so the grid has a horizontal scrollbar of its own. */
+      .fh__frames {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-5);
+      }
+      .fh__frame {
+        width: 360px;
+        height: 400px;
+        overflow: hidden;
+        border: 1px solid var(--b2);
+        border-radius: var(--radius-lg);
+        background: var(--bg-2);
+      }
     `,
   ],
 })
@@ -172,6 +269,18 @@ export class FillHeightPage {
   protected readonly many = FillHeightPage.rows(120);
   /** Fewer rows than the floor, so the grid must draw as it always did. */
   protected readonly few = FillHeightPage.rows(3);
+  /**
+   * FR-92-01. Widths an operator dragged, in px: a stated `width` becomes a
+   * share of the grid and so can never overflow, which is right for a column
+   * in a page and leaves a narrow frame with nothing to scroll sideways.
+   * These three add up to 540px in a 360px frame, so the horizontal scrollbar
+   * the ask is about really exists.
+   */
+  protected readonly frameWidths = { widths: { name: 240, cluster: 160, state: 140 } };
+  /** FR-92-01's three row counts: the ask names 0, 1 and 200. */
+  protected readonly none: StrctRow[] = [];
+  protected readonly one = FillHeightPage.rows(1);
+  protected readonly plenty = FillHeightPage.rows(200);
   /** Enough detail to make the pane taller than the list, which is the bug. */
   protected readonly detailLines = Array.from({ length: 14 }, (_, i) => i + 1);
 

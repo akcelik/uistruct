@@ -5,6 +5,71 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.4.0] - 2026-12-11
+
+A grid can be its frame. `[maxHeight]="'fill'"` is a ceiling: it bounds a long
+grid to the space left in its pane, and leaves a short one as short as its
+rows. That is right for a grid in a page, where empty space under a four-row
+list is wasted, and wrong for the one grid that **is** a pane's whole content.
+With one task in a 400px docked pane, the grid stopped after its single row
+and put its horizontal scrollbar and its footer in the middle of the pane,
+with empty pane underneath.
+
+### Added
+
+- **`[height]="'fill'"` on `strct-datagrid`: this grid is its frame**
+  (FR-92-01). It takes the whole height of whatever holds it, the rows scroll
+  inside, and the horizontal scrollbar and the footer sit at the frame's
+  bottom edge. `'100%'` is a synonym and a bare `height` means the same.
+  Measured at three frame heights, with 0, 1 and 200 rows: **398px in a 398px
+  frame, 248 in 248, 598 in 598**, both edges within 1px of the frame's own.
+
+  It is CSS, not a measurement — the host becomes a column flex box of the
+  frame's height and the browser does the arithmetic. So it is continuous
+  rather than one frame behind, it survives SSR, and it works in a frame that
+  **clips** rather than scrolls: a fixed-height card or a split pane has no
+  scrolling ancestor, and a height read off one could not have been right
+  there at all.
+
+  Deliberately not a `provideStrctDatagridDefaults` key. `maxHeight: 'fill'`
+  is a policy an app can hold for all 399 of its grids; "this grid is its
+  frame" is true of one grid and wrong for every grid in a page.
+
+### Fixed
+
+- **An app-wide `maxHeight: 'fill'` no longer fights a grid that fills its
+  frame.** The measured cap is written inline, and an inline `max-height`
+  beats the stylesheet — so under the very policy this was filed against, the
+  grid would have been pulled back into the middle of its frame. A grid that
+  fills its frame now writes no inline cap at all, whatever else was asked
+  for, and skips the measurement with it: one `ResizeObserver` over three
+  elements and the window, no longer armed for a number nothing reads.
+
+### Measured
+
+- `scripts/fill-height.mjs` grew from 15 checks to **90**, over four frames of
+  a set height on `/scenarios/fill-height` — 0 rows, 1 row, 200 rows and a
+  failed read, each in a frame that clips and is narrower than its columns, so
+  there really is a horizontal scrollbar to place. **29 of the 90 fail on
+  8.3.1**: in a 598px frame the grid measured 108px with one row, 132px with
+  none, 142px with a failed read and 329px with 200 — the same four numbers at
+  every frame height, which is the bug. The frames are dragged by writing
+  their height and never reloaded, which is what proves "the same holds at
+  both heights without a reload".
+- Both new specs are load-bearing, each against a different half of the fix:
+  dropping the `fillsFrame` branch from the inline cap fails with
+  `expected '320px' to be ''`, and dropping `[height]` from the bounded
+  condition fails with
+  `expected "strct-dg-host strct-dg-host--fills" to contain "strct-dg-host--bounded"`.
+
+### Noted
+
+- The filed report's reading of `fillMin` was right and the floor is worse
+  than it looks: at a 250px frame the 280px floor made the grid **taller than
+  its frame**, so a frame that clips simply lost the footer. A grid that fills
+  its frame has no floor — there is no page under it to scroll instead, which
+  is the only thing a floor was ever for.
+
 ## [8.3.1] - 2026-12-09
 
 ### Fixed

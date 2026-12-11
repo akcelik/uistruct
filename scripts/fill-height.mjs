@@ -175,6 +175,80 @@ const READ = `(() => {
   };
 })()`;
 
+/**
+ * FR-92-01. Everything the ask's acceptance names is a statement about where
+ * two edges are: the scroller's bottom (which is where its horizontal
+ * scrollbar is) and the footer's bottom. So this reads edges, in viewport
+ * coordinates, against the frame's own content box.
+ */
+const READ_FRAMES = `(() => {
+  const read = (id) => {
+    const frame = document.getElementById(id);
+    if (!frame) return null;
+    const g = frame.querySelector('strct-datagrid');
+    if (!g) return null;
+    const scroll = g.querySelector('.strct-dg__scroll');
+    const foot = g.querySelector('.strct-dg__foot');
+    const band = g.querySelector('.strct-dg__errorband');
+    const th = g.querySelector('thead th');
+    const fcs = getComputedStyle(frame);
+    const fr = frame.getBoundingClientRect();
+    // The content box, not the border box: the grid fills what is inside the
+    // frame's border, and 1px at each edge is the whole tolerance here.
+    const frameTop = fr.top + parseFloat(fcs.borderTopWidth || '0') + parseFloat(fcs.paddingTop || '0');
+    const frameBottom =
+      fr.bottom - parseFloat(fcs.borderBottomWidth || '0') - parseFloat(fcs.paddingBottom || '0');
+    const gr = g.getBoundingClientRect();
+    const sr = scroll ? scroll.getBoundingClientRect() : null;
+    const ftr = foot ? foot.getBoundingClientRect() : null;
+    return {
+      frameH: frameBottom - frameTop,
+      frameTop,
+      frameBottom,
+      // Does the frame have to clip or scroll to hold the grid? With
+      // overflow: hidden the overflow is simply lost, which is the symptom.
+      frameOverflows: frame.scrollHeight > frame.clientHeight + 1,
+      hostH: gr.height,
+      hostTop: gr.top,
+      hostBottom: gr.bottom,
+      hasFoot: !!foot,
+      scrollH: sr ? sr.height : null,
+      scrollTop: sr ? sr.top : null,
+      scrollBottom: sr ? sr.bottom : null,
+      footTop: ftr ? ftr.top : null,
+      footBottom: ftr ? ftr.bottom : null,
+      bandH: band ? band.getBoundingClientRect().height : 0,
+      rowsScroll: scroll ? scroll.scrollHeight > scroll.clientHeight + 1 : false,
+      // Is there a horizontal scrollbar at all? Without one there is nothing
+      // to put at the bottom and the whole reading is vacuous.
+      colsWider: scroll ? scroll.scrollWidth > scroll.clientWidth + 1 : false,
+      theadTop: th ? th.getBoundingClientRect().top : null,
+    };
+  };
+  return {
+    one: read('frame-one'),
+    zero: read('frame-zero'),
+    many: read('frame-many'),
+    error: read('frame-error'),
+  };
+})()`;
+
+/** The ask names 400px, then a drag to 250px and to 600px. */
+const FRAME_HEIGHTS = [400, 250, 600];
+/** id → what is in it, for the check names. */
+const FRAMES = [
+  ['one', 'one row'],
+  ['zero', 'no rows'],
+  ['many', '200 rows'],
+  ['error', 'a failed read'],
+];
+const setFrameHeights = (px) =>
+  `(() => {
+    for (const id of ['frame-one', 'frame-zero', 'frame-many', 'frame-error'])
+      document.getElementById(id).style.height = '${px}px';
+    return true;
+  })()`;
+
 const checks = [];
 const check = (name, pass, detail) => checks.push({ name, pass, detail });
 let up = false;
@@ -278,6 +352,115 @@ try {
     a !== b,
     `${a}px at 1000px, ${b}px at 760px after a live resize`,
   );
+
+  // ---- FR-92-01: a grid that IS its frame. ----------------------------------
+  // No navigation from here on: every frame height is written onto the element,
+  // which is what a resize handle does, and "the same holds at both heights
+  // without a reload" is only proved if nothing reloads.
+  const near = (x, y) => x !== null && y !== null && Math.abs(x - y) <= 1;
+  const hostHeights = {};
+  for (const px of FRAME_HEIGHTS) {
+    await evaluate(send, setFrameHeights(px));
+    // Two frames: one for the style, one for the layout it causes.
+    await sleep(500);
+    const f = await evaluate(send, READ_FRAMES);
+    const at = `a ${px}px frame`;
+
+    check(
+      `${at}: the harness found all four frames`,
+      FRAMES.every(([k]) => f[k]),
+      FRAMES.map(([k]) => `${k}=${f[k] ? 'read' : 'missing'}`).join(' '),
+    );
+    if (!FRAMES.every(([k]) => f[k])) break;
+
+    for (const [key, what] of FRAMES) {
+      const g = f[key];
+      (hostHeights[key] ??= []).push(Math.round(g.hostH));
+
+      // The grid is the frame's height. This is the ask in one line.
+      check(
+        `${at} with ${what}: the grid is the frame's height`,
+        near(g.hostH, g.frameH),
+        `grid ${g.hostH.toFixed(1)}px in a ${g.frameH.toFixed(1)}px frame`,
+      );
+      // ...and it got there by filling it, not by overflowing it.
+      check(
+        `${at} with ${what}: the frame does not overflow`,
+        !g.frameOverflows,
+        `frame scrollHeight vs clientHeight: ${g.frameOverflows ? 'overflows' : 'fits'}`,
+      );
+      // The scroller's bottom edge IS where its horizontal scrollbar is.
+      check(
+        `${at} with ${what}: the horizontal scrollbar sits at the footer's top edge`,
+        g.hasFoot && near(g.scrollBottom, g.footTop),
+        `scroller ends ${g.scrollBottom?.toFixed(1)}, footer starts ${g.footTop?.toFixed(1)}`,
+      );
+      check(
+        `${at} with ${what}: the footer's bottom edge is the frame's bottom edge`,
+        near(g.footBottom, g.frameBottom),
+        `footer ends ${g.footBottom?.toFixed(1)}, frame ends ${g.frameBottom.toFixed(1)}`,
+      );
+      // A reading about where a horizontal scrollbar sits is vacuous without one.
+      check(
+        `${at} with ${what}: the columns really are wider than the frame`,
+        g.colsWider,
+        `scroller content ${g.colsWider ? 'overflows' : 'fits'} its box`,
+      );
+    }
+
+    // 200 rows: the rows are what scrolls.
+    check(
+      `${at}: with 200 rows the rows scroll inside the scroller`,
+      f.many.rowsScroll,
+      `rowsScroll=${f.many.rowsScroll}, scroller ${f.many.scrollH.toFixed(1)}px`,
+    );
+    // An error band takes its own height ABOVE the layout, and the two edges
+    // below it do not move off the frame's bottom because of it.
+    // Measured from each frame's own top, because the two frames sit in
+    // different places on the page and their absolute edges say nothing.
+    const inset = (g) => g.scrollTop - g.frameTop;
+    check(
+      `${at}: the error band takes its own height above the rows`,
+      f.error.bandH > 0 && inset(f.error) >= inset(f.one) + f.error.bandH - 2,
+      `band ${f.error.bandH.toFixed(1)}px; rows start ${inset(f.error).toFixed(1)}px into the frame vs ${inset(f.one).toFixed(1)}px without one`,
+    );
+  }
+
+  // The header stays put while the rows move, and the footer does not move at
+  // all — read after really scrolling the 200-row frame.
+  await evaluate(send, setFrameHeights(400));
+  await sleep(400);
+  const before = (await evaluate(send, READ_FRAMES)).many;
+  await evaluate(
+    send,
+    `(() => {
+      document.querySelector('#frame-many .strct-dg__scroll').scrollTop = 600;
+      return true;
+    })()`,
+  );
+  await sleep(300);
+  const after = (await evaluate(send, READ_FRAMES)).many;
+  check(
+    'scrolled 600px down, the header is still at the top of the scroller',
+    near(after.theadTop, after.scrollTop),
+    `header at ${after.theadTop?.toFixed(1)}, scroller starts ${after.scrollTop?.toFixed(1)}`,
+  );
+  check(
+    'scrolled 600px down, the footer has not moved',
+    near(after.footTop, before.footTop) && near(after.footBottom, before.footBottom),
+    `footer ${before.footTop?.toFixed(1)}→${after.footTop?.toFixed(1)}`,
+  );
+
+  // Three frame heights, three different grids: this is the frame's number,
+  // not a constant that happened to fit one of them.
+  for (const [key, what] of FRAMES) {
+    const hs = hostHeights[key] ?? [];
+    check(
+      `the grid with ${what} answers to the frame, not to a constant`,
+      new Set(hs).size === FRAME_HEIGHTS.length,
+      `${hs.join(' / ')}px at ${FRAME_HEIGHTS.join(' / ')}px`,
+    );
+  }
 } finally {
   if (up) await closeChrome();
   else {
