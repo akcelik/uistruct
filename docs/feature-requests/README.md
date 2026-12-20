@@ -9,6 +9,25 @@ stays here until it goes quiet.
 
 _Nothing open._
 
+### Closed on 2026-12-20, and moved to [`archive/`](archive/)
+
+- [**`archive/modal-glass-pane.md`**](archive/modal-glass-pane.md)
+  — FR-93-01, filed 2026-12-19 by HyperStruct against 7.31.0: the glass modal blurred too much to
+  read what was behind it, was flat, and a non-dismissible one still drew a close button unless it
+  went chromeless. Shipped in **8.5.0** as the ask's first shape: `glassStrength="light"`,
+  `shape="capsule"`, a sheen and an edge on both strengths, and `closable` — not the ask's
+  `strct-glass-pane`, because the focus trap, the non-dismissible default, the open stack, the
+  scroll lock and the focus restore it lists are all already the modal's, and a second component
+  would be a copy of them. 13px text behind the light glass keeps 7.0% of its stroke detail in the
+  dark schemes and 20.8% in the light ones against 1.2% and 3.8% frosted, read off the composited
+  pixels in all six schemes by `scripts/glass-readable.mjs`, which also composites the blur this
+  report's operator rejected so that the bar separates two judgements that were really made. Two
+  of the request's own details were off: it asks for four palettes where the library has three (all
+  six schemes are read), and its first suggestion — that a non-dismissible modal draw no X — would
+  have taken the only close path away from 8 of the 11 modals on the showcase, because `dismissible`
+  here is off by default and governs only the backdrop and Escape. Its own parenthetical named the
+  answer, and `closable` is it.
+
 ### Closed on 2026-12-11, and moved to [`archive/`](archive/)
 
 - [**`archive/datagrid-fill-stretches.md`**](archive/datagrid-fill-stretches.md)

@@ -59,6 +59,10 @@ export const routes: Routes = [
     loadComponent: () => import('./scenarios/fill-height.page').then((m) => m.FillHeightPage),
   },
   {
+    path: 'scenarios/glass-pane',
+    loadComponent: () => import('./scenarios/glass-pane.page').then((m) => m.GlassPanePage),
+  },
+  {
     path: 'scenarios/vm-settings',
     loadComponent: () => import('./scenarios/vm-settings.page').then((m) => m.VmSettingsPage),
   },

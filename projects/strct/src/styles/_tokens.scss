@@ -82,6 +82,11 @@
   --radius-md: 6px;
   --radius-lg: 10px;
   --radius-xl: 14px;
+  /* The capsule that floats on a glass overlay (FR-93-01) — a panel that
+     stands for a state of the whole app rather than for a question, and reads
+     as an object on the glass rather than as a dialog cut into it. The only
+     radius above --radius-xl, and a real step on the ramp at 1.86x it. */
+  --radius-2xl: 26px;
   --radius-pill: 999px;
   /* The pen a data line is drawn with. Two steps, because three numbers
      within 0.25px of each other are not a scale: a chart's line and the

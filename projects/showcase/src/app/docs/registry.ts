@@ -2355,6 +2355,27 @@ export const DOCS: DocCategory[] = [
         summary: 'Overlay dialog with focus trap.',
         measured: [
           {
+            gate: 'glass-readable',
+            claim: 'A light glass can still be read through, and a frosted one still hides',
+            value:
+              '13px text keeps 7.0% of its stroke detail through the light glass in the dark schemes and 20.8% in the light ones, against 1.2% and 3.8% frosted — 5.1x to 5.8x more, read off the composited pixels in all six schemes',
+            since: '8.5.0',
+          },
+          {
+            gate: 'glass-readable',
+            claim: 'It sits on the readable side of the boundary the filed report drew by eye',
+            value:
+              'it keeps 2.8x to 4.1x what the blur that report looked at and rejected keeps, composited the same way on the same page',
+            since: '8.5.0',
+          },
+          {
+            gate: 'glass-readable',
+            claim: 'The glass has a sheen and an edge, and a modal nobody may close has no X',
+            value:
+              'a gradient across the sheet and an inset line at each edge on both strengths, no animation on either, 0 close buttons in the document',
+            since: '8.5.0',
+          },
+          {
             gate: 'combobox-multi',
             claim: 'A popup opened inside the dialog closes on a click elsewhere in it',
             value:
@@ -2455,6 +2476,27 @@ export const DOCS: DocCategory[] = [
             default: `'solid'`,
             description:
               'Built-in look. `glass` is a theme-aware frosted preset: translucent panel + blurred backdrop. `panelClass` / `backdropClass` remain the escape hatch for full control.',
+          },
+          {
+            name: 'glassStrength',
+            type: `'light' | 'frosted'`,
+            default: `'frosted'`,
+            description:
+              'How much the glass hides. `frosted` blurs by 10px over a 38% black wash — a glass meant to **hide** what is behind it while a question is answered. `light` blurs by 1.5px over an 18% wash of the theme’s own ground: a glass meant to be **read through**, for a modal that stands for a state of the whole app — an appliance that has stopped answering — where the last-known values behind it are what the operator still needs. Both carry the sheen and the edge highlight, and nothing in either moves.',
+          },
+          {
+            name: 'shape',
+            type: `'dialog' | 'capsule'`,
+            default: `'dialog'`,
+            description:
+              '`capsule` drops the dialog’s border for a `--radius-2xl` panel with an inset rim, so it reads as an object floating on the glass rather than as a dialog cut into it.',
+          },
+          {
+            name: 'closable',
+            type: 'boolean',
+            default: 'true',
+            description:
+              'Whether the **person** may close it. `false` removes the head’s X, so a modal that must not be closed no longer has to go `chromeless` to lose it — and does not then inherit the wizard’s width. It does not disarm `close()`: that is the **app’s** own call, and the app closes such a modal through `[(open)]`. A separate question from `dismissible`, which is off by default and governs only the backdrop and Escape.',
           },
         ],
         outputs: [{ name: 'closed', type: 'void', description: 'Fired when the dialog closes.' }],

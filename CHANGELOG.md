@@ -5,6 +5,73 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.5.0] - 2026-12-20
+
+A glass you can read through. The glass variant blurs by 10px over a 38% black
+wash, which is right for a glass meant to **hide** what is behind it while a
+question is answered. It is wrong for a modal that stands for a state of the
+whole app: HyperStruct puts its whole interface behind glass while the
+appliance does not answer, and the values behind the glass are the last ones it
+read — exactly what the operator still needs while they wait (FR-93-01).
+
+### Added
+
+- **`[glassStrength]="'light'"` on `strct-modal`** — 1.5px of blur over an 18%
+  wash of the theme's own ground, instead of 10px over black. `'frosted'` is
+  still the default and is byte-for-byte what the glass has always been.
+- **A sheen and an edge, on both strengths.** The overlay was flat, so it read
+  as a dim layer rather than as a sheet of glass: it now carries one diagonal
+  band of light across it and an inset rim, light at the top and dark at the
+  bottom so the sheet reads in a light theme and in a dark one from the same
+  two rules. Nothing in either moves, which is this component's whole answer to
+  `prefers-reduced-motion` — there is no animation on it to turn off.
+- **`[shape]="'capsule'"`** — the panel as an object floating on the glass
+  rather than a dialog cut into it: no border, the new `--radius-2xl`, an inset
+  rim.
+- **`[closable]="false"`** — the **person** may not close it. It removes the
+  head's X, which is the only close affordance the chrome draws, so a modal
+  that must not be closed no longer has to go `chromeless` to lose it and does
+  not then inherit the wizard's width.
+- **`--radius-2xl: 26px`** on the scale — the only radius above `--radius-xl`,
+  and a real step on the ramp at 1.86x it. The radius gate takes literals, so a
+  one-off 26px in a stylesheet is exactly what it exists to refuse.
+
+### Measured
+
+- `scripts/glass-readable.mjs` (gate 40, 86 checks) composites the glass in a
+  real browser in **all six schemes** and reads the pixels, because a
+  `backdrop-filter` happens in the compositor and no computed style reports
+  what it did. 13px text behind the light glass keeps **7.0%** of its stroke
+  detail in the dark schemes and **20.8%** in the light ones, against **1.2%**
+  and **3.8%** through the frosted glass — 5.1x to 5.8x more. **26 of the 86
+  fail without the light recipe**, 24 without the sheen and the rim.
+- It measures stroke detail, not a contrast ratio. A blur is a low-pass filter
+  and that band is what it takes; a contrast ratio is defined for a solid
+  colour on a solid colour, and holding composited pixels to the 4.5:1 bar
+  would fail a glass with half a pixel of blur in it. The first cut of this
+  gate did exactly that, and reported the shipped glass at 1.62:1.
+- The floor is the filed report's own A/B rather than a number chosen here: the
+  gate also composites the blur that report's operator looked at and
+  **rejected** (`blur(4px) brightness(.8)`, "13px text not readable"), on the
+  same page in the same scheme. The light glass keeps **2.8x to 4.1x** what
+  that recipe keeps, in every scheme.
+
+### Noted
+
+- The report asks for a glass over "four palettes × two themes". The library
+  has **three** palettes, each in two themes; all six are read.
+- The report's first suggestion — that a **non-dismissible** modal should draw
+  no close button — is not what this ships, because `dismissible` here is off
+  by default and governs only the backdrop and Escape: a modal closes through
+  its X. Reading it that way would have taken the only close path away from
+  **8 of the 11** modals on this site alone — the 10 that are not dismissible,
+  less the 2 that ask not to be closable. Its own parenthetical names the
+  answer, and `closable` is it.
+- Measured and worth knowing: a dark theme keeps about a third of the stroke
+  detail a light one does through the same glass, for every recipe. It is the
+  same asymmetry the report hit when 1.5px over `brightness(.8)` left its 11px
+  grey text weak in dark and `.92` fixed it.
+
 ## [8.4.0] - 2026-12-11
 
 A grid can be its frame. `[maxHeight]="'fill'"` is a ceiling: it bounds a long
