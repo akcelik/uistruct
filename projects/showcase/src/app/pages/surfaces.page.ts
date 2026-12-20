@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   StrctSectionHeader,
@@ -619,6 +619,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
           Draggable modal
         </button>
         <button strct-button (click)="glassModalOpen.set(true)">Glass modal</button>
+        <button strct-button (click)="liftGlass()">Light glass, no way out</button>
       </div>
       <strct-modal [(open)]="dragModalOpen" draggable size="md" title="Drag me by the header">
         Grab the header and move this dialog aside — it stays inside the viewport, and every reopen
@@ -641,6 +642,23 @@ import { DemoBlock, PageHeader } from '../ui/demo';
         <ng-container strctModalFooter>
           <button strct-button variant="primary" (click)="glassModalOpen.set(false)">Close</button>
         </ng-container>
+      </strct-modal>
+      <!-- The other glass: one that stands for a state of the whole app. It
+           has no close button and ignores Escape and the backdrop, so this
+           demo lifts it on a timer — which is the point, not a workaround.
+           The app owns the state; the person waits. -->
+      <strct-modal
+        [open]="lightGlassOpen()"
+        variant="glass"
+        glassStrength="light"
+        shape="capsule"
+        [closable]="false"
+        title="The appliance is not answering"
+      >
+        The interface is behind glass until the appliance answers again — and light enough that the
+        last values it read are still legible behind this panel. There is no close button, Escape
+        does nothing and neither does a click on the glass. This demo lifts it after five seconds,
+        the way the app lifts it when the appliance comes back.
       </strct-modal>
     </app-demo>
 
@@ -1553,6 +1571,17 @@ export class SurfacesPage {
 
   protected readonly dragModalOpen = signal(false);
   protected readonly glassModalOpen = signal(false);
+  /** FR-93-01: a glass only the app can lift. */
+  protected readonly lightGlassOpen = signal(false);
+  private lightGlassTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly glassCleanup = inject(DestroyRef).onDestroy(() => {
+    if (this.lightGlassTimer) clearTimeout(this.lightGlassTimer);
+  });
+  protected liftGlass(): void {
+    this.lightGlassOpen.set(true);
+    if (this.lightGlassTimer) clearTimeout(this.lightGlassTimer);
+    this.lightGlassTimer = setTimeout(() => this.lightGlassOpen.set(false), 5000);
+  }
 
   /**
    * The dialog HyperStruct reported BUG-87-01 against, in the shape they hit

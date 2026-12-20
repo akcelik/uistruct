@@ -568,3 +568,169 @@ describe('StrctModal — a popup inside the dialog closes on a click elsewhere i
     expect(dialog.contains(elsewhere)).toBe(true);
   });
 });
+
+/**
+ * FR-93-01 — a glass the operator may not close, light enough to read
+ * through. What the glass does to the pixels behind it is
+ * `scripts/glass-readable.mjs`, which composites it in a real browser in all
+ * six schemes; 26 of its 86 checks fail without the light recipe and 24
+ * without the sheen and the rim. These are the decisions around it: who may
+ * close it, what the chrome draws, and what a reader is left holding when
+ * they cannot.
+ */
+@Component({
+  imports: [StrctModal],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `
+    <button class="before">Before</button>
+    <strct-modal
+      [(open)]="open"
+      variant="glass"
+      [glassStrength]="strength"
+      [shape]="shape"
+      [closable]="closable"
+      [dismissible]="dismissible"
+      title="The appliance is not answering"
+    >
+      Body
+    </strct-modal>
+  `,
+})
+class GlassHost {
+  // A signal, not a field: a plain field flipped mid-test writes back through
+  // the two-way binding during the same check and raises NG0100.
+  readonly open = signal(true);
+  closable = false;
+  dismissible = false;
+  strength: 'light' | 'frosted' = 'light';
+  shape: 'dialog' | 'capsule' = 'capsule';
+}
+
+describe('StrctModal — a glass that stands for a state of the app (FR-93-01)', () => {
+  function setup(patch: Partial<GlassHost> = {}) {
+    TestBed.resetTestingModule();
+    const fixture = TestBed.createComponent(GlassHost);
+    Object.assign(fixture.componentInstance, patch);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return {
+      fixture,
+      host: fixture.componentInstance,
+      el,
+      overlay: el.querySelector('.strct-modal__overlay') as HTMLElement,
+      dialog: el.querySelector('.strct-modal__dialog') as HTMLElement,
+      close: el.querySelector('.strct-modal__close') as HTMLElement | null,
+    };
+  }
+
+  it('draws no close button when the person may not close it', () => {
+    expect(setup({ closable: false }).close).toBeNull();
+    // And the head is still there with its title — losing the X is not going
+    // chromeless, which is what the app had to do before and which then took
+    // the wizard's width with it.
+    expect(setup({ closable: false }).el.querySelector('.strct-modal__head')).toBeTruthy();
+    expect(
+      setup({ closable: false }).el.querySelector('.strct-modal__title')?.textContent,
+    ).toContain('not answering');
+  });
+
+  it('still draws one by default, which is how every other modal closes', () => {
+    // `dismissible` is off by default and governs only the backdrop and
+    // Escape. Reading it as "draws no X" would have taken the only close path
+    // away from 8 of the 11 modals on the showcase alone.
+    expect(setup({ closable: true, dismissible: false }).close).toBeTruthy();
+  });
+
+  it('leaves close() to the app, which is the one that closes it', () => {
+    const { fixture, host } = setup({ closable: false });
+    const modal = fixture.debugElement.query(By.directive(StrctModal))
+      .componentInstance as StrctModal;
+    modal.close();
+    fixture.detectChanges();
+    expect(host.open()).toBe(false);
+  });
+
+  it('stays open on Escape and on a click on the glass', () => {
+    const { fixture, host, overlay } = setup({ closable: false, dismissible: false });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(host.open()).toBe(true);
+    overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(host.open()).toBe(true);
+  });
+
+  it('keeps Tab inside the panel when there is nothing in it to focus', () => {
+    // No close button and no footer: the trap has no stop to land on, so it
+    // must hold the keystroke rather than let focus walk out to the page.
+    const { dialog } = setup({ closable: false });
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    for (let i = 0; i < 6; i++) dialog.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+  });
+
+  it('gives focus back to where it was when the app closes it', () => {
+    TestBed.resetTestingModule();
+    const fixture = TestBed.createComponent(GlassHost);
+    fixture.componentInstance.open.set(false);
+    fixture.componentInstance.closable = false;
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    const before = (fixture.nativeElement as HTMLElement).querySelector(
+      'button.before',
+    ) as HTMLElement;
+    before.focus();
+    expect(document.activeElement).toBe(before);
+
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    // The app's own close — the only one a non-closable glass has.
+    const modal = fixture.debugElement.query(By.directive(StrctModal))
+      .componentInstance as StrctModal;
+    modal.close();
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(before);
+    fixture.nativeElement.remove();
+  });
+
+  it('carries the light recipe and the capsule onto the DOM', () => {
+    const light = setup({ strength: 'light', shape: 'capsule' });
+    expect(light.overlay.classList).toContain('strct-modal__overlay--glass');
+    expect(light.overlay.classList).toContain('strct-modal__overlay--glass-light');
+    expect(light.dialog.classList).toContain('strct-modal__dialog--capsule');
+
+    // Frosted is the default and stays exactly what the glass has always been.
+    const frosted = setup({ strength: 'frosted', shape: 'dialog' });
+    expect(frosted.overlay.classList).toContain('strct-modal__overlay--glass');
+    expect(frosted.overlay.classList).not.toContain('strct-modal__overlay--glass-light');
+    expect(frosted.dialog.classList).not.toContain('strct-modal__dialog--capsule');
+  });
+
+  it('ships the sheen, the rim and the capsule radius as CSS', () => {
+    setup();
+    const css = [...document.querySelectorAll('style')]
+      .map((s) => s.textContent ?? '')
+      .join('')
+      .replace(/\s+/g, ' ');
+    // Read off the stylesheet the component ships: a sheen that is a gradient
+    // across the sheet, a rim that is an inset line at each edge, and the one
+    // radius above --radius-xl.
+    // The selectors carry Angular's own [_ngcontent-…] attribute, so the
+    // patterns allow for it rather than pretending the shipped CSS is bare.
+    const rule = (sel: string) => new RegExp(sel + '(\\[_ngcontent-[^\\]]*\\])?', 'u');
+    expect(css).toMatch(
+      /\.strct-modal__overlay--glass(\[_ngcontent-[^\]]*\])?::before \{[^}]*linear-gradient/,
+    );
+    expect(css).toMatch(
+      /\.strct-modal__overlay--glass(\[_ngcontent-[^\]]*\])?::before \{[^}]*inset 0 1px 0/,
+    );
+    expect(css).toMatch(
+      /\.strct-modal__dialog--capsule(\[_ngcontent-[^\]]*\])?\s*\{[^}]*border-radius: var\(--radius-2xl\)/,
+    );
+    expect(css).toMatch(rule('\\.strct-modal__overlay--glass-light'));
+    // Nothing in the glass moves, so reduced motion has nothing to turn off.
+    expect(css).not.toMatch(
+      /\.strct-modal__overlay--glass(-light)?(\[_ngcontent-[^\]]*\])?::before \{[^}]*animation/,
+    );
+  });
+});

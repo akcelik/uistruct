@@ -76,12 +76,16 @@ export class StrctModalContent {
       <div
         class="strct-modal__overlay {{ backdropClass() }}"
         [class.strct-modal__overlay--glass]="variant() === 'glass'"
+        [class.strct-modal__overlay--glass-light]="
+          variant() === 'glass' && glassStrength() === 'light'
+        "
         (click)="onBackdrop($event)"
       >
         <div
           #dialog
           class="strct-modal__dialog strct-modal__dialog--{{ size() }} {{ panelClass() }}"
           [class.strct-modal__dialog--glass]="variant() === 'glass'"
+          [class.strct-modal__dialog--capsule]="shape() === 'capsule'"
           [class.strct-modal__dialog--chromeless]="chromeless()"
           [style.transform]="dragTransform()"
           role="dialog"
@@ -102,14 +106,16 @@ export class StrctModalContent {
               (lostpointercapture)="onHeadPointerEnd()"
             >
               <span class="strct-modal__title" [id]="titleId">{{ title() }}</span>
-              <button
-                type="button"
-                class="strct-modal__close"
-                [attr.aria-label]="closeLabel()"
-                (click)="close()"
-              >
-                <strct-icon name="close" [size]="14" />
-              </button>
+              @if (closable()) {
+                <button
+                  type="button"
+                  class="strct-modal__close"
+                  [attr.aria-label]="closeLabel()"
+                  (click)="close()"
+                >
+                  <strct-icon name="close" [size]="14" />
+                </button>
+              }
             </div>
           }
           <div class="strct-modal__body">
@@ -191,6 +197,59 @@ export class StrctModalContent {
       .strct-modal__overlay--glass {
         background: rgba(0, 0, 0, 0.38);
         backdrop-filter: blur(10px) saturate(1.25);
+      }
+      /* FR-93-01. A glass meant to be READ THROUGH, for a modal that stands
+         for a state of the whole app: the appliance has stopped answering and
+         the last-known values behind the glass are what the operator still
+         needs. 10px of blur and a 38% black wash are right for a glass meant
+         to hide; they are wrong for this one.
+
+         The wash is the theme's own ground rather than black, so it reads the
+         same way in both: it pushes what is behind toward the surface the
+         reader already knows, instead of toward night. */
+      .strct-modal__overlay--glass-light {
+        background: color-mix(in srgb, var(--bg-0) 18%, transparent);
+        backdrop-filter: blur(1.5px) brightness(0.92) saturate(1.1);
+      }
+      /* The sheen and the rim, on both strengths: without them the overlay is
+         a dim layer rather than a sheet of glass. Absolutely placed, because a
+         ::before on the overlay would otherwise become a flex item beside the
+         dialog; pointer-events: none, because the overlay under it is the
+         backdrop-dismiss target.
+
+         Light to dark across the diagonal, and a light top rim over a dark
+         bottom one, so the sheet reads in a light theme and in a dark one with
+         the same two rules — a single white highlight disappears on a light
+         ground, and a single dark one looks like dirt on a dark ground.
+
+         Nothing here moves, which is the whole of this component's answer to
+         prefers-reduced-motion: there is no animation to turn off. */
+      .strct-modal__overlay--glass::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(
+          112deg,
+          rgba(255, 255, 255, 0.1) 0%,
+          rgba(255, 255, 255, 0.02) 34%,
+          rgba(0, 0, 0, 0.03) 66%,
+          rgba(0, 0, 0, 0.07) 100%
+        );
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.22),
+          inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+      }
+      /* The panel as an object on the glass rather than a dialog cut into it:
+         no border line, the one radius above --radius-xl, and a rim that
+         catches the light at the top and loses it at the bottom. */
+      .strct-modal__dialog--capsule {
+        border: 0;
+        border-radius: var(--radius-2xl);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.28),
+          inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+          var(--shadow-elevated);
       }
       .strct-modal__dialog--glass {
         background: color-mix(in srgb, var(--bg-1) 72%, transparent);
@@ -346,6 +405,53 @@ export class StrctModal {
   readonly backdropClass = input('');
   /** Built-in look: `glass` is a theme-aware frosted preset (translucent panel + blurred backdrop). */
   readonly variant = input<'solid' | 'glass'>('solid');
+  /**
+   * How much the glass hides, for `variant="glass"`.
+   *
+   * `'frosted'` (the default, and what the glass has always been) blurs by
+   * 10px over a 38% black wash: a glass meant to **hide** what is behind it
+   * while a question is answered.
+   *
+   * `'light'` blurs by 1.5px over an 18% wash of the theme's own ground: a
+   * glass meant to be **read through**, for a modal that stands for a state of
+   * the whole app rather than for a question — an appliance that has stopped
+   * answering, a maintenance window — where the last-known values behind it
+   * are exactly what the operator still needs (FR-93-01).
+   *
+   * What 13px text behind it keeps is read off the composited pixels, in all
+   * six schemes, by `scripts/glass-readable.mjs`: 7.0% of its stroke detail
+   * in the dark themes and 20.8% in the light ones, against 1.2% and 3.8%
+   * through the frosted glass — 5.1x to 5.8x more, and 2.8x to 4.1x more than
+   * the blur the filed report looked at and rejected.
+   *
+   * Both strengths carry the sheen and the edge highlight; nothing in either
+   * moves, so `prefers-reduced-motion` has nothing to turn off.
+   */
+  readonly glassStrength = input<'light' | 'frosted'>('frosted');
+  /**
+   * The panel's shape. `'capsule'` drops the dialog's border for a rounded
+   * `--radius-2xl` panel with an inset rim, so it reads as an object floating
+   * on the glass rather than as a dialog cut into it. Pairs with
+   * `variant="glass"`; on a solid modal it is only a rounder dialog.
+   */
+  readonly shape = input<'dialog' | 'capsule'>('dialog');
+  /**
+   * Whether the **person** may close it. `false` removes the head's X, which
+   * is the only close affordance the chrome draws, so a modal that must not
+   * be closed no longer has to go `chromeless` to lose it — and does not then
+   * inherit the wizard's width (FR-93-01).
+   *
+   * It does not disarm {@link close}: that is the **app's** own call, and an
+   * app that makes it means it. The app closes such a modal by its own state,
+   * through `[(open)]`, which is what a modal standing for a state of the app
+   * is for.
+   *
+   * Note this is a separate question from `dismissible`, which is off by
+   * default and governs only the backdrop and Escape. Reading "not
+   * dismissible" as "draws no X" would have taken the only close path away
+   * from 8 of the 11 modals on this site alone.
+   */
+  readonly closable = input(true, { transform: booleanAttribute });
   /** Emitted when the alert is dismissed. */
   readonly closed = output<void>();
 

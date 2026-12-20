@@ -145,6 +145,20 @@ jobs:
       # ancestor to measure against.
       - name: Assert a fill grid ends where its pane ends, and a filling one is its frame
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/fill-height.mjs
+      # FR-93-01: a glass meant to be READ THROUGH. 86 checks over six
+      # schemes, reading the composited pixels, because a backdrop-filter
+      # happens in the compositor and no computed style reports what it did to
+      # the text behind it. 26 of them fail without the light recipe and 24
+      # without the sheen and the rim.
+      #
+      # It measures stroke detail, not a contrast ratio: a blur is a low-pass
+      # filter, and a contrast ratio is defined for a solid colour on a solid
+      # colour. And the floor is the filed report's own A/B rather than a
+      # number chosen here — the gate also composites the recipe its operator
+      # looked at and rejected, so the bar separates two judgements that were
+      # actually made.
+      - name: Assert a glass meant to be read through can be read through
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/glass-readable.mjs
       # FR-71-01: a wiring map's cable lands on its port's centre line, leaves
       # and arrives level, carries its label inside the clear run it crosses,
       # and recedes for the one being read without taking any text out of

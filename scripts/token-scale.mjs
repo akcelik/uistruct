@@ -52,6 +52,7 @@ const SCALE = [
   '--radius-md',
   '--radius-lg',
   '--radius-xl',
+  '--radius-2xl',
   '--radius-pill',
   '--text-xs',
   '--text-sm',
@@ -190,7 +191,14 @@ for (let i = 1; i < type.length; i++) {
     );
 }
 
-const radius = ['--radius-xs', '--radius-sm', '--radius-md', '--radius-lg', '--radius-xl'];
+const radius = [
+  '--radius-xs',
+  '--radius-sm',
+  '--radius-md',
+  '--radius-lg',
+  '--radius-xl',
+  '--radius-2xl',
+];
 for (let i = 1; i < radius.length; i++) {
   const below = px(rootBlock, radius[i - 1]);
   const here = px(rootBlock, radius[i]);
