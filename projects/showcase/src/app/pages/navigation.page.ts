@@ -341,6 +341,32 @@ import { DemoBlock, PageHeader } from '../ui/demo';
     </app-demo>
 
     <app-demo
+      anchor="section-menu-scroll"
+      owner="section-menu"
+      heading="Section menu — in a window of a set height"
+      description="scrollable makes the menu scroll inside its own box when it is taller than the room it has, so what is above and below it stays put. In a flex column or a parent with a set height nothing else is needed; anywhere else, give the element a max-height. The active item is brought into view when it changes, without moving the page."
+      code='<strct-section-menu scrollable [sections]="sections" [(activeId)]="active" />'
+    >
+      <div class="sms-demo">
+        <div class="sms-demo__edge">VM settings</div>
+        <strct-section-menu
+          scrollable
+          density="compact"
+          [sections]="settingsSections"
+          [(activeId)]="scrollActive"
+          [collapsible]="false"
+          [showIcons]="false"
+          ariaLabel="VM settings (scrolling)"
+        />
+        <div class="sms-demo__edge">
+          <button strct-button size="sm" variant="neutral" (click)="scrollActive.set(lastSetting)">
+            Go to the last section
+          </button>
+        </div>
+      </div>
+    </app-demo>
+
+    <app-demo
       anchor="menubar"
       heading="Menubar"
       description="The application-menu strip for dense tool consoles. Click or Enter/Down opens; Left/Right move across the bar and switch the open menu (APG menubar); Escape and outside click close."
@@ -469,6 +495,23 @@ import { DemoBlock, PageHeader } from '../ui/demo';
         display: flex;
         gap: 20px;
         flex-wrap: wrap;
+      }
+      .sms-demo {
+        display: flex;
+        flex-direction: column;
+        width: 240px;
+        height: 260px;
+        border: 1px solid var(--b2);
+        border-radius: var(--radius-md);
+        overflow: hidden;
+      }
+      .sms-demo__edge {
+        flex: none;
+        padding: 8px 10px;
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--t1);
+        background: var(--bg-2);
       }
       .smd-demo {
         display: flex;
@@ -724,6 +767,9 @@ export class NavigationPage {
   // once (value, "greyed until the VM is off", "unsaved"), and "Hard drives"
   // is the value long enough to ellipsise in a 236px menu.
   protected readonly settingsActive = signal('cpu');
+  protected readonly scrollActive = signal('cpu');
+  /** The last of `settingsSections`, well below the fold of its window. */
+  protected readonly lastSetting = 'autostop';
   protected readonly settingsSections: StrctMenuSection[] = [
     {
       label: 'Hardware',

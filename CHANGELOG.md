@@ -5,6 +5,32 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.8.0] - 2026-12-23
+
+A section menu that scrolls inside its own box. The host is an inline element
+with no rule of its own, so an app that gave it a `max-height` and an
+`overflow` got neither, with nothing to say why: 257px of menu in a 90px box
+spilled 167px. It took a `display` beside them.
+
+### Added
+
+- **`scrollable` on `strct-section-menu`.** The menu scrolls in its own box
+  when it is taller than the room it has. In a flex column, or in a parent with
+  a set height, nothing else is needed; in any other parent, give the element a
+  `max-height`. The active item is brought into view when it changes, without
+  moving the page, and a menu whose sections refresh is not pulled back from
+  where it was scrolled to.
+
+It is off by default. An `overflow` on every menu would also let a flex column
+squeeze one that keeps its height today.
+
+### Measured
+
+- `scripts/settings-density.mjs` (29 to 39 checks) scrolls it in Chrome in
+  three kinds of parent. Two of the new checks fail without the `display`, and
+  one fails when the item is revealed with `scrollIntoView`, which moves the
+  page 87px.
+
 ## [8.7.0] - 2026-12-23
 
 A wiring map with more devices than fit open at once. With 32 hosts of four

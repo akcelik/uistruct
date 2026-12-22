@@ -3344,6 +3344,12 @@ export const DOCS: DocCategory[] = [
             value: '29 checks',
             since: '7.19.0',
           },
+          {
+            gate: 'settings-density',
+            claim: 'A scrollable menu brings its active item into view without moving the page',
+            value: '10 checks in three kinds of parent',
+            since: '8.8.0',
+          },
         ],
         title: 'Section menu',
         selector: 'strct-section-menu',
@@ -3382,6 +3388,13 @@ export const DOCS: DocCategory[] = [
             default: `'comfortable'`,
             description:
               '`compact` is a 26px item and a 22px category head in place of 31px and 31px — for a settings window where the menu is one of two columns and sixteen sections have to fit beside the form, which at the comfortable step costs 565px of a 760px window before a single setting is drawn.',
+          },
+          {
+            name: 'scrollable',
+            type: 'boolean',
+            default: 'false',
+            description:
+              'Scroll the menu inside its own box when it is taller than the room it has: the rest of a flex column, or a parent with a set height. In any other parent, give the element a `max-height`. The active item is brought into view when it changes, without moving the page. Off, the menu is as tall as its items.',
           },
           {
             name: 'ariaLabel',

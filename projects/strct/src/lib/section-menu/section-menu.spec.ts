@@ -303,3 +303,60 @@ describe('StrctSectionMenu — an entry with a query', () => {
     expect(a.classList).toContain('strct-sm__item--active');
   });
 });
+
+/**
+ * The host is an inline element, so a consumer's `max-height` and `overflow`
+ * did nothing without a `display` beside them. jsdom has no layout: what is
+ * read here is the arithmetic, and `scripts/settings-density.mjs` scrolls the
+ * real thing in Chrome.
+ */
+describe('StrctSectionMenu — a menu that scrolls itself', () => {
+  const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
+  /** A 100px box, with the active row `at` px from the box's top. */
+  function place(host: HTMLElement, at: number) {
+    host.getBoundingClientRect = () => rect(0, 100);
+    host.querySelectorAll<HTMLElement>('.strct-sm__item').forEach((row) => {
+      row.getBoundingClientRect = () => rect(at, at + 30);
+    });
+  }
+
+  it('is off by default', () => {
+    const host = make().nativeElement as HTMLElement;
+    expect(host.classList).toContain('strct-sm-host');
+    expect(host.classList).not.toContain('strct-sm-host--scrolls');
+    expect((make({ scrollable: true }).nativeElement as HTMLElement).classList).toContain(
+      'strct-sm-host--scrolls',
+    );
+  });
+
+  it('brings the active item into view, by as much as it is out of it', () => {
+    const f = make({ scrollable: true });
+    const host = f.nativeElement as HTMLElement;
+    place(host, 150);
+    f.componentRef.setInput('activeId', 'vms');
+    f.detectChanges();
+    expect(host.scrollTop).toBe(80);
+    place(host, -20);
+    f.componentRef.setInput('activeId', 'hosts');
+    f.detectChanges();
+    expect(host.scrollTop).toBe(60);
+  });
+
+  it('leaves the scroll alone when the sections refresh under it', () => {
+    const f = make({ scrollable: true, activeId: 'vms' });
+    const host = f.nativeElement as HTMLElement;
+    place(host, 150);
+    f.componentRef.setInput('sections', [...sections]);
+    f.detectChanges();
+    expect(host.scrollTop).toBe(0);
+  });
+
+  it('never scrolls a menu that was not asked to', () => {
+    const f = make();
+    const host = f.nativeElement as HTMLElement;
+    place(host, 150);
+    f.componentRef.setInput('activeId', 'vms');
+    f.detectChanges();
+    expect(host.scrollTop).toBe(0);
+  });
+});
