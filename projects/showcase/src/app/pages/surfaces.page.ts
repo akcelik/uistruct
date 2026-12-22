@@ -772,7 +772,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
         >
           <strct-badge strctWindowTitleMeta status="success">Running</strct-badge>
           <div
-            style="display: flex; align-items: center; justify-content: center; height: 100%; min-height: 160px; background: #000; color: rgba(255,255,255,0.6); font-family: var(--mono); font-size: 12px;"
+            style="display: flex; align-items: center; justify-content: center; height: 100%; min-height: 160px; background: #000; color: rgba(255,255,255,0.6); font-family: var(--font-data); font-size: 12px;"
           >
             APP01 login:
           </div>
@@ -1373,7 +1373,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
         color: var(--t2);
       }
       .vw-kv b {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 11.5px;
         font-weight: 500;
         color: var(--t1);
@@ -1404,7 +1404,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
       .echo {
         font-size: 12px;
         color: var(--t2);
-        font-family: var(--mono);
+        font-family: var(--font-data);
       }
     `,
   ],

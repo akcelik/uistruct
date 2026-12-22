@@ -105,7 +105,7 @@ import { LangService } from '../i18n/lang';
         color: var(--t2);
       }
       .gs code {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 12.5px;
         color: var(--acc);
       }
@@ -122,6 +122,7 @@ import { LangService } from '../i18n/lang';
         border: 1px solid var(--b2);
       }
       .gs__code code {
+        font-family: inherit;
         color: inherit;
         font-size: inherit;
       }

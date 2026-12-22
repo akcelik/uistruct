@@ -24,7 +24,7 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
         border-radius: var(--radius-sm);
         color: var(--t3);
         background: var(--bg-2);
-        font-family: var(--mono);
+        font-family: var(--font-data);
         white-space: nowrap;
       }
     `,

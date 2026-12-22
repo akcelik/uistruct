@@ -225,7 +225,7 @@ interface CategoryHost {
         color: var(--t3);
       }
       .doc__selector {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 12px;
         color: var(--t2);
         overflow-x: auto;
@@ -302,7 +302,7 @@ interface CategoryHost {
         min-width: 0;
       }
       .mz__value {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: var(--text-xs);
         line-height: 1.6;
         color: var(--t2);
@@ -317,7 +317,7 @@ interface CategoryHost {
         min-width: 0;
       }
       .mz__from code {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: var(--text-xs);
         color: var(--t3);
         word-break: break-all;

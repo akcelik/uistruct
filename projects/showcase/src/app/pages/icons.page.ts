@@ -386,7 +386,7 @@ interface StateExample {
         color: var(--t1);
       }
       .ig-name {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 10px;
         color: var(--t3);
         text-align: center;

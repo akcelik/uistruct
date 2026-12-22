@@ -5,6 +5,40 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.6.0] - 2026-12-23
+
+A face for the data. `--mono` had two meanings, code and readings, so an app
+that keeps the monospace face for code blocks only had to turn it off
+everywhere and put it back on each code surface by tag name (FR-94-01).
+
+### Added
+
+- **`--font-data`**, the face readings wear: axis ticks, one-time-code boxes,
+  counts, file sizes, range values, key hints, inline code and every opt-in
+  `mono` variant. It starts as `var(--mono)`, so nothing moves until an app
+  sets it. `--font-data: var(--font)` on `:root` leaves the monospace face to
+  `strct-code`, `strct-diff`, `strct-log-viewer`, markdown's fenced blocks and
+  any plain `<pre><code>`.
+- `font-variant-numeric: tabular-nums` on the readings whose digits line up.
+  **The bundled DM Sans has no tabular figures**, so in that face the rule
+  changes nothing and digits keep their own widths; it takes effect in a face
+  that has them.
+
+### Fixed
+
+- **An exported chart draws its labels in the faces the screen uses**
+  (FR-94-02). `toSVG()` and `toPNG()` wrote the generic `monospace` on every
+  label. Y ticks now carry `--font-data`; x labels carry the body face, which
+  is what the screen always drew them in, so an exported x axis looks
+  different from 8.5.0 without any setting.
+
+### Measured
+
+- `scripts/data-face.mjs` (gate 41, 281 checks) reads the computed face of
+  every element on all 129 pages of the docs site, before and after the
+  switch. 141 of the checks fail on 8.5.0. As shipped, every computed
+  `font-family` is the one 8.5.0 had.
+
 ## [8.5.0] - 2026-12-20
 
 A glass you can read through. The glass variant blurs by 10px over a 38% black

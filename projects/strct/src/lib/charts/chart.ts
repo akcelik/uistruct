@@ -945,7 +945,7 @@ interface SeriesRender {
         text-align: end;
         transform: translateY(-50%);
         pointer-events: none;
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: var(--text-sm);
         color: var(--t3);
         font-variant-numeric: tabular-nums;
@@ -1000,7 +1000,7 @@ interface SeriesRender {
         border-radius: var(--radius-sm);
         background: var(--bg-a);
         border: 1px solid var(--b2);
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: var(--text-sm);
         font-weight: 600;
         color: var(--t2);
@@ -2496,13 +2496,25 @@ export class StrctChart {
       rect.setAttribute('fill', bg);
       clone.insertBefore(rect, clone.firstChild);
     }
-    const text = (x: number, y: number, content: string, anchor: string) => {
+    // The label face is read off the label on screen, never written here: an
+    // app that points --font-data at its proportional face (FR-94-01) would
+    // otherwise download a picture in a face its screen never shows. Two
+    // faces, because the screen draws two — a y tick reads --font-data, an x
+    // label inherits the body face (FR-94-02). Each label drawn below has its
+    // element on screen, so the fallback is only for a chart not in a page.
+    const faceOf = (el?: Element | null) =>
+      (el && getComputedStyle(el).fontFamily) || rootCs.fontFamily || 'sans-serif';
+    const tickFace = faceOf(this.ytickRefs()[0]?.nativeElement);
+    const labelFace = faceOf(
+      svg.closest('.strct-chart')?.querySelector('.strct-chart__labels span'),
+    );
+    const text = (x: number, y: number, content: string, anchor: string, face: string) => {
       const t = doc.createElementNS(NS, 'text');
       t.setAttribute('x', String(round(x)));
       t.setAttribute('y', String(round(y)));
       t.setAttribute('fill', fg);
       t.setAttribute('font-size', '10');
-      t.setAttribute('font-family', 'monospace');
+      t.setAttribute('font-family', face);
       t.setAttribute('text-anchor', anchor);
       t.textContent = content;
       clone.appendChild(t);
@@ -2511,10 +2523,10 @@ export class StrctChart {
     // the two were 6 and 8, so a downloaded chart put its y labels 2px closer
     // to the plot than the chart it was a picture of.
     for (const tick of this.yAxisTicks())
-      text(this.pl() - Y_AXIS_LABEL_GAP, tick.y + 3.5, tick.text, 'end');
+      text(this.pl() - Y_AXIS_LABEL_GAP, tick.y + 3.5, tick.text, 'end', tickFace);
     if (hasLabels) {
       for (const l of this.displayLabels())
-        text(this.xOf(l.i), this.height() + 12, l.text, 'middle');
+        text(this.xOf(l.i), this.height() + 12, l.text, 'middle', labelFace);
     }
     return new XMLSerializer().serializeToString(clone);
   }

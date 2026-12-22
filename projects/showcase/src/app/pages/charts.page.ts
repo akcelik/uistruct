@@ -938,7 +938,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
       .spark-val {
         margin-left: auto;
         font-size: 12px;
-        font-family: var(--mono);
+        font-family: var(--font-data);
         color: var(--t1);
       }
       .matrix-demo {
@@ -1002,7 +1002,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
       }
       .echo {
         font-size: 12px;
-        font-family: var(--mono);
+        font-family: var(--font-data);
         color: var(--t3);
       }
       .gauge-row {
@@ -1040,7 +1040,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
       }
       .chart-toolbar .spark-val {
         margin-left: auto;
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 12px;
         color: var(--success);
       }

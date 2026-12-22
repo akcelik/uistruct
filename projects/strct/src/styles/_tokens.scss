@@ -40,6 +40,15 @@
 :root {
   --font: 'DM Sans', -apple-system, system-ui, sans-serif;
   --mono: 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;
+  // The face a *reading* wears: axis ticks, counts, sizes, IDs, key hints,
+  // inline code. It starts as --mono, so nothing moves. An app that wants the
+  // monospace face in code blocks only sets --font-data: var(--font) once, and
+  // every rule below follows (FR-94-01). The code blocks themselves --
+  // strct-code, strct-diff, strct-log-viewer and the fenced blocks
+  // strct-markdown draws through strct-code -- read --mono directly and never
+  // this token, which is the whole point of the split: before it, an app could
+  // only turn both off or keep both.
+  --font-data: var(--mono);
   --backdrop: rgba(0, 0, 0, 0.5);
   --z-base: 1;
   --z-raised: 5;

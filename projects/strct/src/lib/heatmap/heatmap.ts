@@ -172,7 +172,7 @@ function uniqueOrder(values: string[]): string[] {
         font-family: var(--font);
       }
       .strct-heatmap__label--col {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-variant-numeric: tabular-nums;
       }
       .strct-heatmap__cell {

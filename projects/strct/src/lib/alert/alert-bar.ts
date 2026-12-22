@@ -295,7 +295,7 @@ function same(a: StrctAlertBarItem, b: StrctAlertBarItem): boolean {
         color: var(--t1);
       }
       .strct-alertbar__pos {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: var(--text-sm);
         color: var(--t2);
         min-width: 34px;

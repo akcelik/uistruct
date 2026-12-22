@@ -355,7 +355,7 @@ export class StrctMarkdownToken {
         margin: var(--space-3) 0;
       }
       .strct-md__codespan {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 0.92em;
         background: var(--bg-2);
         border-radius: var(--radius-sm);

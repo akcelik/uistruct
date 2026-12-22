@@ -97,18 +97,18 @@ import { ApiRow } from './registry';
         border-bottom: 0;
       }
       .api__name {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 12px;
         color: var(--acc);
       }
       .api__type {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 12px;
         color: var(--t1);
         white-space: pre-wrap;
       }
       .api__def {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 12px;
         color: var(--t2);
       }

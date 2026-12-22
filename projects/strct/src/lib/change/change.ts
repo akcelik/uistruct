@@ -50,7 +50,8 @@ import { StrctIcon } from '../icon/icon';
         min-width: 0;
       }
       .strct-change--mono {
-        font-family: var(--mono);
+        font-family: var(--font-data);
+        font-variant-numeric: tabular-nums;
         font-size: var(--text-sm);
       }
       .strct-change__from {

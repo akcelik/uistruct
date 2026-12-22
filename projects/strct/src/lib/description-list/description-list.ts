@@ -140,7 +140,8 @@ export type StrctDescAlign = 'between' | 'start' | 'grid';
         text-align: start;
       }
       .strct-desc--mono .strct-desc__value {
-        font-family: var(--mono);
+        font-family: var(--font-data);
+        font-variant-numeric: tabular-nums;
         font-size: var(--text-sm);
       }
       .strct-desc--muted .strct-desc__value {

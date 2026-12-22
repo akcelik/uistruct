@@ -140,7 +140,7 @@ import { StrctButton, StrctModal } from 'strct';
       .gp__value {
         text-align: end;
         color: var(--t1);
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-variant-numeric: tabular-nums;
       }
       /* 11px grey, the case the report found weakest at 1.5px of blur. */

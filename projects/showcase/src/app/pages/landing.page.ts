@@ -187,7 +187,7 @@ interface Feature {
       }
       .hero__kicker {
         margin: 0;
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: var(--text-xs);
         letter-spacing: 0.14em;
         text-transform: uppercase;
@@ -227,7 +227,7 @@ interface Feature {
         padding: 7px var(--space-3);
         border-bottom: 1px solid var(--b2);
         background: var(--bg-2);
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: var(--text-xs);
         color: var(--t3);
       }
@@ -317,7 +317,7 @@ interface Feature {
         background: var(--bg-1);
       }
       .hero__install code {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 13px;
         color: var(--t1);
       }
