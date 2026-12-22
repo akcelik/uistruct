@@ -5679,6 +5679,18 @@ export const DOCS: DocCategory[] = [
         id: 'wiring',
         measured: [
           {
+            gate: 'wiring-compact',
+            claim: '32 closed hosts fit a 900px map without a head overlapping another',
+            value: '857px, one head every 26px, 64 lines for 128 cables',
+            since: '8.7.0',
+          },
+          {
+            gate: 'wiring-compact',
+            claim: 'Enter opens a device and focus stays on it',
+            value: 'real key events, read off document.activeElement',
+            since: '8.7.0',
+          },
+          {
             gate: 'wiring-detail',
             claim: 'The card lands off the cable it describes',
             value: '0 of 41 sampled cable points under it',
@@ -5730,6 +5742,19 @@ export const DOCS: DocCategory[] = [
             default: '[]',
             description:
               '`{ id; from; to; status?; style?: "solid" | "dashed"; label? }[]`, where `from` / `to` are **port** ids. `label` is drawn as a pill on the line itself. A link naming a port that does not exist is left undrawn rather than drawn to nowhere.',
+          },
+          {
+            name: 'nodes[].collapsed / nodes[].status',
+            type: 'boolean / StrctStatus',
+            description:
+              'Draws the device as its head only: icon, name and a dot, one line tall, with none of its ports. The dot is `status`, or the worst tone among the ports. Its cables land on the head, and all the cables between the same two ends are one line in the worst tone of the group, counting a closed port in `warning` or `critical` whose own dot is not there to say it. A folded line keeps a label only when every cable in it has the same one. Setting `collapsed` on any device, to `true` or `false`, makes every head of a `navigable` map a stop for the arrow keys and something to activate.',
+          },
+          {
+            name: 'links[].muted',
+            type: 'boolean',
+            default: 'false',
+            description:
+              'Draws the cable faint: thinner, at low opacity, still in its tone, without its label and under the ones being read. For every cable that does not touch the device being asked about. What its ports say to a screen reader does not change.',
           },
           {
             name: 'nodes[].column',
@@ -5796,11 +5821,18 @@ export const DOCS: DocCategory[] = [
             description:
               'The port a click or Enter / Space acted on, with its device and the links it carries: `{ node, port, links }`.',
           },
+          {
+            name: 'nodeActivate',
+            type: 'StrctWiringNode',
+            description:
+              'The device whose head a click or Enter / Space acted on, open or closed. The map opens nothing itself: set `collapsed` on the nodes you pass, and focus stays on the head. Needs `navigable`, and at least one device that sets `collapsed`.',
+          },
         ],
         do: [
           'Use it where the endpoint is a port: LLDP neighbours, patch panels, SAN zoning, LAG members, vNIC \u2192 pNIC.',
           'Put the disagreement on the line \u2014 "PFC 3 \u2260 4" belongs on the cable it is true of, not in a key.',
           'Let a selection isolate: the map is read one cable at a time.',
+          'With more devices than fit, close all but the one being asked about and the ones it reaches, and mute every other cable.',
         ],
         dont: [
           'Do not use it for a topology whose endpoints are whole devices \u2014 that is `strct-flow`\u2019s fan-out.',
@@ -5809,6 +5841,7 @@ export const DOCS: DocCategory[] = [
         a11y: [
           'The cables are geometry, so the SVG is aria-hidden and each port carries the sentence it was drawing instead \u2014 "\u2192 tor-b Eth1/14, critical \u2014 PFC 3 \u2260 4", or "not wired".',
           'Clicking the line is a second way to reach a selection the port buttons already carry, so the paths take a pointer but never a tab stop; everything the pointer can do, the keyboard can.',
+          'A closed device says what its ports would have: its tone, how many ports it has, and one entry per device its cables reach. Its head carries aria-expanded.',
           'Below 560px the columns stack, the cables go away \u2014 a curve between stacked columns says nothing \u2014 and each port\u2019s "\u2192 where it lands" becomes visible text.',
         ],
       },

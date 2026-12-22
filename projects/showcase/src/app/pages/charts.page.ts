@@ -28,6 +28,7 @@ import {
   StrctMatrixAxis,
   StrctMatrixCell,
   StrctMatrixCellEvent,
+  StrctStatus,
   StrctStatusMatrix,
   StrctWiring,
   StrctWiringLink,
@@ -868,6 +869,24 @@ import { DemoBlock, PageHeader } from '../ui/demo';
     </app-demo>
 
     <app-demo
+      anchor="wiring-compact"
+      owner="wiring"
+      heading="Thirty-two hosts"
+      description="FR-95: 32 hosts of four adapters are 128 cables, and drawn open no single one can be followed. collapsed draws a device as its head: icon, name and a dot in the worst tone of its ports. Its cables land on the head, and all the cables between the same two ends are one line. muted draws a cable faint, and the app mutes every one that does not touch the open host. Press a host, or walk the column with ↑ and ↓ and press Enter: nodeActivate says which device, the app opens it and the switches it reaches, and focus stays where it was. An open switch here lists the ports the open host lands on, and one more row that stands for the rest, so the other hosts keep a line to it. Press the open host again to close everything."
+      code='<strct-wiring [nodes]="nodes()" [links]="links()" navigable (nodeActivate)="open.set($event.id)" />'
+    >
+      <div class="wiring-demo">
+        <strct-wiring
+          [nodes]="manyNodes()"
+          [links]="manyLinks()"
+          [columns]="['32 hosts', 'Switches']"
+          navigable
+          (nodeActivate)="toggleHost($event)"
+        />
+      </div>
+    </app-demo>
+
+    <app-demo
       anchor="status-matrix"
       owner="status-matrix"
       heading="Checks by node"
@@ -1284,6 +1303,83 @@ export class ChartsPage implements OnDestroy {
     { id: 'l7', from: 'hv4p1', to: 'a16', status: 'success' },
     { id: 'l8', from: 'hv4p2', to: 'b16', status: 'warning', label: 'VLAN 712 missing' },
   ];
+
+  // Thirty-two hosts, four adapters each: two on one switch of a pair, two on
+  // the other. One host is open at a time; everything else is a head.
+  protected readonly openHost = signal<string | null>('many-h7');
+  private readonly manyCables = Array.from({ length: 128 }, (_, i) => {
+    const h = Math.floor(i / 4);
+    const sw = (h % 2) * 2 + (i % 2);
+    const status: StrctStatus = i === 26 ? 'critical' : i === 81 ? 'warning' : 'success';
+    return {
+      id: `many-c${i}`,
+      host: `many-h${h + 1}`,
+      adapter: (i % 4) + 1,
+      sw,
+      slot: h * 2 + 1 + (i % 4 > 1 ? 1 : 0),
+      status,
+    };
+  });
+  protected readonly manyNodes = computed<StrctWiringNode[]>(() => {
+    const open = this.openHost();
+    return [
+      ...Array.from({ length: 32 }, (_, i) => {
+        const id = `many-h${i + 1}`;
+        return {
+          id,
+          label: `HV-PRD-${String(i + 1).padStart(2, '0')}`,
+          icon: 'host',
+          column: 0,
+          collapsed: id !== open,
+          ports: this.manyCables
+            .filter((c) => c.host === id)
+            .map((c) => ({
+              id: c.id,
+              label: `Adapter ${c.adapter}`,
+              meta: '25G',
+              status: c.status,
+            })),
+        };
+      }),
+      ...['tor-a', 'tor-b', 'tor-c', 'tor-d'].map((label, sw) => {
+        const mine = this.manyCables.filter((c) => c.sw === sw);
+        const drawn = mine.filter((c) => c.host === open);
+        const rest = mine.length - drawn.length;
+        return {
+          id: `many-s${sw}`,
+          label,
+          icon: 'switch',
+          column: 1,
+          collapsed: !drawn.length,
+          ports: [
+            ...drawn.map((c) => ({ id: `${c.id}-far`, label: `Eth1/${c.slot}`, status: c.status })),
+            { id: `many-s${sw}-rest`, label: `${rest} other ports` },
+          ],
+        };
+      }),
+    ];
+  });
+  protected readonly manyLinks = computed<StrctWiringLink[]>(() =>
+    this.manyCables.map((c) => {
+      const drawn = c.host === this.openHost();
+      return {
+        id: `${c.id}-l`,
+        from: c.id,
+        to: drawn ? `${c.id}-far` : `many-s${c.sw}-rest`,
+        status: c.status,
+        muted: !drawn,
+        label:
+          c.status === 'critical'
+            ? 'PFC 3 ≠ 4'
+            : c.status === 'warning'
+              ? '6 flaps in 1 h'
+              : undefined,
+      };
+    }),
+  );
+  protected toggleHost(node: StrctWiringNode): void {
+    if (node.column === 0) this.openHost.update((at) => (at === node.id ? null : node.id));
+  }
 
   protected readonly wiringKey: StrctLegendItem[] = [
     { label: 'agrees', status: 'success', shape: 'line' },
