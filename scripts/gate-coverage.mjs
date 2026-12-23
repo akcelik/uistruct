@@ -158,6 +158,57 @@ check(
     `projects/showcase/src/app/docs/self-counts.ts to ${run.length}`,
 );
 
+// 6. One failure does not hide the next. A step is skipped when an earlier one
+// in its job fails, and a skipped gate reports nothing: on 2026-12-23 a pull
+// request had two failing gates, and the second showed only after the first
+// was fixed and ten more minutes had passed. So in any job, every gate after
+// the first runs unless the run was cancelled. The job fails all the same.
+const ciLines = readFileSync(join(WORKFLOWS, 'ci.yml'), 'utf8')
+  .split('\n')
+  .filter((l) => !/^\s*#/.test(l));
+let job = '';
+let step = null;
+const stepsOf = new Map();
+for (const l of ciLines) {
+  const j = /^ {2}([a-z0-9-]+):\s*$/.exec(l);
+  if (j) {
+    job = j[1];
+    step = null;
+  } else if (/^ {6}- /.test(l)) {
+    step = [l];
+    stepsOf.set(job, [...(stepsOf.get(job) ?? []), step]);
+  } else if (step) step.push(l);
+}
+let guarded = 0;
+for (const [name, steps] of stepsOf) {
+  const gates = steps.map((s) => s.join('\n')).filter((s) => /scripts\/[a-z0-9-]+\.mjs/.test(s));
+  for (const text of gates.slice(1)) {
+    guarded++;
+    check(
+      /^\s+if: .*!cancelled\(\)/m.test(text),
+      `ci.yml, job ${name}: the step that runs ${/scripts\/[a-z0-9-]+\.mjs/.exec(text)[0]} is skipped ` +
+        `when an earlier gate fails — give it \`if: \${{ !cancelled() && … }}\` so one run ` +
+        `shows every failure`,
+    );
+  }
+}
+check(guarded > 0, 'found no gate steps in ci.yml — the workflow has changed shape');
+
+// 7. A browser gate starts through scripts/lib/browser.mjs. Each of the 34 used
+// to carry its own server, launcher and `evaluate`, and the copies had drifted:
+// three pairs on the same port, and 24 `evaluate`s that answered `{}` for a
+// promise, which a check then read as a yes.
+for (const name of scripts) {
+  // This file names the three things it looks for.
+  if (name === 'gate-coverage') continue;
+  const source = readFileSync(join(SCRIPTS, `${name}.mjs`), 'utf8');
+  check(
+    !/remote-debugging-port|createServer\(|function evaluate\(/.test(source),
+    `scripts/${name}.mjs starts its own browser, server or \`evaluate\` — ` +
+      `take them from scripts/lib/browser.mjs, which waits for promises and picks free ports`,
+  );
+}
+
 for (const line of problems) console.log(`✗ ${line}`);
 if (problems.length) {
   console.error(`\n✗ ${problems.length} of ${checks} gate-coverage checks failed.`);

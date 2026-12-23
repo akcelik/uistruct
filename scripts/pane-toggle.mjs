@@ -23,15 +23,12 @@
  *
  *   node scripts/pane-toggle.mjs
  */
-import { createServer } from 'node:http';
-import { createReadStream, existsSync, statSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
-import { join, extname, resolve, sep } from 'node:path';
-import { tmpdir } from 'node:os';
-import { spawn, execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { connect, evaluate, settled, sleep, startGate } from './lib/browser.mjs';
 
-const ROOT = resolve('dist/showcase/browser');
-const PORT = 4720;
-const CDP = 9420;
+const { PORT, server, chrome, closeChrome, dropProfile, cdpTarget } = await startGate({
+  flags: ['--hide-scrollbars', '--window-size=1600,1400'],
+});
 /** WCAG 2.1 1.4.11 for a graphic that carries meaning. */
 const AA_GRAPHIC = 3;
 
@@ -49,126 +46,6 @@ const iconPath = (name) => {
 };
 const RIGHT = iconPath('chevronDoubleRight');
 const LEFT = iconPath('chevronDoubleLeft');
-
-const MIME = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
-  '.ico': 'image/x-icon',
-  '.png': 'image/png',
-};
-const server = createServer((req, res) => {
-  let rel;
-  try {
-    rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  } catch {
-    res.writeHead(400).end();
-    return;
-  }
-  let p = resolve(join(ROOT, rel));
-  if (p !== ROOT && !p.startsWith(ROOT + sep)) {
-    res.writeHead(403).end();
-    return;
-  }
-  if (!existsSync(p) || statSync(p).isDirectory()) p = join(ROOT, 'index.html');
-  res.setHeader('Content-Type', MIME[extname(p)] ?? 'application/octet-stream');
-  createReadStream(p).pipe(res);
-}).listen(PORT, '127.0.0.1'); // loopback only
-
-const chromeBin =
-  process.env.CHROME_BIN ??
-  ['google-chrome', 'google-chrome-stable', 'chromium-browser', 'chromium'].find((b) => {
-    try {
-      execSync(`command -v ${b}`, { stdio: 'ignore' });
-      return true;
-    } catch {
-      return false;
-    }
-  });
-if (!chromeBin) {
-  console.error('No Chrome/Chromium binary found (set CHROME_BIN).');
-  process.exit(1);
-}
-// Chrome clears its own scoped profile only when it exits by itself, and this
-// script kills it. Hand it a directory we own and wait for it to be gone.
-const profileDir = mkdtempSync(join(tmpdir(), 'strct-gate-'));
-const dropProfile = () => {
-  try {
-    rmSync(profileDir, { recursive: true, force: true });
-  } catch {
-    /* best effort — a stray temp directory must not fail a gate */
-  }
-};
-async function closeChrome() {
-  const gone = new Promise((r) => chrome.once('exit', r));
-  chrome.kill('SIGTERM');
-  await Promise.race([gone, sleep(5000)]);
-  dropProfile();
-}
-process.on('exit', () => {
-  chrome.kill('SIGKILL');
-  dropProfile();
-});
-
-const chrome = spawn(
-  chromeBin,
-  [
-    '--headless=new',
-    `--user-data-dir=${profileDir}`,
-    `--remote-debugging-port=${CDP}`,
-    '--no-sandbox',
-    '--disable-gpu',
-    '--hide-scrollbars',
-    '--window-size=1600,1400',
-    'about:blank',
-  ],
-  { stdio: 'ignore' },
-);
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function cdpTarget() {
-  for (let i = 0; i < 120; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json();
-      const page = list.find((t) => t.type === 'page');
-      if (page) return page;
-    } catch {
-      /* retry until Chrome is up */
-    }
-    await sleep(250);
-  }
-  throw new Error('Chrome never exposed a page target.');
-}
-
-function connect(url) {
-  const ws = new WebSocket(url);
-  const pending = new Map();
-  let i = 0;
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (pending.has(m.id)) {
-      pending.get(m.id)(m);
-      pending.delete(m.id);
-    }
-  };
-  const send = (method, params = {}) =>
-    new Promise((res, rej) => {
-      const id = ++i;
-      pending.set(id, (m) => (m.error ? rej(new Error(m.error.message)) : res(m.result)));
-      ws.send(JSON.stringify({ id, method, params }));
-    });
-  return new Promise((res) => (ws.onopen = () => res({ send })));
-}
-
-async function evaluate(send, expression) {
-  const r = await send('Runtime.evaluate', { expression, returnByValue: true });
-  if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
-  return r.result.value;
-}
 
 /**
  * One grid as it stands: its rows' » buttons, the glyph each one draws, which
@@ -306,7 +183,9 @@ try {
     });
     await sleep(260);
   };
-  const read = (which) => evaluate(send, STATE(which));
+  // Read once it has stopped changing: after a click, a direction or a palette
+  // the pane is still moving for a few frames, and more of them on a slow run.
+  const read = (which) => settled(send, STATE(which), { quiet: 250 });
   const press = async (key, code, windowsVirtualKeyCode) => {
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode });

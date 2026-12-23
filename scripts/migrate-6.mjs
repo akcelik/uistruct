@@ -199,7 +199,11 @@ for (const root of roots.length ? roots : ['.']) {
     if (!src.includes('<strct-datagrid')) continue;
     let out = src;
     let changedHere = 0;
-    for (let i = out.indexOf('<strct-datagrid'); i !== -1; i = out.indexOf('<strct-datagrid', i + 1)) {
+    for (
+      let i = out.indexOf('<strct-datagrid');
+      i !== -1;
+      i = out.indexOf('<strct-datagrid', i + 1)
+    ) {
       const end = endOfTag(out, i);
       if (end === -1) {
         console.warn(`  ! ${file}: an unterminated <strct-datagrid> was skipped`);

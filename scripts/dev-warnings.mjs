@@ -11,15 +11,9 @@
  *
  * Usage: node scripts/dev-warnings.mjs [distDir]
  */
-import { createServer } from 'node:http';
-import { createReadStream, existsSync, statSync, mkdtempSync, rmSync } from 'node:fs';
-import { extname, join, resolve, sep } from 'node:path';
-import { tmpdir } from 'node:os';
-import { execSync, spawn } from 'node:child_process';
+import { startGate, sleep } from './lib/browser.mjs';
 
-const ROOT = resolve(process.argv[2] ?? 'dist/showcase/browser');
-const PORT = 4179;
-const CDP = 9226;
+const { PORT, server, closeChrome, cdpTarget } = await startGate({ root: process.argv[2] });
 const ROUTES = [
   '/',
   '/foundations/icons',
@@ -37,111 +31,7 @@ const ROUTES = [
   '/scenarios/dashboard',
 ];
 
-const MIME = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
-  '.ico': 'image/x-icon',
-};
-const server = createServer((req, res) => {
-  // The request path is attacker-shaped: decode it safely and refuse anything
-  // that resolves outside ROOT (`/../../etc/passwd`, `%2e%2e%2f…`).
-  let rel;
-  try {
-    rel = decodeURIComponent(req.url.split('?')[0]);
-  } catch {
-    res.writeHead(400);
-    return res.end();
-  }
-  let f = resolve(ROOT, `.${rel}`);
-  if (f !== ROOT && !f.startsWith(ROOT + sep)) {
-    res.writeHead(403);
-    return res.end();
-  }
-  if (!existsSync(f) || statSync(f).isDirectory()) {
-    if (extname(req.url)) {
-      res.writeHead(404);
-      return res.end();
-    }
-    f = join(ROOT, 'index.html');
-  }
-  res.writeHead(200, { 'content-type': MIME[extname(f)] ?? 'application/octet-stream' });
-  createReadStream(f).pipe(res);
-}).listen(PORT, '127.0.0.1'); // loopback only — never expose the build on the LAN
-
-const chromeBin =
-  process.env.CHROME_BIN ??
-  ['google-chrome', 'chromium', 'chromium-browser']
-    .map((bin) => {
-      try {
-        return execSync(`command -v ${bin}`, { encoding: 'utf8' }).trim();
-      } catch {
-        return '';
-      }
-    })
-    .find(Boolean);
-// Chrome writes its profile into a scoped_dir under the user config directory
-// and clears it only when it exits by itself. These scripts kill it, so every
-// run used to leak a ~185MB profile. Hand it a directory we own, and wait for
-// the process to be gone before removing it: a SIGTERMed Chrome keeps flushing
-// for a moment and re-creates whatever is deleted underneath it.
-const profileDir = mkdtempSync(join(tmpdir(), 'strct-gate-'));
-const dropProfile = () => {
-  try {
-    rmSync(profileDir, { recursive: true, force: true });
-  } catch {
-    /* best effort — a stray temp directory must not fail a gate */
-  }
-};
-async function closeChrome() {
-  const gone = new Promise((r) => chrome.once('exit', r));
-  chrome.kill('SIGTERM');
-  await Promise.race([gone, sleep(5000)]);
-  dropProfile();
-}
-// A throw on the way to closeChrome must not leave the profile behind either.
-// SIGKILL skips the flush, so nothing is left running to re-create it.
-process.on('exit', () => {
-  chrome.kill('SIGKILL');
-  dropProfile();
-});
-
-const chrome = spawn(
-  chromeBin,
-  [
-    '--headless=new',
-    `--user-data-dir=${profileDir}`,
-    '--disable-gpu',
-    '--no-sandbox',
-    `--remote-debugging-port=${CDP}`,
-    'about:blank',
-  ],
-  { stdio: 'ignore' },
-);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function target() {
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json();
-      const page = list.find((t) => t.type === 'page');
-      if (page) return page;
-    } catch {
-      /* retry until Chrome is up */
-    }
-    await sleep(250);
-  }
-  throw new Error(
-    `CDP endpoint unavailable: Chrome did not answer on port ${CDP} within 30s — ` +
-      `a launch failure, not a warning (binary: ${chromeBin}).`,
-  );
-}
-
-const page = await target();
+const page = await cdpTarget();
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((res, rej) => {
   ws.onopen = res;
@@ -150,6 +40,9 @@ await new Promise((res, rej) => {
 let id = 0;
 const pending = new Map();
 const found = [];
+/** Pages that could not have logged a diagnostic whatever the showcase did. */
+const blank = [];
+const production = [];
 /** Flat inputs the showcase still passes — the 6.0 readiness list. */
 const deprecated = new Set();
 ws.onmessage = (e) => {
@@ -188,10 +81,30 @@ await send('Runtime.enable');
 for (const route of ROUTES) {
   await send('Page.navigate', { url: `http://127.0.0.1:${PORT}${route}` });
   await sleep(2200);
+  // Silence is the pass here, and a page that is not there is silent too. So
+  // each page has to have drawn, and has to be a development build: production
+  // compiles the diagnostics out, and Angular only hands out `ng` in dev mode.
+  const { result } = await send('Runtime.evaluate', {
+    expression: `({ drawn: document.querySelectorAll('app-root *').length, dev: typeof globalThis.ng?.getComponent === 'function' })`,
+    returnByValue: true,
+  });
+  const seen = result?.value ?? { drawn: 0, dev: false };
+  if (seen.drawn < 40) blank.push(route);
+  else if (!seen.dev) production.push(route);
   console.log(`· ${route}`);
 }
 await closeChrome();
 server.close();
+
+if (blank.length || production.length) {
+  if (blank.length) console.error(`\n✗ ${blank.length} page(s) never drew: ${blank.join(', ')}`);
+  if (production.length)
+    console.error(
+      `\n✗ ${production.length} page(s) are a production build, which has no diagnostics to log: ${production.join(', ')}`,
+    );
+  console.error('  A page that says nothing because it is not there proves nothing.');
+  process.exit(1);
+}
 
 if (found.length) {
   console.error(`\n✗ ${found.length} [strct] diagnostic(s) from the showcase itself:`);

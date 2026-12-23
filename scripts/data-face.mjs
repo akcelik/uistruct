@@ -22,24 +22,14 @@
  *
  *   node scripts/data-face.mjs
  */
-import { createServer } from 'node:http';
-import {
-  createReadStream,
-  existsSync,
-  statSync,
-  mkdtempSync,
-  rmSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from 'node:fs';
-import { join, extname, resolve, sep } from 'node:path';
-import { tmpdir } from 'node:os';
-import { spawn, execSync } from 'node:child_process';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { startGate, connect, evaluate, sleep } from './lib/browser.mjs';
 
-const ROOT = resolve(process.env.DATA_FACE_ROOT ?? 'dist/showcase/browser');
-const PORT = Number(process.env.DATA_FACE_PORT ?? 4713);
-const CDP = PORT + 4700;
+const { PORT, CDP, server, closeChrome, cdpTarget } = await startGate({
+  root: process.env.DATA_FACE_ROOT,
+  flags: ['--hide-scrollbars', '--window-size=1440,900'],
+});
 /** Tabs reading pages side by side; each page is its own document. */
 const TABS = 6;
 const LIB = 'projects/strct/src';
@@ -86,129 +76,6 @@ const ROUTES = [
     .filter((p) => p !== '/scenarios'),
   ...[...registry.matchAll(/^ {8}id: '([a-z0-9-]+)',$/gm)].map((m) => `/components/${m[1]}`),
 ];
-
-const MIME = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
-  '.ico': 'image/x-icon',
-  '.png': 'image/png',
-};
-
-const server = createServer((req, res) => {
-  let rel;
-  try {
-    rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  } catch {
-    res.writeHead(400).end();
-    return;
-  }
-  let p = resolve(join(ROOT, rel));
-  if (p !== ROOT && !p.startsWith(ROOT + sep)) {
-    res.writeHead(403).end();
-    return;
-  }
-  if (!existsSync(p) || statSync(p).isDirectory()) p = join(ROOT, 'index.html');
-  // 129 full loads of one site: let the tabs share what they already have.
-  res.setHeader('Cache-Control', 'max-age=600');
-  res.setHeader('Content-Type', MIME[extname(p)] ?? 'application/octet-stream');
-  createReadStream(p).pipe(res);
-}).listen(PORT, '127.0.0.1'); // loopback only
-
-const chromeBin =
-  process.env.CHROME_BIN ??
-  ['google-chrome', 'google-chrome-stable', 'chromium-browser', 'chromium'].find((b) => {
-    try {
-      execSync(`command -v ${b}`, { stdio: 'ignore' });
-      return true;
-    } catch {
-      return false;
-    }
-  });
-if (!chromeBin) {
-  console.error('No Chrome/Chromium binary found (set CHROME_BIN).');
-  process.exit(1);
-}
-// Chrome clears its own scoped profile only when it exits by itself, and this
-// script kills it. Hand it a directory we own and wait for it to be gone.
-const profileDir = mkdtempSync(join(tmpdir(), 'strct-gate-'));
-const dropProfile = () => {
-  try {
-    rmSync(profileDir, { recursive: true, force: true });
-  } catch {
-    /* best effort — a stray temp directory must not fail a gate */
-  }
-};
-async function closeChrome() {
-  const gone = new Promise((r) => chrome.once('exit', r));
-  chrome.kill('SIGTERM');
-  await Promise.race([gone, sleep(5000)]);
-  dropProfile();
-}
-process.on('exit', () => {
-  chrome.kill('SIGKILL');
-  dropProfile();
-});
-
-const chrome = spawn(
-  chromeBin,
-  [
-    '--headless=new',
-    `--user-data-dir=${profileDir}`,
-    `--remote-debugging-port=${CDP}`,
-    '--no-sandbox',
-    '--disable-gpu',
-    '--hide-scrollbars',
-    '--window-size=1440,900',
-    'about:blank',
-  ],
-  { stdio: 'ignore' },
-);
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function cdpTarget() {
-  for (let i = 0; i < 120; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json();
-      const page = list.find((t) => t.type === 'page');
-      if (page) return page;
-    } catch {
-      /* retry until Chrome is up */
-    }
-    await sleep(250);
-  }
-  throw new Error('Chrome never exposed a page target.');
-}
-
-function connect(url) {
-  const ws = new WebSocket(url);
-  const pending = new Map();
-  let i = 0;
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (pending.has(m.id)) {
-      pending.get(m.id)(m);
-      pending.delete(m.id);
-    }
-  };
-  const send = (method, params = {}) =>
-    new Promise((res, rej) => {
-      const id = ++i;
-      pending.set(id, (m) => (m.error ? rej(new Error(m.error.message)) : res(m.result)));
-      ws.send(JSON.stringify({ id, method, params }));
-    });
-  return new Promise((res) => (ws.onopen = () => res({ send })));
-}
-
-async function evaluate(send, expression) {
-  const r = await send('Runtime.evaluate', { expression, returnByValue: true });
-  if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
-  return r.result.value;
-}
 
 const checks = [];
 const check = (name, ok, detail = '') => {
@@ -287,6 +154,7 @@ const open = async () => {
 };
 /** Pages that never settled; a gate that read them half-drawn proved nothing. */
 const unsettled = [];
+let drawn = 0;
 const goto = async (send, route) => {
   await send('Page.navigate', { url: `http://127.0.0.1:${PORT}${route}` });
   // A page is read once its lazy examples are in and it has stopped growing:
@@ -305,10 +173,20 @@ const goto = async (send, route) => {
       })()`,
     );
     still = n > 40 && n === last ? still + 1 : 0;
-    if (still === 5) return;
+    if (still === 5) {
+      drawn++;
+      return;
+    }
     last = n;
   }
   unsettled.push(route);
+  // Three pages that never drew, and none that did, is not three slow pages:
+  // nothing is being served. Walking the other hundred takes twenty minutes
+  // to say the same thing.
+  if (!drawn && unsettled.length >= 3) {
+    console.error(`✗ No page drew (${unsettled.join(', ')}): is the showcase built?`);
+    process.exit(1);
+  }
 };
 
 const dump = {};

@@ -25,140 +25,11 @@
  *
  *   ng build showcase && node scripts/combobox-multi.mjs
  */
-import { createServer } from 'node:http';
-import { createReadStream, existsSync, statSync, mkdtempSync, rmSync } from 'node:fs';
-import { join, extname, resolve, sep } from 'node:path';
-import { tmpdir } from 'node:os';
-import { spawn, execSync } from 'node:child_process';
+import { clickBox, connect, evaluate, settled, sleep, startGate, until } from './lib/browser.mjs';
 
-const ROOT = resolve('dist/showcase/browser');
-const PORT = 4727;
-const CDP = 9427;
-
-if (!existsSync(ROOT)) {
-  console.error(`Missing ${ROOT} — run: npx ng build showcase`);
-  process.exit(1);
-}
-
-const MIME = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
-  '.ico': 'image/x-icon',
-  '.png': 'image/png',
-};
-const server = createServer((req, res) => {
-  let rel;
-  try {
-    rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  } catch {
-    res.writeHead(400).end();
-    return;
-  }
-  let p = resolve(join(ROOT, rel));
-  if (p !== ROOT && !p.startsWith(ROOT + sep)) {
-    res.writeHead(403).end();
-    return;
-  }
-  if (!existsSync(p) || statSync(p).isDirectory()) p = join(ROOT, 'index.html');
-  res.setHeader('Content-Type', MIME[extname(p)] ?? 'application/octet-stream');
-  createReadStream(p).pipe(res);
-}).listen(PORT, '127.0.0.1'); // loopback only
-
-const chromeBin =
-  process.env.CHROME_BIN ??
-  ['google-chrome', 'google-chrome-stable', 'chromium-browser', 'chromium'].find((b) => {
-    try {
-      execSync(`command -v ${b}`, { stdio: 'ignore' });
-      return true;
-    } catch {
-      return false;
-    }
-  });
-if (!chromeBin) {
-  console.error('No Chrome/Chromium binary found (set CHROME_BIN).');
-  process.exit(1);
-}
-// Chrome clears its own scoped profile only when it exits by itself, and this
-// script kills it. Hand it a directory we own and wait for it to be gone.
-const profileDir = mkdtempSync(join(tmpdir(), 'strct-gate-'));
-const dropProfile = () => {
-  try {
-    rmSync(profileDir, { recursive: true, force: true });
-  } catch {
-    /* best effort — a stray temp directory must not fail a gate */
-  }
-};
-async function closeChrome() {
-  const gone = new Promise((r) => chrome.once('exit', r));
-  chrome.kill('SIGTERM');
-  await Promise.race([gone, sleep(5000)]);
-  dropProfile();
-}
-process.on('exit', () => {
-  chrome.kill('SIGKILL');
-  dropProfile();
+const { PORT, server, chrome, closeChrome, dropProfile, cdpTarget } = await startGate({
+  flags: ['--hide-scrollbars', '--window-size=1600,1400'],
 });
-
-const chrome = spawn(
-  chromeBin,
-  [
-    '--headless=new',
-    `--user-data-dir=${profileDir}`,
-    `--remote-debugging-port=${CDP}`,
-    '--no-sandbox',
-    '--disable-gpu',
-    '--hide-scrollbars',
-    '--window-size=1600,1400',
-    'about:blank',
-  ],
-  { stdio: 'ignore' },
-);
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function cdpTarget() {
-  for (let i = 0; i < 120; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json();
-      const page = list.find((t) => t.type === 'page');
-      if (page) return page;
-    } catch {
-      /* retry until Chrome is up */
-    }
-    await sleep(250);
-  }
-  throw new Error('Chrome never exposed a page target.');
-}
-
-function connect(url) {
-  const ws = new WebSocket(url);
-  const pending = new Map();
-  let i = 0;
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (pending.has(m.id)) {
-      pending.get(m.id)(m);
-      pending.delete(m.id);
-    }
-  };
-  const send = (method, params = {}) =>
-    new Promise((res, rej) => {
-      const id = ++i;
-      pending.set(id, (m) => (m.error ? rej(new Error(m.error.message)) : res(m.result)));
-      ws.send(JSON.stringify({ id, method, params }));
-    });
-  return new Promise((res) => (ws.onopen = () => res({ send })));
-}
-
-async function evaluate(send, expression) {
-  const r = await send('Runtime.evaluate', { expression, returnByValue: true });
-  if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
-  return r.result.value;
-}
 
 /** The dialog as it stands: the field, its chips, the hint under it, the popups. */
 const STATE = `(() => {
@@ -234,37 +105,59 @@ try {
   await viewport(1500);
   await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/components/modal` });
   for (let i = 0; i < 120; i++) {
-    if (await evaluate(send, `!!document.querySelector('[data-anchor="modal-popups"], #modal-popups')`))
+    if (
+      await evaluate(
+        send,
+        `!!document.querySelector('[data-anchor="modal-popups"], #modal-popups')`,
+      )
+    )
       break;
     await sleep(200);
   }
 
   const read = () => evaluate(send, STATE);
-  const clickBox = async (b) => {
+  // After a click or a key the page is read once it has stopped changing. A
+  // fixed 240ms was a bet on the machine: with four gates running at once the
+  // dialog had not drawn its field yet, and the gate died on a TypeError.
+  const calm = () => settled(send, STATE, { quiet: 240 });
+  const clickAt = async (b) => {
     const x = Math.round(b.left + b.w / 2);
     const y = Math.round(b.top + b.h / 2);
-    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
-    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
-    await sleep(240);
-    return read();
+    await send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x,
+      y,
+      button: 'left',
+      clickCount: 1,
+    });
+    await send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x,
+      y,
+      button: 'left',
+      clickCount: 1,
+    });
+    return calm();
   };
   const clickSel = async (sel) => {
-    const b = await evaluate(
-      send,
-      `(() => { const el = ${sel};
-         if (!el) return null;
-         el.scrollIntoView({ block: 'center' });
-         const r = el.getBoundingClientRect();
-         return { left: r.left, top: r.top, w: r.width, h: r.height }; })()`,
-    );
+    const b = await clickBox(send, sel);
     if (!b) return null;
-    return clickBox(b);
+    return clickAt(b);
   };
   const key = async (k, code, vk) => {
-    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk });
-    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk });
-    await sleep(240);
-    return read();
+    await send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: k,
+      code,
+      windowsVirtualKeyCode: vk,
+    });
+    await send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: k,
+      code,
+      windowsVirtualKeyCode: vk,
+    });
+    return calm();
   };
   const px = (v) => Number.parseFloat(v);
 
@@ -275,10 +168,13 @@ try {
   check(!!s && s.open, 'the demo button opened no dialog — the gate cannot ask anything');
   if (!s?.open) throw new Error('no dialog');
   check(!!s.field, 'the dialog holds no multiple combobox');
-  check(s.field?.chips.length === 1, `the field starts with ${s.field?.chips.length} chips, expected 1`);
+  check(
+    s.field?.chips.length === 1,
+    `the field starts with ${s.field?.chips.length} chips, expected 1`,
+  );
 
   // Choose the rest the way the operator did: open the list, click each entry.
-  s = await clickBox(s.field.box);
+  s = await clickAt(s.field.box);
   check(s.list, 'a click on the field did not open the list');
   const wanted = [
     'virtual-machines:write',
@@ -319,7 +215,10 @@ try {
     f.height === 'auto' || px(f.height) > px(f.controlH || '32px'),
     `the field stands at ${f.height} against a control height of ${f.controlH} while wrapping`,
   );
-  check(px(f.padTop) >= 3, `the field's block padding is ${f.padTop}, so the chips touch its border`);
+  check(
+    px(f.padTop) >= 3,
+    `the field's block padding is ${f.padTop}, so the chips touch its border`,
+  );
   const spilling = f.chips.filter((c) => c.box.bottom > f.box.bottom + 1);
   check(
     spilling.length === 0,
@@ -342,8 +241,8 @@ try {
     s.caret?.pointerEvents !== 'none',
     `the caret computes pointer-events: ${s.caret?.pointerEvents}, so no click can reach it`,
   );
-  s = await clickBox(s.caret.box);
-  check(!s.list, 'a click at the caret\'s own coordinates did not close the list');
+  s = await clickAt(s.caret.box);
+  check(!s.list, "a click at the caret's own coordinates did not close the list");
   note(
     `caret: pointer-events ${s.caret?.pointerEvents}, and a click on it at ` +
       `x=${Math.round(s.caret.box.left + s.caret.box.w / 2)} left the list ` +
@@ -354,7 +253,7 @@ try {
   // The dialog's own heading, which is where the operator clicked. Not the
   // paragraph under the field: an open list is drawn over it, so a click aimed
   // there lands on the list, as any popup over any content.
-  s = await clickBox(s.field.box);
+  s = await clickAt(s.field.box);
   check(s.list, 'the list would not reopen for the next question');
   s = await clickSel(`document.querySelector('.demo-popup-modal .strct-modal__title')`);
   check(s?.list === false, "a click on the dialog's heading did not close the list");
@@ -371,10 +270,12 @@ try {
   check(s.dropdown, 'the dropdown in the dialog did not open');
   s = await clickSel(`document.querySelector('.demo-popup-modal .strct-modal__title')`);
   check(s?.dropdown === false, 'a click elsewhere in the dialog did not close the dropdown');
-  note(`dropdown: opened, and a click elsewhere in the dialog left it ${s.dropdown ? 'open' : 'shut'}`);
+  note(
+    `dropdown: opened, and a click elsewhere in the dialog left it ${s.dropdown ? 'open' : 'shut'}`,
+  );
 
   // ── What must not have changed: Escape, and the backdrop ────────────────
-  s = await clickBox(s.field.box);
+  s = await clickAt(s.field.box);
   check(s.list, 'the list would not reopen for the Escape question');
   s = await key('Escape', 'Escape', 27);
   check(!s.list, 'Escape no longer closes the list');
@@ -383,8 +284,20 @@ try {
   // token: a stray click on the backdrop must not throw the form away. That
   // is also why the operator had so little to work with — Escape and a pick
   // were the only exits a popup had inside it.
-  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 8, y: 8, button: 'left', clickCount: 1 });
-  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 8, y: 8, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    x: 8,
+    y: 8,
+    button: 'left',
+    clickCount: 1,
+  });
+  await send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x: 8,
+    y: 8,
+    button: 'left',
+    clickCount: 1,
+  });
   await sleep(260);
   s = await read();
   check(s?.open === true, 'a click on the backdrop closed a dialog that is not dismissible');
@@ -403,8 +316,12 @@ try {
   s = await clickSel(
     `[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Open a dialog with popups'))`,
   );
+  if (!s?.field)
+    s = await until(send, `(() => { const s = ${STATE}; return s?.field ? s : null; })()`).catch(
+      () => s,
+    );
   check(!!s?.field, 'the dialog did not reopen at 420px');
-  const narrow = s.field;
+  const narrow = s?.field ?? { chips: [], box: {} };
   const narrowRows = new Set(narrow.chips.map((c) => Math.round(c.box.top))).size;
   check(
     narrowRows > rows,

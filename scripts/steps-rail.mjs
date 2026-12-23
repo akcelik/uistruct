@@ -21,15 +21,10 @@
  *
  *   node scripts/steps-rail.mjs
  */
-import { createServer } from 'node:http';
-import { createReadStream, existsSync, statSync, mkdtempSync, rmSync } from 'node:fs';
-import { join, extname, resolve, sep } from 'node:path';
-import { tmpdir } from 'node:os';
-import { spawn, execSync } from 'node:child_process';
 
-const ROOT = resolve('dist/showcase/browser');
-const PORT = 4716;
-const CDP = 9416;
+const { PORT, server, chrome, closeChrome, dropProfile, cdpTarget } = await startGate({
+  flags: ['--hide-scrollbars', '--window-size=1600,1400'],
+});
 /** The cell a run is drawn in, and the steps in it. */
 const CELL = 600;
 const SEGMENTS = 5;
@@ -40,127 +35,8 @@ const SCALES = [1, 1.25, 2];
 /** Points of the 1.4s pulse the ring is caught at. */
 const PHASES = [-0.1, -0.5, -1.2];
 
-const MIME = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
-  '.ico': 'image/x-icon',
-  '.png': 'image/png',
-};
-const server = createServer((req, res) => {
-  let rel;
-  try {
-    rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  } catch {
-    res.writeHead(400).end();
-    return;
-  }
-  let p = resolve(join(ROOT, rel));
-  if (p !== ROOT && !p.startsWith(ROOT + sep)) {
-    res.writeHead(403).end();
-    return;
-  }
-  if (!existsSync(p) || statSync(p).isDirectory()) p = join(ROOT, 'index.html');
-  res.setHeader('Content-Type', MIME[extname(p)] ?? 'application/octet-stream');
-  createReadStream(p).pipe(res);
-}).listen(PORT, '127.0.0.1'); // loopback only
-
-const chromeBin =
-  process.env.CHROME_BIN ??
-  ['google-chrome', 'google-chrome-stable', 'chromium-browser', 'chromium'].find((b) => {
-    try {
-      execSync(`command -v ${b}`, { stdio: 'ignore' });
-      return true;
-    } catch {
-      return false;
-    }
-  });
-if (!chromeBin) {
-  console.error('No Chrome/Chromium binary found (set CHROME_BIN).');
-  process.exit(1);
-}
-// Chrome clears its own scoped profile only when it exits by itself, and this
-// script kills it. Hand it a directory we own and wait for it to be gone.
-const profileDir = mkdtempSync(join(tmpdir(), 'strct-gate-'));
-const dropProfile = () => {
-  try {
-    rmSync(profileDir, { recursive: true, force: true });
-  } catch {
-    /* best effort — a stray temp directory must not fail a gate */
-  }
-};
-async function closeChrome() {
-  const gone = new Promise((r) => chrome.once('exit', r));
-  chrome.kill('SIGTERM');
-  await Promise.race([gone, sleep(5000)]);
-  dropProfile();
-}
-process.on('exit', () => {
-  chrome.kill('SIGKILL');
-  dropProfile();
-});
-
-const chrome = spawn(
-  chromeBin,
-  [
-    '--headless=new',
-    `--user-data-dir=${profileDir}`,
-    `--remote-debugging-port=${CDP}`,
-    '--no-sandbox',
-    '--disable-gpu',
-    '--hide-scrollbars',
-    '--window-size=1600,1400',
-    'about:blank',
-  ],
-  { stdio: 'ignore' },
-);
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function cdpTarget() {
-  for (let i = 0; i < 120; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json();
-      const page = list.find((t) => t.type === 'page');
-      if (page) return page;
-    } catch {
-      /* retry until Chrome is up */
-    }
-    await sleep(250);
-  }
-  throw new Error('Chrome never exposed a page target.');
-}
-
-function connect(url) {
-  const ws = new WebSocket(url);
-  const pending = new Map();
-  let i = 0;
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (pending.has(m.id)) {
-      pending.get(m.id)(m);
-      pending.delete(m.id);
-    }
-  };
-  const send = (method, params = {}) =>
-    new Promise((res, rej) => {
-      const id = ++i;
-      pending.set(id, (m) => (m.error ? rej(new Error(m.error.message)) : res(m.result)));
-      ws.send(JSON.stringify({ id, method, params }));
-    });
-  return new Promise((res) => (ws.onopen = () => res({ send })));
-}
-
-async function evaluate(send, expression) {
-  const r = await send('Runtime.evaluate', { expression, returnByValue: true });
-  if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
-  return r.result.value;
-}
-
 import { PNG } from 'pngjs';
+import { startGate, connect, evaluate, sleep } from './lib/browser.mjs';
 
 /** Every fixture's geometry, in document coordinates. */
 const LAYOUT = `(() => {
@@ -293,8 +169,7 @@ function painted(a, b) {
 
 const inside = (x, y, b) => x >= b.left && x < b.right && y >= b.top && y < b.bottom;
 /** How far outside a box a point is (0 when it is inside). */
-const outside = (x, y, b) =>
-  Math.max(0, b.left - x, x - b.right, b.top - y, y - b.bottom);
+const outside = (x, y, b) => Math.max(0, b.left - x, x - b.right, b.top - y, y - b.bottom);
 
 async function style(send, css) {
   await evaluate(
@@ -381,14 +256,21 @@ try {
   // The sentence a reader is handed is the one pills hand them — asked of
   // Chrome's own accessibility tree, not of the markup we wrote.
   const spoken = await evaluate(send, SPOKEN);
-  const railRuns = await axRuns(send, '[data-rail="under"] .strct-steps__step[data-state="active"]');
-  const pillRuns = await axRuns(send, '[data-rail="pills"] .strct-steps__step[data-state="active"]');
+  const railRuns = await axRuns(
+    send,
+    '[data-rail="under"] .strct-steps__step[data-state="active"]',
+  );
+  const pillRuns = await axRuns(
+    send,
+    '[data-rail="pills"] .strct-steps__step[data-state="active"]',
+  );
   const railList = await axName(send, '[data-rail="under"] .strct-steps__list');
   check(
     'a rail says what the pills say',
     spoken.rail.length === SEGMENTS &&
       railRuns.length > 0 &&
-      railRuns.join(' | ') === pillRuns.join(' | ').replace('Wait for drain and reboot', railRuns[0]) &&
+      railRuns.join(' | ') ===
+        pillRuns.join(' | ').replace('Wait for drain and reboot', railRuns[0]) &&
       railList === 'hv-04 update',
     `Chrome reads the running step as ${railRuns.map((t) => `"${t}"`).join(' then ')} in the rail and ${pillRuns.map((t) => `"${t}"`).join(' then ')} in the pills — the same runs, in a list it names "${railList}"`,
   );
@@ -412,16 +294,16 @@ try {
       }
     }
     const mean = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
-    const sd = Math.sqrt(
-      vals.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, vals.length),
-    );
+    const sd = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, vals.length));
     return { mean, sd, n: vals.length };
   };
   const done = grey(hv02.steps.find((s) => s.state === 'done').bar);
   const active = grey(hv02.steps.find((s) => s.state === 'active').bar);
   check(
     'active and done are told apart without the hue',
-    done.n > 50 && active.n > 50 && (Math.abs(done.mean - active.mean) >= 10 || active.sd - done.sd >= 6),
+    done.n > 50 &&
+      active.n > 50 &&
+      (Math.abs(done.mean - active.mean) >= 10 || active.sd - done.sd >= 6),
     `greyscale: done ${done.mean.toFixed(1)} ± ${done.sd.toFixed(1)}, active ${active.mean.toFixed(1)} ± ${active.sd.toFixed(1)} over ${done.n} and ${active.n} pixels — the stripe is ${(active.sd - done.sd).toFixed(1)} of spread the flat fill has not`,
   );
 
@@ -468,7 +350,9 @@ try {
   const painting = reaches.filter((r) => r.px > 0);
   check(
     "the active step's ring never leaves the step that owns it",
-    intrusions.every((i) => i.n === 0) && worstReach.reach <= EPS && painting.length === reaches.length,
+    intrusions.every((i) => i.n === 0) &&
+      worstReach.reach <= EPS &&
+      painting.length === reaches.length,
     `${reaches.length} shots over ${SCALES.join('x, ')}x, dense and default, at ${PHASES.length} points of the pulse: the ring paints ${Math.min(...reaches.map((r) => r.px))}–${Math.max(...reaches.map((r) => r.px))} pixels and reaches ${worstReach.reach.toFixed(2)}px past its own border (${worstReach.at}); ${intrusions.reduce((n, i) => n + i.n, 0)} of them inside a neighbour — the 120px pill in the fixture used to carry 4.66px of ring into a 4px gap`,
   );
 

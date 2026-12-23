@@ -6,23 +6,11 @@
  *
  * Usage: node scripts/a11y-smoke.mjs [distDir]
  */
-import { createServer } from 'node:http';
-import {
-  createReadStream,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-  mkdtempSync,
-  rmSync,
-} from 'node:fs';
-import { extname, join, resolve, sep } from 'node:path';
-import { tmpdir } from 'node:os';
-import { execSync, spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { startGate, sleep } from './lib/browser.mjs';
 
-const ROOT = resolve(process.argv[2] ?? 'dist/showcase/browser');
-const PORT = 4173;
+const { PORT, server, closeChrome, cdpTarget } = await startGate({ root: process.argv[2] });
 const ROUTES = [
   '/',
   '/foundations/theming',
@@ -78,117 +66,15 @@ const ROUTES = [
 const OUT = 'a11y-artifacts';
 mkdirSync(OUT, { recursive: true });
 
-const MIME = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
-  '.ico': 'image/x-icon',
-};
-const server = createServer((req, res) => {
-  // The request path is attacker-shaped: decode it safely and refuse anything
-  // that resolves outside ROOT (`/../../etc/passwd`, `%2e%2e%2f…`).
-  let rel;
-  try {
-    rel = decodeURIComponent(req.url.split('?')[0]);
-  } catch {
-    res.writeHead(400);
-    return res.end();
-  }
-  let f = resolve(ROOT, `.${rel}`);
-  if (f !== ROOT && !f.startsWith(ROOT + sep)) {
-    res.writeHead(403);
-    return res.end();
-  }
-  if (!existsSync(f) || statSync(f).isDirectory()) {
-    if (extname(req.url)) {
-      res.writeHead(404);
-      return res.end();
-    }
-    f = join(ROOT, 'index.html'); // SPA fallback
-  }
-  res.writeHead(200, { 'content-type': MIME[extname(f)] ?? 'application/octet-stream' });
-  createReadStream(f).pipe(res);
-}).listen(PORT, '127.0.0.1'); // loopback only — never expose the build on the LAN
-
-const chromeBin =
-  process.env.CHROME_BIN ??
-  ['google-chrome', 'google-chrome-stable', 'chromium-browser', 'chromium'].find((c) => {
-    try {
-      execSync(`command -v ${c}`, { stdio: 'ignore' });
-      return true;
-    } catch {
-      return false;
-    }
-  });
-if (!chromeBin) {
-  console.error('No Chrome/Chromium binary found (set CHROME_BIN).');
-  process.exit(2);
-}
-
-// Chrome writes its profile into a scoped_dir under the user config directory
-// and clears it only when it exits by itself. These scripts kill it, so every
-// run used to leak a ~185MB profile. Hand it a directory we own, and wait for
-// the process to be gone before removing it: a SIGTERMed Chrome keeps flushing
-// for a moment and re-creates whatever is deleted underneath it.
-const profileDir = mkdtempSync(join(tmpdir(), 'strct-gate-'));
-const dropProfile = () => {
-  try {
-    rmSync(profileDir, { recursive: true, force: true });
-  } catch {
-    /* best effort — a stray temp directory must not fail a gate */
-  }
-};
-async function closeChrome() {
-  const gone = new Promise((r) => chrome.once('exit', r));
-  chrome.kill('SIGTERM');
-  await Promise.race([gone, sleep(5000)]);
-  dropProfile();
-}
-// A throw on the way to closeChrome must not leave the profile behind either.
-// SIGKILL skips the flush, so nothing is left running to re-create it.
-process.on('exit', () => {
-  chrome.kill('SIGKILL');
-  dropProfile();
-});
-
-const chrome = spawn(
-  chromeBin,
-  [
-    '--headless=new',
-    `--user-data-dir=${profileDir}`,
-    '--disable-gpu',
-    '--no-sandbox',
-    '--remote-debugging-port=9222',
-    'about:blank',
-  ],
-  { stdio: 'ignore' },
-);
 const axeSource = readFileSync('node_modules/axe-core/axe.min.js', 'utf8');
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Chrome can take its time to open the port on a cold CI runner, so this waits
 // on a deadline rather than a fixed number of tries — and says what went wrong,
 // since a launch failure is not an accessibility finding. (The visual-regression
 // script waits the same way, after the same flake.)
 async function connect() {
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    try {
-      const list = await (await fetch('http://127.0.0.1:9222/json/list')).json();
-      const page = list.find((t) => t.type === 'page');
-      if (page) return new WebSocket(page.webSocketDebuggerUrl);
-    } catch {
-      /* chrome not up yet */
-    }
-    await sleep(250);
-  }
-  throw new Error(
-    `CDP endpoint unavailable: Chrome did not answer on port 9222 within 30s. ` +
-      `This is a launch failure, not an a11y finding — check the browser binary (${chromeBin}).`,
-  );
+  const page = await cdpTarget();
+  return new WebSocket(page.webSocketDebuggerUrl);
 }
 
 const ws = await connect();

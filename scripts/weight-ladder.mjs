@@ -29,145 +29,11 @@
  * jsdom has no layout and no computed colour, so this is the only place the
  * claims can be checked. Exits non-zero naming each one that failed.
  */
-import { createServer } from 'node:http';
-import { existsSync, statSync, createReadStream, mkdtempSync, rmSync } from 'node:fs';
-import { join, extname, resolve, sep } from 'node:path';
-import { tmpdir } from 'node:os';
-import { spawn, execSync } from 'node:child_process';
+import { connect, evaluate, settled, sleep, startGate } from './lib/browser.mjs';
 
-const ROOT = resolve('dist/showcase/browser');
-const PORT = 4705;
-const CDP = 9405;
-const MIME = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
-  '.json': 'application/json',
-};
-
-if (!existsSync(ROOT)) {
-  console.error(`Missing ${ROOT} — run: npx ng build showcase`);
-  process.exit(1);
-}
-
-const server = createServer((req, res) => {
-  // The request path is attacker-shaped: decode it safely and refuse anything
-  // that resolves outside ROOT (`/../../etc/passwd`, `%2e%2e%2f…`).
-  let rel;
-  try {
-    rel = decodeURIComponent(req.url.split('?')[0]);
-  } catch {
-    res.statusCode = 400;
-    return res.end();
-  }
-  let p = resolve(ROOT, `.${rel}`);
-  if (p !== ROOT && !p.startsWith(ROOT + sep)) {
-    res.statusCode = 403;
-    return res.end();
-  }
-  if (!existsSync(p) || statSync(p).isDirectory()) p = join(ROOT, 'index.html');
-  res.setHeader('Content-Type', MIME[extname(p)] ?? 'application/octet-stream');
-  createReadStream(p).pipe(res);
-}).listen(PORT, '127.0.0.1'); // loopback only — never expose the build on the LAN
-
-const chromeBin =
-  process.env.CHROME_BIN ??
-  ['google-chrome', 'google-chrome-stable', 'chromium-browser', 'chromium'].find((b) => {
-    try {
-      execSync(`command -v ${b}`, { stdio: 'ignore' });
-      return true;
-    } catch {
-      return false;
-    }
-  });
-if (!chromeBin) {
-  console.error('No Chrome/Chromium binary found (set CHROME_BIN).');
-  process.exit(1);
-}
-// Chrome writes its profile into a scoped_dir under the user config directory
-// and clears it only when it exits by itself. These scripts kill it, so every
-// run used to leak a ~185MB profile. Hand it a directory we own, and wait for
-// the process to be gone before removing it: a SIGTERMed Chrome keeps flushing
-// for a moment and re-creates whatever is deleted underneath it.
-const profileDir = mkdtempSync(join(tmpdir(), 'strct-gate-'));
-const dropProfile = () => {
-  try {
-    rmSync(profileDir, { recursive: true, force: true });
-  } catch {
-    /* best effort — a stray temp directory must not fail a gate */
-  }
-};
-async function closeChrome() {
-  const gone = new Promise((r) => chrome.once('exit', r));
-  chrome.kill('SIGTERM');
-  await Promise.race([gone, sleep(5000)]);
-  dropProfile();
-}
-// A throw on the way to closeChrome must not leave the profile behind either.
-// SIGKILL skips the flush, so nothing is left running to re-create it.
-process.on('exit', () => {
-  chrome.kill('SIGKILL');
-  dropProfile();
+const { PORT, server, closeChrome, cdpTarget } = await startGate({
+  flags: ['--window-size=1280,1000'],
 });
-
-const chrome = spawn(
-  chromeBin,
-  [
-    '--headless=new',
-    `--user-data-dir=${profileDir}`,
-    `--remote-debugging-port=${CDP}`,
-    '--no-sandbox',
-    '--disable-gpu',
-    '--window-size=1280,1000',
-    'about:blank',
-  ],
-  { stdio: 'ignore' },
-);
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function cdpTarget() {
-  for (let i = 0; i < 50; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json();
-      const page = list.find((t) => t.type === 'page');
-      if (page) return page;
-    } catch {
-      /* retry until Chrome is up */
-    }
-    await sleep(200);
-  }
-  throw new Error('CDP endpoint unavailable');
-}
-
-function connect(url) {
-  const ws = new WebSocket(url);
-  let id = 0;
-  const pending = new Map();
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.id && pending.has(m.id)) {
-      pending.get(m.id)(m);
-      pending.delete(m.id);
-    }
-  };
-  const send = (method, params = {}) =>
-    new Promise((resolve, reject) => {
-      const i = ++id;
-      pending.set(i, (m) => (m.error ? reject(new Error(m.error.message)) : resolve(m.result)));
-      ws.send(JSON.stringify({ id: i, method, params }));
-    });
-  return new Promise((resolve) => (ws.onopen = () => resolve({ ws, send })));
-}
-
-async function evaluate(send, expression, awaitPromise = false) {
-  const r = await send('Runtime.evaluate', { expression, awaitPromise, returnByValue: true });
-  if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
-  return r.result.value;
-}
 
 /** The palettes are `[data-palette][data-theme]` pairs on <html>. */
 /** Relative luminance, for "is this fill actually a step from that one". */
@@ -281,7 +147,13 @@ try {
       `document.documentElement.setAttribute('data-palette', ${JSON.stringify(palette)}),
        document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)})`,
     );
-    await sleep(220);
+    // Worn when the colours have stopped changing, not 220ms later: on a slow
+    // run a field was still read in the palette before.
+    await settled(
+      send,
+      `getComputedStyle(document.documentElement).getPropertyValue('--bg-1').trim() + [...document.querySelectorAll('button, input, a, h1, h2, td, th, label')].slice(0, 60).map((e) => { const c = getComputedStyle(e); return c.color + c.backgroundColor + c.borderTopColor + c.opacity; }).join('|')`,
+      { quiet: 250 },
+    );
   };
 
   // ── the harness checks itself first ────────────────────────────────────
@@ -410,7 +282,12 @@ try {
     const surface = ${PAINTED}(el);
     const rest = { bg: getComputedStyle(el).backgroundColor, border: getComputedStyle(el).borderTopColor };
     el.focus();
-    await new Promise((r) => setTimeout(r, 300));
+    // The edge arrives by a transition. Asking for the style starts it, and
+    // the transition says when it is over: 300ms was a guess, and on a slow
+    // run the edge was read while it was still transparent.
+    void getComputedStyle(el).borderTopColor;
+    await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {})));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const focused = { border: getComputedStyle(el).borderTopColor };
     el.blur();
     return { rest, focused, surface };
