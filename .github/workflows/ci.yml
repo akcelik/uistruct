@@ -261,6 +261,9 @@ jobs:
       # where the rest of a centred card is. 13 checks, re-read at 1.25x/2x.
       - name: Assert a code row keeps its shape and its place
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/otp-row.mjs
+      # The last ten of its 39 checks scroll a menu that is taller than its
+      # window: the host is an inline element, so a max-height on it did
+      # nothing, and scrollIntoView would have moved the page as well.
       - name: Assert a settings window fits
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/settings-density.mjs
       # BUG-70-01: a bar chart's category label under its own band, measured at

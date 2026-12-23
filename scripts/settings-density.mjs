@@ -163,7 +163,11 @@ function connect(url) {
 }
 
 async function evaluate(send, expression) {
-  const r = await send('Runtime.evaluate', { expression, returnByValue: true });
+  const r = await send('Runtime.evaluate', {
+    expression,
+    returnByValue: true,
+    awaitPromise: true,
+  });
   if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
   return r.result.value;
 }
@@ -577,6 +581,119 @@ try {
     sweep.length > 0 && sweep.every((x) => x.ratio >= AA),
     `${sweep.length} readings over 3 palettes × 2 themes — weakest ${low.ratio.toFixed(2)}:1 (${low.where}), weakest active line ${lowActive.ratio.toFixed(2)}:1 (${lowActive.where}), floor ${AA}`,
   );
+
+  // ── A menu that scrolls itself ─────────────────────────────────────────
+  // The host is inline, so a max-height and an overflow on it did nothing
+  // without a display beside them. Three parents: the flex column of the
+  // demo, a plain block with a set height, and a max-height on the element.
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: 1600,
+    height: 500,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  const scroll = await evaluate(
+    send,
+    `(async () => {
+      const demo = document.querySelector('#section-menu-scroll .sms-demo');
+      if (!demo) return null;
+      const settle = () => new Promise((r) => setTimeout(r, 250));
+      // The window's lower half is left under the fold on purpose: that is
+      // where scrollIntoView would have moved the page as well as the menu.
+      demo.scrollIntoView({ block: 'end' });
+      let page = demo.parentElement;
+      while (page && !(page.scrollTop > 0)) page = page.parentElement;
+      if (page) page.scrollTop -= 130;
+      await settle();
+      const menu = demo.querySelector('strct-section-menu');
+      const inside = (el) => {
+        const b = menu.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        return r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5;
+      };
+      const read = () => ({
+        client: menu.clientHeight,
+        content: menu.scrollHeight,
+        top: menu.scrollTop,
+        demoTop: Math.round(demo.getBoundingClientRect().top),
+        below: Math.round(demo.getBoundingClientRect().bottom - innerHeight),
+        active: menu.querySelector('.strct-sm__item--active').textContent.trim(),
+        seen: inside(menu.querySelector('.strct-sm__item--active')),
+        spill: Math.round(demo.scrollHeight - demo.clientHeight),
+      });
+      const out = { start: read() };
+      const last = [...menu.querySelectorAll('.strct-sm__item')].pop();
+      out.lastHidden = !inside(last);
+      demo.querySelector('button[strct-button]').click();
+      await settle();
+      out.end = read();
+      out.sideways = getComputedStyle(menu).overflowX;
+
+      // The same element in the two other parents.
+      const home = document.createComment('');
+      menu.replaceWith(home);
+      const box = document.createElement('div');
+      document.body.append(box);
+      box.append(menu);
+      box.style.cssText = 'height:120px;width:240px';
+      out.block = { client: menu.clientHeight, content: menu.scrollHeight };
+      box.style.cssText = 'width:240px';
+      menu.style.maxHeight = '90px';
+      out.capped = { client: menu.clientHeight, content: menu.scrollHeight };
+      menu.style.maxHeight = '';
+      out.free = { client: menu.clientHeight, content: menu.scrollHeight };
+      home.replaceWith(menu);
+      box.remove();
+      const plain = document.querySelector('#section-menu-settings strct-section-menu');
+      out.plain = getComputedStyle(plain).display + ' ' + getComputedStyle(plain).overflowY;
+      return out;
+    })()`,
+  );
+  check('the scrolling menu is on the page', !!scroll, '#section-menu-scroll');
+  if (scroll) {
+    const { start, end, block, capped, free } = scroll;
+    check(
+      'in a flex column it takes the room left and scrolls inside it',
+      start.client < start.content && start.spill === 0,
+      `${start.client}px of ${start.content}px shown, the window spills ${start.spill}px`,
+    );
+    check(
+      'the case is real: the last section starts out of view',
+      scroll.lastHidden && start.top === 0,
+      `scrollTop ${start.top}`,
+    );
+    check(
+      'a newly active item is brought into view',
+      end.seen && end.top > 0 && end.active !== start.active,
+      `${start.active} -> ${end.active}, scrollTop ${end.top}`,
+    );
+    check(
+      'and the page around the menu does not move',
+      end.demoTop === start.demoTop && start.below > 60,
+      `the window stays at ${start.demoTop} -> ${end.demoTop}px, ${start.below}px of it under the fold`,
+    );
+    check(
+      'in a block parent of a set height it stops at that height',
+      block.client === 120 && block.content > 120,
+      `${block.client}px of ${block.content}px in a 120px parent`,
+    );
+    check(
+      'a max-height on the element is enough on its own',
+      capped.client === 90 && capped.content > 90,
+      `${capped.client}px of ${capped.content}px under max-height: 90px`,
+    );
+    check(
+      'with room for everything it is as tall as its items',
+      free.client === free.content,
+      `${free.client}px of ${free.content}px`,
+    );
+    check('no sideways scrollbar comes with it', scroll.sideways === 'hidden', scroll.sideways);
+    check(
+      'a menu that did not ask keeps the box it had',
+      scroll.plain === 'inline visible',
+      scroll.plain,
+    );
+  }
 } catch (err) {
   check('the gate ran', false, String(err));
 } finally {

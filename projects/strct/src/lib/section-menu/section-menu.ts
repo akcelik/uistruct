@@ -1,8 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   ViewEncapsulation,
+  afterRenderEffect,
   booleanAttribute,
+  computed,
   inject,
   input,
   model,
@@ -192,9 +195,21 @@ export interface StrctMenuSection {
       }
     </nav>
   `,
-  host: { class: 'strct-sm-host' },
+  host: { class: 'strct-sm-host', '[class.strct-sm-host--scrolls]': 'scrollable()' },
   styles: [
     `
+      /* The host is a custom element, so it is inline until told otherwise,
+         and an inline box takes neither a max-height nor an overflow. Only
+         this mode changes that: min-height lets a flex column shrink the
+         menu, and max-height stops it at a parent of a set height. */
+      .strct-sm-host--scrolls {
+        display: block;
+        min-height: 0;
+        max-height: 100%;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
       .strct-sm {
         display: flex;
         flex-direction: column;
@@ -417,12 +432,18 @@ export class StrctSectionMenu {
 
   /** Optional: these entries work with no router at all (href / button rows). */
   private readonly router = inject(Router, { optional: true });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Bumped on every finished navigation, so the active state re-reads. */
   private readonly navTick = signal(0);
 
   constructor() {
     this.router?.events.pipe(takeUntilDestroyed()).subscribe((e: unknown) => {
       if (e instanceof NavigationEnd) this.navTick.update((n) => n + 1);
+    });
+    // Keyed on the item and not on `sections`: a menu whose counts refresh
+    // every few seconds must not be pulled back from where it was scrolled to.
+    afterRenderEffect(() => {
+      if (this.scrollable() && this.activeItemId() !== null) this.revealActive();
     });
   }
 
@@ -441,6 +462,14 @@ export class StrctSectionMenu {
    * unchanged and stays the default.
    */
   readonly density = input<'comfortable' | 'compact'>('comfortable');
+  /**
+   * Scroll the menu inside its own box when it is taller than the room it is
+   * given: the rest of a flex column, or a parent with a set height. In any
+   * other parent, give the element a `max-height`. The active item is kept in
+   * view when it changes, without moving the page around the menu. Off by
+   * default: the menu is as tall as its items.
+   */
+  readonly scrollable = input(false, { transform: booleanAttribute });
   /** Accessible label for the nav landmark. */
   readonly ariaLabel = input(this.appText.ariaLabel ?? 'Sections');
   /** Emitted when an item is chosen. */
@@ -508,6 +537,25 @@ export class StrctSectionMenu {
       fragment: 'ignored',
       matrixParams: 'ignored',
     });
+  }
+
+  /** The id of the item marked active, whichever source marked it. */
+  private readonly activeItemId = computed(
+    () =>
+      this.sections()
+        .flatMap((s) => s.items)
+        .find((i) => this.isActive(i, this.isRouterActive(i)))?.id ?? null,
+  );
+
+  /** `scrollIntoView` would scroll the page too, so only this box is moved. */
+  private revealActive(): void {
+    const host = this.host.nativeElement;
+    const item = host.querySelector('.strct-sm__item--active');
+    if (!item) return;
+    const box = host.getBoundingClientRect();
+    const row = item.getBoundingClientRect();
+    if (row.top < box.top) host.scrollTop -= box.top - row.top;
+    else if (row.bottom > box.bottom) host.scrollTop += row.bottom - box.bottom;
   }
 
   protected isActive(item: StrctMenuLink, routerActive: boolean): boolean {
