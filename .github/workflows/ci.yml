@@ -256,7 +256,8 @@ jobs:
       # focus, the pointer can travel into it, Escape dismisses it, it stays
       # while hovered, it lands inside the viewport and off the cable it
       # describes, and every row is text the port is described by. Real
-      # pointer and key events, 16 checks.
+      # pointer and key events, 17 checks. Read once the map has come to rest:
+      # up to 8.9.0 the port under a dismissed card opened its own 300ms later.
       - name: Assert a port can show its card without taking the click
         if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/wiring-detail.mjs
@@ -396,6 +397,14 @@ jobs:
       - name: Assert popups close and a chip field grows inside a dialog
         if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/combobox-multi.mjs
+      # The console of every page at rest: 129 pages of the production build,
+      # six windows side by side, and nothing said. Up to 8.9.0 the shell wrote
+      # "ResizeObserver loop completed with undelivered notifications" into it
+      # on 127 of them, and no gate was listening. Silence is the pass, so the
+      # gate first throws, logs and warns on purpose and has to hear all three.
+      - name: Assert every page loads without a word in the console
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/console-quiet.mjs
       - id: showcase-dev
         if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: npx ng build showcase --configuration development

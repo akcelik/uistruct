@@ -13,7 +13,7 @@
  *   node scripts/wiring-panel.mjs
  */
 import { PNG } from 'pngjs';
-import { startGate, connect, evaluate, sleep } from './lib/browser.mjs';
+import { startGate, connect, evaluate, settled, sleep, until } from './lib/browser.mjs';
 
 const { PORT, server, closeChrome, cdpTarget } = await startGate({
   root: process.env.WIRING_PANEL_ROOT,
@@ -521,22 +521,18 @@ await width(F, FITS);
 await settle(F);
 
 // ── The card behind a port ───────────────────────────────────────
-/** Whether the card is up once things are quiet: opened, and not closed again. */
+/** Whether the card is up once things are quiet: opened, and not closed again.
+ *  It used to be given two seconds on the page's own clock, and a slow run
+ *  took longer than that to draw it. A card that opens and is closed again
+ *  never holds still as open, so this still says no to the defect. */
 const cardStays = () =>
-  evaluate(
-    send,
-    `new Promise((done) => {
-      const t0 = performance.now();
-      let up = 0;
-      const look = () => {
-        const placed = document.querySelector('#${F} .strct-wiring__card--placed');
-        up = placed ? up || performance.now() : 0;
-        if (up && performance.now() - up > 250) done(true);
-        else if (performance.now() - t0 > 2000) done(false);
-        else requestAnimationFrame(look);
-      };
-      look();
-    })`,
+  settled(send, `!!document.querySelector('#${F} .strct-wiring__card--placed')`, {
+    quiet: 250,
+    timeout: 5000,
+    ready: (up) => up === true,
+  }).then(
+    () => true,
+    () => false,
   );
 // Focus brings a port that is off screen into view, and the scroll event for
 // that comes after the card has opened. It used to close it.
@@ -549,7 +545,12 @@ for (let i = 0; i < 3; i++) {
       for (let e = document.querySelector('#${F}'); e; e = e.parentElement) e.scrollTop = 0;
     })()`,
   );
-  await sleep(200);
+  // The card of the round before has to be gone before the port is focused
+  // again. 200ms was a guess at that, and on a starved page the scroll that
+  // closes it arrived after the new focus and closed the new card instead.
+  await until(send, `!document.querySelector('#${F} .strct-wiring__card')`, {
+    timeout: 5000,
+  }).catch(() => {});
   const moved = await evaluate(
     send,
     `(() => {

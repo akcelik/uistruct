@@ -177,14 +177,38 @@ export async function startGate({ root, flags = [] } = {}) {
     throw new Error(`Chrome never exposed a page target on port ${CDP}.`);
   }
 
-  return { ROOT, PORT, CDP, server, chrome, closeChrome, dropProfile, cdpTarget };
+  /**
+   * A page in a window of its own, as a session. For a gate that reads several
+   * pages side by side and needs each of them drawn.
+   *
+   * A tab opened beside another is hidden, and a hidden page is given no
+   * frames: nothing animates, no ResizeObserver is delivered, and a wait for
+   * the next frame never ends. Measured here with six of each: one of six
+   * tabs drew, six of six windows did. A tab is enough for a gate that only
+   * asks for computed styles and boxes, which are worked out on demand.
+   */
+  let browser;
+  async function openWindow() {
+    await cdpTarget();
+    if (!browser) {
+      const version = await (await fetch(`http://127.0.0.1:${CDP}/json/version`)).json();
+      browser = await connect(version.webSocketDebuggerUrl, { page: false });
+    }
+    const { targetId } = await browser.send('Target.createTarget', {
+      url: 'about:blank',
+      newWindow: true,
+    });
+    return connect(`ws://127.0.0.1:${CDP}/devtools/page/${targetId}`);
+  }
+
+  return { ROOT, PORT, CDP, server, chrome, closeChrome, dropProfile, cdpTarget, openWindow };
 }
 
 /**
  * A DevTools session on one target: `send` a command and get its result, `on`
  * for the events it emits.
  */
-export async function connect(url) {
+export async function connect(url, { page = true } = {}) {
   const ws = new WebSocket(url);
   const pending = new Map();
   const listeners = new Map();
@@ -209,7 +233,8 @@ export async function connect(url) {
     ws.onopen = res;
     ws.onerror = () => rej(new Error(`Could not open a DevTools session on ${url}`));
   });
-  if (SLOWDOWN > 1) await send('Emulation.setCPUThrottlingRate', { rate: SLOWDOWN });
+  // The slowdown is a page's: the browser itself has no CPU to throttle.
+  if (page && SLOWDOWN > 1) await send('Emulation.setCPUThrottlingRate', { rate: SLOWDOWN });
   return { send, on, ws };
 }
 

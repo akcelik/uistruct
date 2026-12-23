@@ -5,6 +5,63 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.9.1] - 2026-12-23
+
+Three things the library did that nobody had asked it to do. No API changes.
+
+### Fixed
+
+- **`strct-shell` no longer writes an error into the app's console.** Every
+  app whose navigation is drawn a frame after its content got "ResizeObserver
+  loop completed with undelivered notifications" once per page load: 127 of
+  this site's 129 pages. It broke nothing, and it is the kind of line that
+  teaches people to stop reading their console. The shell began watching a
+  region that arrived late from inside its own ResizeObserver callback, which
+  the browser cannot deliver in the same pass. It now learns of a new region
+  from the change to its list of children. A region that is removed is no
+  longer watched, and its column leaves `leadColumns` at once instead of at
+  the next resize.
+- **Escape on a wiring detail card dismisses it, and nothing takes its place.**
+  The card lies over other ports. When Escape took it away the pointer was on
+  one of them, and 300ms later that port's card opened where the dismissed one
+  had been, although the pointer had not moved (WCAG 1.4.13). Hover now sleeps
+  from the Escape until the pointer really moves; the port it is on by then
+  gets its card after the usual rest. Focus opens a card at once, as before.
+- **A wiring detail card no longer closes as the pointer reaches it.** Leaving
+  a port starts a 160ms grace in which the pointer can travel to the card. A
+  second leave inside that grace, which is what crossing a port with no card
+  of its own gives, started a new grace over the first, and the first could no
+  longer be cancelled: it ran out with the pointer already on the card, or
+  closed a card that focus had opened since. Every leave now cancels the grace
+  before it.
+
+### Changed
+
+- **The datagrid's and the wiring map's styles are in files by concern**, three
+  and four of them. As single sheets they were 19.6 and 19.0 kB of the 20 kB at
+  which this repository's build fails, and the wiring map's was a thousand
+  lines inside its component. No rule changed and the package is no smaller:
+  the rules the browser ends up with are the ones 8.9.0 gave it, 939 on the
+  datagrid page and 858 on the wiring page, in the same order.
+
+### Measured
+
+- `scripts/console-quiet.mjs` is new, and CI runs it: every page of the docs in
+  the production build, in six windows, has to load and come to rest without an
+  uncaught error, a `console.error`, a `console.warn` or a browser error. It
+  fails 8.9.0 on 127 pages and passes on 129 here. It first throws, logs and
+  warns on purpose and has to hear all three, because a gate that passes on
+  silence passes when it is deaf.
+- `scripts/wiring-detail.mjs` (16 to 17 checks) reads the map once it has come
+  to rest after Escape instead of 200ms after it, which is how the second card
+  went unseen: 1 card drawn on 8.9.0, none here, and the card of the port under
+  the pointer one pixel of movement later.
+- `scripts/wiring-panel.mjs` no longer waits 200ms before it focuses a port a
+  second time, which is the wait the leaked grace hid behind: 2 of 3 cards on
+  8.9.0 in three runs of three, 3 of 3 here.
+- Nine new specs, 1,712 in all. Each of the three fixes has one that fails on
+  8.9.0.
+
 ## [8.9.0] - 2026-12-23
 
 A wiring map drawn as a patch panel: hosts in a row above, switches as

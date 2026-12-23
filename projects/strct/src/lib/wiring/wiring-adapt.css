@@ -1,0 +1,75 @@
+/* How the wiring map gives way: stacked where there is no room for a
+   picture, and still where motion is not wanted. Last of four sheets, so it
+   has the last word over the three before it. */
+
+/* Narrow: the columns stack and the cables go away, because a curve
+   between stacked columns says nothing. Each port keeps its own
+   "→ where it lands", which is the sentence the picture was drawing. */
+@container (max-width: 560px) {
+  .strct-wiring__map {
+    flex-direction: column;
+    gap: var(--space-4);
+    /* Stacked, the columns are rows of the page and take its width.
+       flex-start would size each one to its widest card instead, and a
+       device name is wider than a phone. */
+    align-items: stretch;
+  }
+  /* The cap exists to leave room for the run, and there is no run. */
+  .strct-wiring__col {
+    max-width: none;
+  }
+  .strct-wiring__links,
+  .strct-wiring__tags {
+    display: none;
+  }
+  /* The sentence the cables were drawing, now written under its port. */
+  .strct-wiring__port {
+    flex-wrap: wrap;
+  }
+  .strct-wiring__node--compact .strct-wiring__nodehead {
+    flex-wrap: wrap;
+  }
+  .strct-wiring__node--compact .strct-wiring__nodelabel {
+    flex-basis: 0;
+  }
+  .strct-wiring__sr {
+    position: static;
+    flex: 1 0 100%;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    white-space: normal;
+    /* Under the label, past the dot. */
+    padding-inline-start: calc(7px + var(--space-2));
+    font-size: var(--text-xs);
+    color: var(--t3);
+  }
+  .strct-wiring__sr:empty {
+    display: none;
+  }
+  /* Written on the device and on its box here, so only read. */
+  .strct-wiring__sr.strct-wiring__path {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  /* Nothing to say about each of them; the device says how many. */
+  .strct-wiring__portrow--empty {
+    display: none;
+  }
+  /* No pointer, no hover: the card's rows are written under the port
+     instead, which is where its own sentence already goes. */
+  .strct-wiring__detailsr {
+    padding-inline-start: calc(7px + var(--space-2));
+  }
+  .strct-wiring__card {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strct-wiring__link {
+    transition: none;
+  }
+}

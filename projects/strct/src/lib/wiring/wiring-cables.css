@@ -1,0 +1,244 @@
+/* The wiring map's cables: the lines, their labels, what selecting one cable
+   or one device does to the rest, and the card behind a port. Second of four
+   sheets, after wiring.css; the order is the cascade's. */
+
+/* ── The cables ──────────────────────────────────────────── */
+.strct-wiring__links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.strct-wiring__link {
+  /* A cable with nothing to say is still a cable: the resting stroke is
+     a text tone, not a border tone, or an unremarked link reads as an
+     absent one. */
+  stroke: var(--t3);
+  stroke-width: var(--data-stroke-sm);
+  stroke-linecap: round;
+  transition: opacity 120ms ease-out;
+}
+.strct-wiring__link--accent {
+  stroke: var(--acc);
+}
+.strct-wiring__link--success {
+  stroke: var(--success);
+}
+.strct-wiring__link--warning {
+  stroke: var(--warning);
+}
+.strct-wiring__link--critical {
+  stroke: var(--critical);
+}
+.strct-wiring__link--dashed {
+  stroke-dasharray: 5 4;
+}
+/* FR-96-04: told apart without a colour. The dots are the round caps of
+   dashes shorter than the stroke is wide. */
+.strct-wiring__link--dotted {
+  stroke-dasharray: 0.5 4.5;
+}
+.strct-wiring__link--thin-dashed {
+  stroke-width: 0.9;
+  stroke-dasharray: 4 5;
+  stroke-linecap: butt;
+}
+.strct-wiring--toneless .strct-wiring__link {
+  stroke: var(--t1);
+}
+.strct-wiring--toneless .strct-wiring__port .strct-wiring__dot,
+.strct-wiring--toneless .strct-wiring__nodehead .strct-wiring__dot {
+  color: var(--t1);
+}
+/* FR-95-03: there, in its tone, and not what is being read. */
+.strct-wiring__link--muted:not(.strct-wiring__link--on) {
+  stroke-width: 1;
+  opacity: 0.35;
+}
+.strct-wiring__link--on {
+  stroke-width: calc(var(--data-stroke-sm) + 1);
+}
+.strct-wiring__link--on.strct-wiring__link--thin-dashed {
+  stroke-width: 1.6;
+}
+/* A wide transparent stroke so the cable is as easy to hit as it is to
+   see. It is pointer-only on purpose: everything it does is also on the
+   port buttons, which are the keyboard's way in. */
+.strct-wiring__hit {
+  stroke: transparent;
+  stroke-width: 14;
+  fill: none;
+}
+.strct-wiring__hit--live {
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+/* ── A cable's label ─────────────────────────────────────── */
+.strct-wiring__tags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.strct-wiring__tag {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translate(-50%, -50%);
+  padding: 1px var(--space-2);
+  border: 1px solid var(--b2);
+  border-radius: var(--radius-pill);
+  background: var(--bg-1);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--t2);
+  white-space: nowrap;
+  /* Placed from its own rendered size, so it is not drawn until it has
+     been measured. */
+  opacity: 0;
+}
+.strct-wiring--measured .strct-wiring__tag {
+  opacity: 1;
+}
+.strct-wiring__tag--accent {
+  border-color: var(--acc30);
+  color: var(--acc);
+}
+.strct-wiring__tag--success {
+  border-color: var(--success);
+  color: var(--success);
+}
+.strct-wiring__tag--warning {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+.strct-wiring__tag--critical {
+  border-color: var(--critical);
+  color: var(--critical);
+}
+/* The tone layers over the pill's own surface instead of replacing it,
+   so the label keeps a ground to be read against. */
+.strct-wiring__tag--on.strct-wiring__tag--success {
+  background-image: linear-gradient(var(--success-bg), var(--success-bg));
+}
+.strct-wiring__tag--on.strct-wiring__tag--warning {
+  background-image: linear-gradient(var(--warning-bg), var(--warning-bg));
+}
+.strct-wiring__tag--on.strct-wiring__tag--critical {
+  background-image: linear-gradient(var(--critical-bg), var(--critical-bg));
+}
+.strct-wiring__tag--on.strct-wiring__tag--accent {
+  background-image: linear-gradient(var(--acc-m), var(--acc-m));
+}
+
+/* ── One cable at a time ───────────────────────────────────
+   Isolation acts on the drawing, never on the words. The cables and the
+   dots recede, because what a line says is also written on both of its
+   ports; no text is dimmed, because text taken out of contrast is not
+   de-emphasised, it is unreadable — a warning label at 0.78 opacity
+   measures 3.31:1 against a light surface, under the 4.5:1 it needs.
+   The selection is lifted instead: a full-strength curve among faint
+   ones, a thicker stroke, and both of its ports wearing its tone. */
+.strct-wiring--isolated .strct-wiring__link:not(.strct-wiring__link--on) {
+  opacity: 0.3;
+}
+.strct-wiring--isolated .strct-wiring__port:not(.strct-wiring__port--on) .strct-wiring__dot {
+  opacity: 0.4;
+}
+.strct-wiring__tag--on {
+  font-weight: 500;
+}
+
+/* ── One device at a time (FR-96-06) ───────────────────────
+   Classes and paint only: nothing here moves a box, so picking a device
+   measures nothing and redraws no cable. The selected cable stays, as it
+   does among muted ones. */
+.strct-wiring__node--picked {
+  border-color: var(--t1);
+  box-shadow: 0 0 0 1.5px var(--t1);
+}
+.strct-wiring--picking .strct-wiring__link:not(.strct-wiring__link--on) {
+  opacity: 0.1;
+}
+.strct-wiring__link.strct-wiring__link--picked:not(.strct-wiring__link--on) {
+  stroke-width: calc(var(--data-stroke-sm) + 1);
+}
+.strct-wiring__link--picked.strct-wiring__link--thin-dashed:not(.strct-wiring__link--on) {
+  stroke-width: 1.6;
+}
+.strct-wiring--picking .strct-wiring__link.strct-wiring__link--picked:not(.strct-wiring__link--on) {
+  opacity: 1;
+}
+/* The words of a cable that has receded are still on both of its ports. */
+.strct-wiring--picking
+  .strct-wiring__tag:not(.strct-wiring__tag--picked):not(.strct-wiring__tag--on) {
+  opacity: 0;
+}
+
+.strct-wiring__caption {
+  margin-block-start: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--t3);
+}
+.strct-wiring__empty {
+  padding: var(--space-3);
+  border: 1px dashed var(--b2);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  color: var(--t3);
+}
+
+/* FR-81-01: the card behind a port. Fixed, so no scrolling ancestor
+   clips it; placed away from the cable it describes when there is room
+   either side; and it keeps pointer events, because a card the pointer
+   cannot enter is not hoverable (WCAG 1.4.13). */
+.strct-wiring__card {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  min-width: 190px;
+  max-width: 320px;
+  padding: var(--space-3);
+  background: var(--bg-1);
+  border: 1px solid var(--b2);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-floating);
+  /* Hidden until it has been measured and placed, so it never appears
+     in a corner first and jumps to its port after. */
+  visibility: hidden;
+}
+.strct-wiring__card--placed {
+  visibility: visible;
+}
+.strct-wiring__cardhead {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--t1);
+  margin-block-end: var(--space-2);
+}
+.strct-wiring__cardrows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px var(--space-3);
+  margin: 0;
+}
+.strct-wiring__cardlabel {
+  font-size: var(--text-xs);
+  color: var(--t3);
+  white-space: nowrap;
+}
+.strct-wiring__cardvalue {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--t1);
+  overflow-wrap: anywhere;
+}
+.strct-wiring__cardnote {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-xs);
+  color: var(--t3);
+}
