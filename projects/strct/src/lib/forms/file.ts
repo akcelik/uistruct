@@ -153,7 +153,8 @@ import { StrctIcon } from '../icon/icon';
       .strct-file__size {
         font-size: var(--text-sm);
         color: var(--t3);
-        font-family: var(--mono);
+        font-family: var(--font-data);
+        font-variant-numeric: tabular-nums;
       }
       .strct-file__remove {
         display: inline-flex;

@@ -117,7 +117,7 @@ import {
         margin: 0 0 10px;
       }
       .ch__token {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: var(--text-xs);
         font-weight: 400;
         color: var(--t3);

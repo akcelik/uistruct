@@ -59,10 +59,27 @@ a:hover {
   text-decoration-thickness: 2px;
 }
 
+// A reading, not a code block: these read --font-data, which starts as --mono
+// and which an app can point at its proportional face (FR-94-01).
 code,
 kbd,
 .strct-mono {
+  font-family: var(--font-data);
+}
+
+// A <code> inside a <pre> is a code block, whoever drew it: strct-code's own
+// body, and the plain <pre><code> an app writes by hand. Without this the
+// rule above would take both out of the monospace face with the readings.
+pre code {
   font-family: var(--mono);
+}
+
+// .strct-mono is the opt-in the apps put on IDs, counts and sizes, which were
+// lining up because the face was monospace. tabular-nums keeps the column in a
+// proportional face. `code` and `kbd` stay out of it: a key hint and an inline
+// expression are not a column of digits.
+.strct-mono {
+  font-variant-numeric: tabular-nums;
 }
 
 // The three text tones every screen uses. Without them a consumer writes
@@ -88,7 +105,7 @@ kbd,
 // Inline code in running text: horizontal padding only and inherited
 // line-height, so a code span never changes a paragraph's leading.
 .strct-code-inline {
-  font-family: var(--mono);
+  font-family: var(--font-data);
   font-size: var(--text-sm);
   background: var(--bg-2);
   border-radius: var(--radius-sm);

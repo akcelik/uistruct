@@ -1127,7 +1127,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
       .echo {
         font-size: 12px;
         color: var(--t2);
-        font-family: var(--mono);
+        font-family: var(--font-data);
       }
       select,
       textarea,

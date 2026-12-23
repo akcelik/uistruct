@@ -175,7 +175,7 @@ import { StrctIcon } from '../icon/icon';
       /* Hint chip: strct-kbd's proven AA recipe (t3 on bg-2 + border). */
       .strct-sb__kbd {
         flex-shrink: 0;
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: var(--text-xs);
         line-height: 1;
         padding: 3px 5px;

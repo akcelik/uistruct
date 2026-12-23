@@ -159,6 +159,13 @@ jobs:
       # actually made.
       - name: Assert a glass meant to be read through can be read through
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/glass-readable.mjs
+      # FR-94-01/02: --mono meant code and readings both, so an app could only
+      # turn both off. This reads the computed face of every element on every
+      # page of the docs site, as shipped and with --font-data set to the
+      # proportional face, and catches the SVG a chart exports. 141 of the 281
+      # checks fail on 8.5.0.
+      - name: Assert the data face moves without the code blocks
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/data-face.mjs
       # FR-71-01: a wiring map's cable lands on its port's centre line, leaves
       # and arrives level, carries its label inside the clear run it crosses,
       # and recedes for the one being read without taking any text out of

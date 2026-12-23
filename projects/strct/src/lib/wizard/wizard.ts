@@ -458,7 +458,7 @@ export function provideStrctWizardDefaults(defaults: StrctWizardDefaults): Provi
         transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
       }
       .strct-wiz__pcount {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: var(--text-xs);
         letter-spacing: 0.4px;
         color: var(--t3);

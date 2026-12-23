@@ -448,7 +448,7 @@ const accentTokens = (hex: string, mode: 'dark' | 'light'): Record<string, strin
       }
       .tp__aa {
         font-size: 12px;
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-variant-numeric: tabular-nums;
         color: var(--success);
       }
@@ -468,7 +468,7 @@ const accentTokens = (hex: string, mode: 'dark' | 'light'): Record<string, strin
         max-width: 70ch;
       }
       .tp__builder-hint code {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 11.5px;
         color: var(--t2);
       }

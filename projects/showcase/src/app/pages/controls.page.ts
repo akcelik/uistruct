@@ -291,10 +291,10 @@ import { DemoBlock, PageHeader } from '../ui/demo';
       code='<strct-copy text="172.16.75.100" />  ·  <strct-copy [text]="host.id" label="Copy ID" />'
     >
       <div style="display: flex; align-items: center; gap: 18px; flex-wrap: wrap;">
-        <span style="font-family: var(--mono); font-size: 13px; color: var(--t1);"
+        <span style="font-family: var(--font-data); font-size: 13px; color: var(--t1);"
           >172.16.75.100 <strct-copy text="172.16.75.100"
         /></span>
-        <span style="font-family: var(--mono); font-size: 13px; color: var(--t1);"
+        <span style="font-family: var(--font-data); font-size: 13px; color: var(--t1);"
           >KX-99213-AC <strct-copy text="KX-99213-AC"
         /></span>
         <strct-copy text="550e8400-e29b-41d4-a716-446655440000" label="Copy UUID" />

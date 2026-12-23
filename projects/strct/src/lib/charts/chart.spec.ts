@@ -274,10 +274,9 @@ describe('StrctChart', () => {
    * The exported SVG and the screen drew the same label in two places: the DOM
    * box ends at `pl − 8` and `toSVG()` anchored its text at `pl − 6`, so a
    * downloaded chart sat 2px closer to the plot than the one it was a picture
-   * of. Both read the same constant now. The font does differ on purpose — a
-   * standalone SVG cannot resolve `--mono` or `--text-sm`, so the export bakes
-   * in `monospace` at 10px — and that is why this checks the anchor, not the
-   * width of the drawn text.
+   * of. Both read the same constant now. The size does differ on purpose — a
+   * standalone SVG cannot resolve `--text-sm`, so the export bakes in 10px —
+   * and that is why this checks the anchor, not the width of the drawn text.
    */
   it('ends an exported y-axis label where the screen ends it', () => {
     const fixture = TestBed.createComponent(StrctChart);
@@ -305,6 +304,38 @@ describe('StrctChart', () => {
       .map((t) => Number(/ x="([-\d.]+)"/.exec(t)?.[1]));
     expect(ends.length).toBe(3);
     expect([...new Set(ends)]).toEqual([screenEnd]);
+  });
+
+  /**
+   * FR-94-02. The export wrote `font-family="monospace"` on every label, so no
+   * setting reached it — and the x labels, which the screen draws in the body
+   * face, were in the wrong face already. jsdom resolves no `var()`, so the
+   * faces are put on the elements here; `scripts/data-face.mjs` reads the real
+   * ones in Chrome.
+   */
+  it('exports each label in the face the screen draws it in', () => {
+    const fixture = TestBed.createComponent(StrctChart);
+    fixture.componentRef.setInput('data', [1, 2, 3]);
+    fixture.componentRef.setInput('labels', ['a', 'b', 'c']);
+    fixture.componentRef.setInput('yAxis', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelectorAll<HTMLElement>('.strct-chart__ytick').forEach(
+      (t) => (t.style.fontFamily = 'Georgia'),
+    );
+    el.querySelectorAll<HTMLElement>('.strct-chart__labels span').forEach(
+      (t) => (t.style.fontFamily = 'Verdana'),
+    );
+    const faces = (anchor: string) => [
+      ...new Set(
+        [...fixture.componentInstance.toSVG().matchAll(/<text\b[^>]*>/g)]
+          .map((m) => m[0])
+          .filter((t) => t.includes(`text-anchor="${anchor}"`))
+          .map((t) => / font-family="([^"]*)"/.exec(t)?.[1]),
+      ),
+    ];
+    expect(faces('end')).toEqual(['Georgia']);
+    expect(faces('middle')).toEqual(['Verdana']);
   });
 
   it('leaves the plot edge where it was when the y-axis is off', () => {

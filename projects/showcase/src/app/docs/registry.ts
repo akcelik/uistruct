@@ -4994,6 +4994,12 @@ export const DOCS: DocCategory[] = [
         id: 'line',
         measured: [
           {
+            gate: 'data-face',
+            claim: 'An exported label carries the face the screen draws it in',
+            value: 'y ticks and x labels, as shipped and with --font-data switched',
+            since: '8.6.0',
+          },
+          {
             gate: 'chart-axis-units',
             claim: 'A y-axis label that carries a unit is one line, on its gridline',
             value: '27 checks at 2 widths; the gutter is read off the widest label',
@@ -5200,7 +5206,7 @@ export const DOCS: DocCategory[] = [
             name: 'toSVG()',
             type: '() => string',
             description:
-              'The rendered chart as a standalone SVG string — theme colors resolved, background and axis text baked in.',
+              'The rendered chart as a standalone SVG string — theme colors resolved, background and axis text baked in, each label in the face the screen draws it in.',
           },
           {
             name: 'toPNG(scale?)',

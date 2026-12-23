@@ -82,7 +82,8 @@
 /* Scoped through the table, because .strct-dg td already declares a
    colour — a bare class would lose to it. */
 .strct-dg td.strct-dg__cell--mono {
-  font-family: var(--mono);
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-sm);
 }
 /* --t3 is the faint token: measured over a grid cell it is 4.27-4.45:1

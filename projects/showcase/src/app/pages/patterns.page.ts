@@ -485,7 +485,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
         color: var(--t1);
       }
       .auth-brand__env {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 10px;
         letter-spacing: 1.5px;
         color: var(--t3);
@@ -557,7 +557,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
         flex: 1;
       }
       .auth-status__uptime {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 11px;
         color: var(--t3);
         font-variant-numeric: tabular-nums;
@@ -637,7 +637,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
         color: var(--t3);
       }
       .ctx-echo {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 12px;
         color: var(--acc);
       }

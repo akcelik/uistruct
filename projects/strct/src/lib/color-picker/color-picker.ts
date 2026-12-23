@@ -123,7 +123,8 @@ const HEX = /^#([0-9a-f]{6})$/i;
         background-clip: padding-box;
       }
       .strct-cp__value {
-        font-family: var(--mono);
+        font-family: var(--font-data);
+        font-variant-numeric: tabular-nums;
         font-size: var(--text-sm);
       }
       .strct-cp__panel {
@@ -162,7 +163,8 @@ const HEX = /^#([0-9a-f]{6})$/i;
           0 0 0 4px var(--acc);
       }
       .strct-cp__hex {
-        font-family: var(--mono);
+        font-family: var(--font-data);
+        font-variant-numeric: tabular-nums;
         font-size: var(--text-sm);
         text-transform: lowercase;
       }

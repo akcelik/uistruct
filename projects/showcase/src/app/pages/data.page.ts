@@ -1165,7 +1165,7 @@ interface ShowcaseVm {
       .rail-demo__host {
         font-size: var(--text-sm);
         color: var(--t2);
-        font-family: var(--mono);
+        font-family: var(--font-data);
       }
       .rail-demo__single,
       .rail-demo__pills {
@@ -1223,7 +1223,7 @@ interface ShowcaseVm {
         min-width: 56px;
       }
       .dg-cpu__pct {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 11px;
         /* axe measured --t3 at 4.44:1 on a dark row — a number worth reading
            takes --t2. */
@@ -1264,7 +1264,7 @@ interface ShowcaseVm {
       .echo {
         font-size: 12px;
         color: var(--t2);
-        font-family: var(--mono);
+        font-family: var(--font-data);
       }
       .dl-grid {
         display: grid;

@@ -98,7 +98,8 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
         min-width: 30px;
         text-align: end;
         font-size: var(--text-sm);
-        font-family: var(--mono);
+        font-family: var(--font-data);
+        font-variant-numeric: tabular-nums;
         color: var(--t2);
       }
     `,

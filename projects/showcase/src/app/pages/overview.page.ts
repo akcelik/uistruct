@@ -108,7 +108,15 @@ interface ContrastRow {
           <span class="type-sample" style="font-family: var(--mono); font-size: 13px"
             >172.16.75.100/24 · 0140 vs O14O</span
           >
-          <span class="type-use">Data, IDs, code — tabular numerals</span>
+          <span class="type-use">Code blocks</span>
+        </div>
+        <div class="type-row">
+          <code class="type-var">--font-data</code>
+          <span class="type-px">—</span>
+          <span class="type-sample" style="font-family: var(--font-data); font-size: 13px"
+            >172.16.75.100/24 · 0140 vs O14O</span
+          >
+          <span class="type-use">Readings, IDs, key hints, inline code — starts as --mono</span>
         </div>
       </div>
     </app-demo>
@@ -302,7 +310,7 @@ interface ContrastRow {
         flex: 1;
       }
       .tok__var {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 12px;
         color: var(--t3);
       }
@@ -326,12 +334,12 @@ interface ContrastRow {
         border-top: 1px solid var(--b1);
       }
       .type-var {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 12px;
         color: var(--acc);
       }
       .type-px {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 12px;
         color: var(--t3);
       }
@@ -426,7 +434,7 @@ interface ContrastRow {
         color: var(--t2);
       }
       .aa-val {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         color: var(--t1);
         display: inline-flex;
         align-items: center;
@@ -458,7 +466,7 @@ interface ContrastRow {
         color: var(--t1);
       }
       .a11y-list code {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 12px;
         color: var(--acc);
       }

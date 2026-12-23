@@ -169,7 +169,7 @@ import {
         font-weight: 700;
         letter-spacing: 1px;
         color: var(--t3);
-        font-family: var(--mono);
+        font-family: var(--font-data);
       }
       .st__h {
         margin: 0;

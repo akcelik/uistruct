@@ -307,7 +307,7 @@ interface Detail {
       }
       .fab__readings tbody td {
         color: var(--t1);
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: var(--text-xs);
       }
       /* The one row the two ends disagree on: the tone layers over the card's

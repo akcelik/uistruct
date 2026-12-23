@@ -240,7 +240,7 @@ const LOG_TEMPLATES: { text: string; level?: StrctLogLine['level'] }[] = [
         color: var(--t2);
       }
       .ops-units__src {
-        font-family: var(--mono);
+        font-family: var(--font-data);
         font-size: 11.5px;
         color: var(--t3);
       }

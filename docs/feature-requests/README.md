@@ -9,6 +9,17 @@ stays here until it goes quiet.
 
 _Nothing open._
 
+### Closed on 2026-12-23, and moved to [`archive/`](archive/)
+
+- [**`archive/one-face-outside-code-blocks.md`**](archive/one-face-outside-code-blocks.md)
+  — FR-94-01/02, filed 2026-12-22 by HyperStruct against 7.31.0: `--mono` meant code and readings
+  both. Shipped in **8.6.0** as `--font-data`, which starts as `--mono`. A plain `<pre><code>` stays
+  with the code blocks too. The export was off by more than the report says: x labels were drawn in
+  monospace although the screen draws them in the body face. One acceptance line is **not met with
+  the bundled face**: DM Sans ships no tabular figures, so `tabular-nums` does not line its digits
+  up (the widest and the narrowest digit are 0.37em apart, with the rule or without it).
+  `scripts/data-face.mjs` prints that measurement on every run.
+
 ### Closed on 2026-12-20, and moved to [`archive/`](archive/)
 
 - [**`archive/modal-glass-pane.md`**](archive/modal-glass-pane.md)

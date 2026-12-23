@@ -172,7 +172,8 @@ export type StrctTagStatus = 'neutral' | 'accent' | 'success' | 'warning' | 'cri
         border-radius: var(--radius-pill);
       }
       .strct-tag--mono {
-        font-family: var(--mono);
+        font-family: var(--font-data);
+        font-variant-numeric: tabular-nums;
       }
       .strct-tag__remove {
         display: inline-flex;
