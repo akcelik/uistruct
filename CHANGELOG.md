@@ -5,6 +5,40 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.7.0] - 2026-12-23
+
+A wiring map with more devices than fit open at once. With 32 hosts of four
+adapters `strct-wiring` drew 128 cables at full strength and no single one
+could be followed (FR-95).
+
+### Added
+
+- **`collapsed` on a `StrctWiringNode`** draws the device as its head only:
+  icon, name and a tone dot, one line tall. The dot is the device's own new
+  `status`, or the worst tone among its ports (FR-95-01).
+- **Cables of a collapsed device land on its head**, and all the cables between
+  the same two ends are one line in the worst tone of the group (FR-95-02). A
+  port in `warning` or `critical` counts towards that tone, because its own dot
+  is not drawn. The line keeps a label only when every cable in it has the same
+  one, and a click on it selects the worst cable in it.
+- **`muted` on a `StrctWiringLink`** draws the cable thinner and faint, in its
+  own tone, without its label and under the ones being read (FR-95-03).
+- **`(nodeActivate)`** emits the device whose head was clicked or took Enter or
+  Space, open or closed (FR-95-04). Focus stays on the head when the app opens
+  the device. It needs `navigable`, and at least one device that sets
+  `collapsed` to `true` or `false`; the heads are then stops for the arrow keys
+  as well.
+
+A map that sets neither draws exactly as it did, and its arrow keys walk the
+ports only.
+
+### Measured
+
+- `scripts/wiring-compact.mjs` (gate 42, 29 checks): 32 closed hosts and 4
+  closed switches are 857px tall, one head every 26px, 64 lines for 128 cables.
+- The three maps the docs site already had were compared with 8.5.0 element by
+  element in both themes, position, path and paint: 283 elements, no difference.
+
 ## [8.6.0] - 2026-12-23
 
 A face for the data. `--mono` had two meanings, code and readings, so an app

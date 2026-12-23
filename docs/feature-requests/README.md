@@ -11,6 +11,15 @@ _Nothing open._
 
 ### Closed on 2026-12-23, and moved to [`archive/`](archive/)
 
+- [**`archive/wiring-compact-devices.md`**](archive/wiring-compact-devices.md)
+  — FR-95-01…04, filed 2026-12-22 by HyperStruct against 7.31.0: a wiring map of 32 hosts drew 128
+  cables at full strength. Shipped in **8.7.0** as asked: `collapsed` and `status` on a device,
+  folded lines, `muted` on a link, `(nodeActivate)`. Two things to know when adopting it. The heads
+  become stops for the arrow keys only once some device sets `collapsed`, to `true` or `false`, so
+  existing maps keep their keyboard. And a link whose port is not passed is not drawn, so an open
+  switch that lists only the picked host's ports drops the other hosts' lines to it; the docs demo
+  gives each open switch one more port, "30 other ports", for those lines to land on.
+
 - [**`archive/one-face-outside-code-blocks.md`**](archive/one-face-outside-code-blocks.md)
   — FR-94-01/02, filed 2026-12-22 by HyperStruct against 7.31.0: `--mono` meant code and readings
   both. Shipped in **8.6.0** as `--font-data`, which starts as `--mono`. A plain `<pre><code>` stays

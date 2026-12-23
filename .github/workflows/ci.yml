@@ -166,6 +166,12 @@ jobs:
       # checks fail on 8.5.0.
       - name: Assert the data face moves without the code blocks
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/data-face.mjs
+      # FR-95: 32 hosts of four adapters. A closed device is one line, its
+      # cables fold into one per switch it reaches, the ones nobody asked about
+      # are faint, and a key press opens a device under focus that stays put.
+      # Geometry, paint and real keys, so none of it can be asked of jsdom.
+      - name: Assert a wiring map of 32 hosts can be read
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/wiring-compact.mjs
       # FR-71-01: a wiring map's cable lands on its port's centre line, leaves
       # and arrives level, carries its label inside the clear run it crosses,
       # and recedes for the one being read without taking any text out of

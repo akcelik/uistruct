@@ -381,6 +381,13 @@ const ROUTES = [
     undefined,
     '#wiring-tiers strct-wiring',
   ],
+  [
+    'wiring-compact',
+    '/components/wiring',
+    '#wiring-compact strct-wiring',
+    undefined,
+    '#wiring-compact strct-wiring',
+  ],
   ['fabric', '/scenarios/fabric'],
   ['alert-severity', '/components/alert', '#examples', undefined, '.doc__examples'],
   ['card-severity', '/components/card', '#examples', undefined, '.doc__examples'],

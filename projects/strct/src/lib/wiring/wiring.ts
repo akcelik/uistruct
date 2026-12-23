@@ -96,6 +96,19 @@ export interface StrctWiringNode {
   ports: StrctWiringPort[];
   /** The card behind the device head — its type, who manages it, teaming. */
   detail?: StrctWiringDetail;
+  /**
+   * Draw the device as its head only: one line, no ports, its cables landing
+   * on the head (FR-95-01). For a map with more devices than fit open at once.
+   *
+   * Setting it on any device, to `true` or `false`, makes every device head in
+   * a `navigable` map something to activate — see `nodeActivate`.
+   */
+  collapsed?: boolean;
+  /**
+   * Tone of the dot a collapsed device draws. Defaults to the worst tone among
+   * its ports, so a fault inside a closed device still shows.
+   */
+  status?: StrctStatus;
 }
 
 /** One cable between two ports. */
@@ -112,6 +125,13 @@ export interface StrctWiringLink {
   style?: 'solid' | 'dashed';
   /** A pill drawn on the line itself — "PFC 3 ≠ 4", "6 flaps in 1 h". */
   label?: string;
+  /**
+   * Draw the cable faint: thinner, at low opacity, without its label, still in
+   * its tone (FR-95-03). For the cables that are not the ones being asked
+   * about. A selected link is drawn at full strength whether or not it is
+   * muted, and what a port says about its cables does not change.
+   */
+  muted?: boolean;
 }
 
 /** What a port's activation reports: the port, its device, and its links. */
@@ -181,11 +201,41 @@ interface Gap {
   r: number;
 }
 
+/** Where a cable is drawn to: a port, or the head of a collapsed device. */
+interface End {
+  key: string;
+  node: string;
+}
+
+/**
+ * One drawn line. It is one cable, except between two ends of which at least
+ * one is a collapsed device: every cable between that pair is the same line.
+ */
+interface DrawnLink {
+  id: string;
+  links: StrctWiringLink[];
+  from: End;
+  to: End;
+  status: StrctStatus;
+  dashed: boolean;
+  muted: boolean;
+  label: string;
+}
+
+/** A device head's key among the ports' ids, which are the consumer's own. */
+const headKey = (nodeId: string): string => `\u0000${nodeId}`;
+
+/** The worse of two tones, by the order the map paints them in. */
+const worse = (a: StrctStatus, b: StrctStatus): StrctStatus => (WEIGHT[b] > WEIGHT[a] ? b : a);
+
 interface LinkPath {
   id: string;
+  /** The cables this line stands for. */
+  ids: string[];
   d: string;
   status: StrctStatus;
   dashed: boolean;
+  muted: boolean;
   curve: Cubic;
   /** The widest clear strip this cable crosses — where its label may live. */
   gap: Gap | null;
@@ -282,6 +332,11 @@ const round = (n: number): number => Math.round(n * 100) / 100;
  * Keyboard: the map is one tab stop. ↑ / ↓ walk the ports of a column,
  * → and ← **follow the cable** to the port at its far end, Home / End jump to
  * the column's ends, and Enter / Space selects the link the port is on.
+ *
+ * With more devices than fit open at once, `collapsed` draws a device as its
+ * head and folds its cables into one line per device it reaches, `muted`
+ * draws the cables nobody is asking about faint, and `nodeActivate` says
+ * which device to open.
  */
 @Component({
   selector: 'strct-wiring',
@@ -310,7 +365,8 @@ const round = (n: number): number => Math.round(n * 100) / 100;
             <path
               class="strct-wiring__link strct-wiring__link--{{ l.status }}"
               [class.strct-wiring__link--dashed]="l.dashed"
-              [class.strct-wiring__link--on]="l.id === selected()"
+              [class.strct-wiring__link--muted]="l.muted"
+              [class.strct-wiring__link--on]="isDrawnOn(l.ids)"
               [attr.d]="l.d"
               fill="none"
             />
@@ -323,78 +379,107 @@ const round = (n: number): number => Math.round(n * 100) / 100;
               <div class="strct-wiring__colhead">{{ col.heading }}</div>
             }
             @for (node of col.nodes; track node.id) {
-              <div class="strct-wiring__node" [attr.data-wiring-node]="node.id">
-                <div
-                  class="strct-wiring__nodehead"
-                  (pointerenter)="hoverDetail('node', node.id, $event)"
-                  (pointerleave)="leaveDetail()"
-                >
-                  @if (node.icon) {
-                    <strct-icon class="strct-wiring__nodeicon" [name]="node.icon" [size]="14" />
-                  }
-                  <span class="strct-wiring__nodelabel" [title]="node.label">{{ node.label }}</span>
-                  @if (node.sublabel) {
-                    <span class="strct-wiring__nodesub" [title]="node.sublabel">{{
-                      node.sublabel
-                    }}</span>
-                  }
-                  @if (node.detail) {
-                    <span class="strct-wiring__sr strct-wiring__detailsr">{{
-                      detailText(node.detail)
-                    }}</span>
-                  }
-                </div>
-                <ul class="strct-wiring__ports">
-                  @for (p of node.ports; track p.id) {
-                    <li class="strct-wiring__portrow">
-                      @if (navigable()) {
-                        <button
-                          type="button"
-                          class="strct-wiring__port strct-wiring__port--{{ p.status ?? 'neutral' }}"
-                          [class.strct-wiring__port--on]="isOn(p.id)"
-                          [class.strct-wiring__port--on-start]="sideOf(p.id) === 'start'"
-                          [class.strct-wiring__port--on-end]="sideOf(p.id) === 'end'"
-                          [attr.data-wiring-port]="p.id"
-                          [attr.tabindex]="isCursor(p.id) ? 0 : -1"
-                          [attr.aria-describedby]="p.detail ? detailId(p.id) : null"
-                          (click)="activatePort(node, p)"
-                          (focus)="onPortFocus(p.id, $event)"
-                          (blur)="leaveDetail()"
-                          (pointerenter)="hoverDetail('port', p.id, $event)"
-                          (pointerleave)="leaveDetail()"
-                          (keydown)="onPortKeydown($event, node, p)"
-                        >
-                          <ng-container
-                            [ngTemplateOutlet]="portBody"
-                            [ngTemplateOutletContext]="{ $implicit: p, node }"
-                          />
-                        </button>
-                      } @else {
-                        <span
-                          class="strct-wiring__port strct-wiring__port--{{ p.status ?? 'neutral' }}"
-                          [class.strct-wiring__port--on]="isOn(p.id)"
-                          [class.strct-wiring__port--on-start]="sideOf(p.id) === 'start'"
-                          [class.strct-wiring__port--on-end]="sideOf(p.id) === 'end'"
-                          [attr.data-wiring-port]="p.id"
-                          (pointerenter)="hoverDetail('port', p.id, $event)"
-                          (pointerleave)="leaveDetail()"
-                        >
-                          <ng-container
-                            [ngTemplateOutlet]="portBody"
-                            [ngTemplateOutletContext]="{ $implicit: p, node }"
-                          />
-                        </span>
-                      }
-                      @if (p.detail) {
-                        <span
-                          class="strct-wiring__sr strct-wiring__detailsr"
-                          [attr.id]="detailId(p.id)"
-                          >{{ detailText(p.detail) }}</span
-                        >
-                      }
-                    </li>
-                  }
-                </ul>
+              <div
+                class="strct-wiring__node"
+                [class.strct-wiring__node--compact]="node.collapsed"
+                [attr.data-wiring-node]="node.id"
+              >
+                @if (headsAreStops()) {
+                  <!-- One element whether the device is open or closed, so
+                       focus stays on it when the app opens the device. -->
+                  <button
+                    type="button"
+                    class="strct-wiring__nodehead strct-wiring__nodehead--{{ nodeTone(node) }}"
+                    [class.strct-wiring__nodehead--on]="headSide(node) !== null"
+                    [class.strct-wiring__nodehead--on-start]="headSide(node) === 'start'"
+                    [class.strct-wiring__nodehead--on-end]="headSide(node) === 'end'"
+                    [attr.data-wiring-head]="node.id"
+                    [attr.aria-expanded]="!node.collapsed"
+                    [attr.tabindex]="isHeadCursor(node.id) ? 0 : -1"
+                    (click)="activateNode(node)"
+                    (focus)="onHeadFocus(node.id, $event)"
+                    (blur)="leaveDetail()"
+                    (pointerenter)="hoverDetail('node', node.id, $event)"
+                    (pointerleave)="leaveDetail()"
+                    (keydown)="onHeadKeydown($event, node)"
+                  >
+                    <ng-container
+                      [ngTemplateOutlet]="headBody"
+                      [ngTemplateOutletContext]="{ $implicit: node }"
+                    />
+                  </button>
+                } @else {
+                  <div
+                    class="strct-wiring__nodehead strct-wiring__nodehead--{{ nodeTone(node) }}"
+                    [class.strct-wiring__nodehead--on]="headSide(node) !== null"
+                    [class.strct-wiring__nodehead--on-start]="headSide(node) === 'start'"
+                    [class.strct-wiring__nodehead--on-end]="headSide(node) === 'end'"
+                    (pointerenter)="hoverDetail('node', node.id, $event)"
+                    (pointerleave)="leaveDetail()"
+                  >
+                    <ng-container
+                      [ngTemplateOutlet]="headBody"
+                      [ngTemplateOutletContext]="{ $implicit: node }"
+                    />
+                  </div>
+                }
+                @if (!node.collapsed) {
+                  <ul class="strct-wiring__ports">
+                    @for (p of node.ports; track p.id) {
+                      <li class="strct-wiring__portrow">
+                        @if (navigable()) {
+                          <button
+                            type="button"
+                            class="strct-wiring__port strct-wiring__port--{{
+                              p.status ?? 'neutral'
+                            }}"
+                            [class.strct-wiring__port--on]="isOn(p.id)"
+                            [class.strct-wiring__port--on-start]="sideOf(p.id) === 'start'"
+                            [class.strct-wiring__port--on-end]="sideOf(p.id) === 'end'"
+                            [attr.data-wiring-port]="p.id"
+                            [attr.tabindex]="isCursor(p.id) ? 0 : -1"
+                            [attr.aria-describedby]="p.detail ? detailId(p.id) : null"
+                            (click)="activatePort(node, p)"
+                            (focus)="onPortFocus(p.id, $event)"
+                            (blur)="leaveDetail()"
+                            (pointerenter)="hoverDetail('port', p.id, $event)"
+                            (pointerleave)="leaveDetail()"
+                            (keydown)="onPortKeydown($event, node, p)"
+                          >
+                            <ng-container
+                              [ngTemplateOutlet]="portBody"
+                              [ngTemplateOutletContext]="{ $implicit: p, node }"
+                            />
+                          </button>
+                        } @else {
+                          <span
+                            class="strct-wiring__port strct-wiring__port--{{
+                              p.status ?? 'neutral'
+                            }}"
+                            [class.strct-wiring__port--on]="isOn(p.id)"
+                            [class.strct-wiring__port--on-start]="sideOf(p.id) === 'start'"
+                            [class.strct-wiring__port--on-end]="sideOf(p.id) === 'end'"
+                            [attr.data-wiring-port]="p.id"
+                            (pointerenter)="hoverDetail('port', p.id, $event)"
+                            (pointerleave)="leaveDetail()"
+                          >
+                            <ng-container
+                              [ngTemplateOutlet]="portBody"
+                              [ngTemplateOutletContext]="{ $implicit: p, node }"
+                            />
+                          </span>
+                        }
+                        @if (p.detail) {
+                          <span
+                            class="strct-wiring__sr strct-wiring__detailsr"
+                            [attr.id]="detailId(p.id)"
+                            >{{ detailText(p.detail) }}</span
+                          >
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
               </div>
             }
           </div>
@@ -406,7 +491,7 @@ const round = (n: number): number => Math.round(n * 100) / 100;
           @for (t of tagsView(); track t.id) {
             <span
               class="strct-wiring__tag strct-wiring__tag--{{ t.status }}"
-              [class.strct-wiring__tag--on]="t.id === selected()"
+              [class.strct-wiring__tag--on]="isDrawnOn(t.ids)"
               [attr.data-wiring-tag]="t.id"
               [attr.title]="t.label"
               [style.left.px]="t.x"
@@ -450,6 +535,22 @@ const round = (n: number): number => Math.round(n * 100) / 100;
       @if (label()) {
         <div class="strct-wiring__caption">{{ label() }}</div>
       }
+
+      <ng-template #headBody let-node>
+        @if (node.icon) {
+          <strct-icon class="strct-wiring__nodeicon" [name]="node.icon" [size]="14" />
+        }
+        <span class="strct-wiring__nodelabel" [title]="node.label">{{ node.label }}</span>
+        @if (node.collapsed) {
+          <span class="strct-wiring__dot" aria-hidden="true"></span>
+          <span class="strct-wiring__sr">{{ nodeSummary(node) }}</span>
+        } @else if (node.sublabel) {
+          <span class="strct-wiring__nodesub" [title]="node.sublabel">{{ node.sublabel }}</span>
+        }
+        @if (node.detail) {
+          <span class="strct-wiring__sr strct-wiring__detailsr">{{ detailText(node.detail) }}</span>
+        }
+      </ng-template>
 
       <ng-template #portBody let-p let-node="node">
         <span class="strct-wiring__dot" aria-hidden="true"></span>
@@ -525,6 +626,42 @@ const round = (n: number): number => Math.round(n * 100) / 100;
         padding: var(--space-2) var(--space-3);
         border-block-end: 1px solid var(--b1);
       }
+      button.strct-wiring__nodehead {
+        width: 100%;
+        border-width: 0 0 1px;
+        border-style: solid;
+        border-color: var(--b1);
+        background: transparent;
+        font: inherit;
+        color: inherit;
+        text-align: start;
+        cursor: pointer;
+      }
+      button.strct-wiring__nodehead:hover {
+        background-image: linear-gradient(var(--bg-h), var(--bg-h));
+      }
+      button.strct-wiring__nodehead:focus-visible {
+        outline: 2px solid var(--acc);
+        outline-offset: -2px;
+      }
+      /* FR-95-01: a device drawn as its head. 22px a card and 4px between two
+         of them, so 32 hosts are a column of 828px; the pitch stays above the
+         24px a pointer target needs. */
+      .strct-wiring__node--compact + .strct-wiring__node--compact {
+        margin-block-start: calc(var(--space-1) - var(--space-3));
+      }
+      .strct-wiring__node--compact .strct-wiring__nodehead {
+        position: relative;
+        flex-wrap: nowrap;
+        align-items: center;
+        padding: 2px var(--space-3);
+        border-block-end: 0;
+      }
+      .strct-wiring__node--compact .strct-wiring__nodelabel {
+        flex: 1 1 auto;
+        font-size: var(--text-sm);
+        line-height: 16px;
+      }
       .strct-wiring__nodeicon {
         color: var(--t2);
         align-self: center;
@@ -584,15 +721,19 @@ const round = (n: number): number => Math.round(n * 100) / 100;
         flex: none;
         background: var(--t4);
       }
+      .strct-wiring__nodehead--accent .strct-wiring__dot,
       .strct-wiring__port--accent .strct-wiring__dot {
         background: var(--acc);
       }
+      .strct-wiring__nodehead--success .strct-wiring__dot,
       .strct-wiring__port--success .strct-wiring__dot {
         background: var(--success);
       }
+      .strct-wiring__nodehead--warning .strct-wiring__dot,
       .strct-wiring__port--warning .strct-wiring__dot {
         background: var(--warning);
       }
+      .strct-wiring__nodehead--critical .strct-wiring__dot,
       .strct-wiring__port--critical .strct-wiring__dot {
         background: var(--critical);
       }
@@ -631,12 +772,14 @@ const round = (n: number): number => Math.round(n * 100) / 100;
          card rather than replacing it, and the rail sits on the edge the
          cable itself uses — so the two rails and the curve between them read
          as one gesture instead of three marks. */
+      .strct-wiring__nodehead--on,
       .strct-wiring__port--on {
         background-image: linear-gradient(
           var(--strct-wiring-on-bg, var(--acc-m)),
           var(--strct-wiring-on-bg, var(--acc-m))
         );
       }
+      .strct-wiring__nodehead--on::after,
       .strct-wiring__port--on::after {
         content: '';
         position: absolute;
@@ -644,9 +787,11 @@ const round = (n: number): number => Math.round(n * 100) / 100;
         width: 3px;
         background: var(--strct-wiring-on, var(--acc));
       }
+      .strct-wiring__nodehead--on-start::after,
       .strct-wiring__port--on-start::after {
         inset-inline-start: 0;
       }
+      .strct-wiring__nodehead--on-end::after,
       .strct-wiring__port--on-end::after {
         inset-inline-end: 0;
       }
@@ -686,6 +831,11 @@ const round = (n: number): number => Math.round(n * 100) / 100;
       }
       .strct-wiring__link--dashed {
         stroke-dasharray: 5 4;
+      }
+      /* FR-95-03: there, in its tone, and not what is being read. */
+      .strct-wiring__link--muted:not(.strct-wiring__link--on) {
+        stroke-width: 1;
+        opacity: 0.35;
       }
       .strct-wiring__link--on {
         stroke-width: calc(var(--data-stroke-sm) + 1);
@@ -868,6 +1018,12 @@ const round = (n: number): number => Math.round(n * 100) / 100;
         .strct-wiring__port {
           flex-wrap: wrap;
         }
+        .strct-wiring__node--compact .strct-wiring__nodehead {
+          flex-wrap: wrap;
+        }
+        .strct-wiring__node--compact .strct-wiring__nodelabel {
+          flex-basis: 0;
+        }
         .strct-wiring__sr {
           position: static;
           flex: 1 0 100%;
@@ -938,6 +1094,14 @@ export class StrctWiring {
   readonly linkActivate = output<StrctWiringLink>();
   /** The port a click, or Enter / Space, acted on — with the links it carries. */
   readonly portActivate = output<StrctWiringPortEvent>();
+  /**
+   * The device whose head a click, or Enter / Space, acted on (FR-95-04). The
+   * map opens nothing itself: set `collapsed` on the nodes you pass.
+   *
+   * Needs `navigable`, and at least one device that sets `collapsed`. A map
+   * that never mentions it keeps plain heads and the arrow keys it had.
+   */
+  readonly nodeActivate = output<StrctWiringNode>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -1001,25 +1165,95 @@ export class StrctWiring {
       }));
   });
 
-  /** The links both of whose ports exist, painted problems-last. */
-  private readonly drawable = computed(() => {
+  /**
+   * The lines the map draws, in the order the links came: one per cable, or
+   * one per pair of ends when a collapsed device is one of them (FR-95-02).
+   * A link naming a port that is not here is left out, and so is one inside a
+   * single collapsed device, which would run from a head to itself.
+   */
+  private readonly drawn = computed<DrawnLink[]>(() => {
     const ports = this.portIndex();
+    const out = new Map<string, DrawnLink>();
+    for (const l of this.links()) {
+      const a = ports.get(l.from);
+      const b = ports.get(l.to);
+      if (!a || !b) continue;
+      const from: End = { key: this.stopOf(l.from), node: a.node.id };
+      const to: End = { key: this.stopOf(l.to), node: b.node.id };
+      const folds = !!a.node.collapsed || !!b.node.collapsed;
+      if (folds && from.key === to.key) continue;
+      // The dots of a collapsed device's ports are not drawn, so a port that
+      // is in trouble tells it on the line that leaves the device.
+      let status = l.status ?? 'neutral';
+      for (const end of [a, b]) {
+        const tone = end.port.status;
+        if (end.node.collapsed && (tone === 'warning' || tone === 'critical'))
+          status = worse(status, tone);
+      }
+      const pair = folds ? [from.key, to.key].sort().join('\u0001') : '';
+      const line = folds ? out.get(pair) : undefined;
+      if (line) {
+        line.links.push(l);
+        line.status = worse(line.status, status);
+        line.dashed &&= l.style === 'dashed';
+        line.muted &&= !!l.muted;
+        // One cable's words on a line that is several cables would be said of
+        // all of them, so they are kept only when all of them say it.
+        if (line.label !== (l.label ?? '')) line.label = '';
+      } else {
+        out.set(folds ? pair : `link ${out.size}`, {
+          id: l.id,
+          links: [l],
+          from,
+          to,
+          status,
+          dashed: l.style === 'dashed',
+          muted: !!l.muted,
+          label: l.label ?? '',
+        });
+      }
+    }
+    return [...out.values()];
+  });
+
+  /** The drawn lines in paint order, problems last. */
+  private readonly drawable = computed(() => {
     const sel = this.selected();
-    return this.links()
-      .filter((l) => ports.has(l.from) && ports.has(l.to))
-      .map((l, i) => ({ l, i }))
+    const on = (d: DrawnLink) => (d.links.some((l) => l.id === sel) ? 1 : 0);
+    return this.drawn()
+      .map((d, i) => ({ d, i }))
       .sort((a, b) => {
-        // The selected cable is painted over every other one; below it,
-        // severity decides, so a problem is never hidden under agreement.
-        const sa = a.l.id === sel ? 1 : 0;
-        const sb = b.l.id === sel ? 1 : 0;
-        if (sa !== sb) return sa - sb;
-        const wa = WEIGHT[a.l.status ?? 'neutral'];
-        const wb = WEIGHT[b.l.status ?? 'neutral'];
+        // The selected cable is painted over every other one; below it, a
+        // muted cable goes under the ones being read, and then severity
+        // decides, so a problem is never hidden under agreement.
+        if (on(a.d) !== on(b.d)) return on(a.d) - on(b.d);
+        if (a.d.muted !== b.d.muted) return a.d.muted ? -1 : 1;
+        const wa = WEIGHT[a.d.status];
+        const wb = WEIGHT[b.d.status];
         return wa !== wb ? wa - wb : a.i - b.i;
       })
-      .map((e) => e.l);
+      .map((e) => e.d);
   });
+
+  /** Whether a drawn line stands for the selected link. */
+  protected isDrawnOn(ids: string[]): boolean {
+    const id = this.selected();
+    return id !== null && ids.includes(id);
+  }
+
+  /** A port's own id, or its device's head when the device is collapsed. */
+  private stopOf(portId: string): string {
+    const node = this.portIndex().get(portId)?.node;
+    return node?.collapsed ? headKey(node.id) : portId;
+  }
+
+  /** The tone of a collapsed device: its own, or the worst of its ports'. */
+  protected nodeTone(node: StrctWiringNode): StrctStatus {
+    return (
+      node.status ??
+      (node.ports ?? []).reduce<StrctStatus>((t, p) => worse(t, p.status ?? 'neutral'), 'neutral')
+    );
+  }
 
   /** The links a port is an end of. */
   private linksOf(portId: string): StrctWiringLink[] {
@@ -1069,6 +1303,16 @@ export class StrctWiring {
 
   protected sideOf(portId: string): 'start' | 'end' | null {
     return this.activeSides().get(portId) ?? null;
+  }
+
+  /** The edge a collapsed device's head wears the selection on, if it does. */
+  protected headSide(node: StrctWiringNode): 'start' | 'end' | null {
+    if (!node.collapsed) return null;
+    for (const p of node.ports ?? []) {
+      const side = this.sideOf(p.id);
+      if (side) return side;
+    }
+    return null;
   }
 
   /** The tone of the selected link, so its two ports wear the same one. */
@@ -1125,12 +1369,13 @@ export class StrctWiring {
       const g = strips.get(id);
       return g ? g.r - g.l - 2 * TAG_PAD : 0;
     };
-    return this.links()
-      .filter((l) => !!l.label && room(l.id) >= MIN_TAG)
+    return this.drawn()
+      .filter((l) => !!l.label && !l.muted && room(l.id) >= MIN_TAG)
       .map((l) => ({
         id: l.id,
-        label: l.label as string,
-        status: l.status ?? 'neutral',
+        ids: l.links.map((k) => k.id),
+        label: l.label,
+        status: l.status,
         max: Math.round(room(l.id)),
         x: at.get(l.id)?.x ?? 0,
         y: at.get(l.id)?.y ?? 0,
@@ -1183,6 +1428,16 @@ export class StrctWiring {
       });
     }
 
+    // A collapsed device is one anchor: every cable of it lands on its head.
+    for (const el of map.querySelectorAll<HTMLElement>('.strct-wiring__node--compact')) {
+      const r = el.getBoundingClientRect();
+      anchors.set(headKey(el.getAttribute('data-wiring-node') ?? ''), {
+        left: r.left - base.left,
+        right: r.right - base.left,
+        y: r.top + r.height / 2 - base.top,
+      });
+    }
+
     // The clear strips: the devices occupy bands of x, and what is left
     // between them is where a label can live without covering anything. A
     // strip is defined by x alone, so a label narrower than its strip cannot
@@ -1208,14 +1463,13 @@ export class StrctWiring {
     // leaving "the inline end" of a card leaves its left edge under RTL.
     const flow = getComputedStyle(map).direction === 'rtl' ? -1 : 1;
     const columnOf = this.columnOf();
-    const ports = this.portIndex();
     const paths: LinkPath[] = [];
     for (const link of this.drawable()) {
-      const a = anchors.get(link.from);
-      const b = anchors.get(link.to);
+      const a = anchors.get(link.from.key);
+      const b = anchors.get(link.to.key);
       if (!a || !b) continue;
-      const ca = columnOf.get(ports.get(link.from)?.node.id ?? '') ?? 0;
-      const cb = columnOf.get(ports.get(link.to)?.node.id ?? '') ?? 0;
+      const ca = columnOf.get(link.from.node) ?? 0;
+      const cb = columnOf.get(link.to.node) ?? 0;
       let x1: number;
       let x2: number;
       let k1: number;
@@ -1250,9 +1504,11 @@ export class StrctWiring {
       };
       paths.push({
         id: link.id,
+        ids: link.links.map((l) => l.id),
         d: `M ${curve.x1} ${curve.y1} C ${curve.cx1} ${curve.cy1}, ${curve.cx2} ${curve.cy2}, ${curve.x2} ${curve.y2}`,
-        status: link.status ?? 'neutral',
-        dashed: link.style === 'dashed',
+        status: link.status,
+        dashed: link.dashed,
+        muted: link.muted,
         curve,
         gap: widestGap(gaps, curve),
       });
@@ -1290,12 +1546,12 @@ export class StrctWiring {
       return;
     }
 
-    const order = this.links()
-      .filter((l) => l.label && curves.has(l.id))
+    const order = this.drawn()
+      .filter((l) => l.label && !l.muted && curves.has(l.id))
       .map((l, i) => ({ l, i }))
       .sort((a, b) => {
-        const wa = WEIGHT[a.l.status ?? 'neutral'];
-        const wb = WEIGHT[b.l.status ?? 'neutral'];
+        const wa = WEIGHT[a.l.status];
+        const wb = WEIGHT[b.l.status];
         return wa !== wb ? wb - wa : a.i - b.i;
       });
 
@@ -1346,25 +1602,63 @@ export class StrctWiring {
 
   // ── Selection and keyboard ─────────────────────────────────────
 
-  /** The port the single tab stop is on. */
+  /** Where the single tab stop is: a port's id, or a device head's key. */
   protected readonly cursor = signal<string | null>(null);
 
-  protected isCursor(portId: string): boolean {
-    const at = this.cursor();
-    if (at) return at === portId;
-    return this.firstPortId() === portId;
-  }
-
-  private readonly firstPortId = computed(
-    () => this.columnsView()[0]?.nodes[0]?.ports?.[0]?.id ?? null,
+  /**
+   * Whether a device head is something to activate. It is once the app says
+   * which devices are collapsed; a map that never does keeps the heads it had
+   * as plain text and the arrow keys on its ports.
+   */
+  protected readonly headsAreStops = computed(
+    () => this.navigable() && this.nodes().some((n) => n.collapsed !== undefined),
   );
 
+  /** The stop that is really on the page: a port whose device has since been
+   *  collapsed hands the tab stop to its head, and a gone one to the first. */
+  private readonly tabStop = computed(() => {
+    const first = this.columnStops(this.columnsView()[0]?.index ?? 0)[0] ?? null;
+    const at = this.cursor();
+    if (at === null) return first;
+    if (this.portIndex().has(at)) return this.stopOf(at);
+    return this.headsAreStops() && this.nodes().some((n) => headKey(n.id) === at) ? at : first;
+  });
+
+  protected isCursor(portId: string): boolean {
+    return this.tabStop() === portId;
+  }
+
+  protected isHeadCursor(nodeId: string): boolean {
+    return this.tabStop() === headKey(nodeId);
+  }
+
+  /** A click on a line. On one that is several cables it is the worst of
+   *  them, the one the line takes its tone from. */
   protected pickLink(id: string): void {
     if (!this.navigable()) return;
-    const link = this.links().find((l) => l.id === id);
-    if (!link) return;
-    this.selected.set(id);
+    const line = this.drawn().find((d) => d.id === id);
+    if (!line) return;
+    const link = line.links.reduce((a, b) =>
+      WEIGHT[b.status ?? 'neutral'] > WEIGHT[a.status ?? 'neutral'] ? b : a,
+    );
+    this.selected.set(link.id);
     this.linkActivate.emit(link);
+  }
+
+  protected activateNode(node: StrctWiringNode): void {
+    if (!this.headsAreStops()) return;
+    this.cursor.set(headKey(node.id));
+    this.nodeActivate.emit(node);
+  }
+
+  protected onHeadKeydown(event: KeyboardEvent, node: StrctWiringNode): void {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      // Held down it would open and close the device as fast as keys repeat.
+      if (!event.repeat) this.activateNode(node);
+      return;
+    }
+    this.move(event, headKey(node.id));
   }
 
   protected activatePort(node: StrctWiringNode, port: StrctWiringPort): void {
@@ -1391,32 +1685,41 @@ export class StrctWiring {
       this.activatePort(node, port);
       return;
     }
+    this.move(event, port.id);
+  }
+
+  private move(event: KeyboardEvent, from: string): void {
     const keys = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
     if (!keys.includes(event.key)) return;
     event.preventDefault();
-    const next = this.neighbour(port.id, event.key);
-    if (next) this.focusPort(next);
+    const next = this.neighbour(from, event.key);
+    if (next) this.focusStop(next);
   }
 
-  /** Every port of a column, in the order the columns stack them. */
-  private columnPorts(index: number): string[] {
+  /** Every stop of a column, in the order the columns stack them. */
+  private columnStops(index: number): string[] {
     const col = this.columnsView().find((c) => c.index === index);
-    return (col?.nodes ?? []).flatMap((n) => (n.ports ?? []).map((p) => p.id));
+    const heads = this.headsAreStops();
+    return (col?.nodes ?? []).flatMap((n) => [
+      ...(heads ? [headKey(n.id)] : []),
+      ...(n.collapsed ? [] : (n.ports ?? []).map((p) => p.id)),
+    ]);
   }
 
   /**
    * Where a key leads. → and ← follow the cable to the port at its far end,
    * which is the question a wiring map is read to answer; with no cable that
-   * way they fall through to the next column. ↑ / ↓ walk the column.
+   * way they fall through to the next column. ↑ / ↓ walk the column. From a
+   * device's head they follow the first of its cables that goes that way.
    */
-  private neighbour(portId: string, key: string): string | null {
+  private neighbour(stop: string, key: string): string | null {
     const ports = this.portIndex();
-    const here = ports.get(portId);
-    if (!here) return null;
+    const node = ports.get(stop)?.node ?? this.nodes().find((n) => headKey(n.id) === stop);
+    if (!node) return null;
     const columnOf = this.columnOf();
-    const col = columnOf.get(here.node.id) ?? 0;
-    const inColumn = this.columnPorts(col);
-    const at = inColumn.indexOf(portId);
+    const col = columnOf.get(node.id) ?? 0;
+    const inColumn = this.columnStops(col);
+    const at = inColumn.indexOf(stop);
     const columns = this.columnsView().map((c) => c.index);
     const colAt = columns.indexOf(col);
 
@@ -1431,22 +1734,31 @@ export class StrctWiring {
         return inColumn[inColumn.length - 1] ?? null;
       default: {
         const forward = key === 'ArrowRight';
-        for (const l of this.linksOf(portId)) {
-          const far = l.from === portId ? l.to : l.from;
-          const farCol = columnOf.get(ports.get(far)?.node.id ?? '') ?? col;
-          if (forward ? farCol > col : farCol < col) return far;
+        const from = ports.has(stop) ? [stop] : (node.ports ?? []).map((p) => p.id);
+        for (const id of from) {
+          for (const l of this.linksOf(id)) {
+            const far = l.from === id ? l.to : l.from;
+            const farCol = columnOf.get(ports.get(far)?.node.id ?? '') ?? col;
+            if (forward ? farCol > col : farCol < col) return this.stopOf(far);
+          }
         }
         const next = columns[colAt + (forward ? 1 : -1)];
-        return next === undefined ? null : (this.columnPorts(next)[0] ?? null);
+        return next === undefined ? null : (this.columnStops(next)[0] ?? null);
       }
     }
   }
 
-  private focusPort(id: string): void {
-    this.cursor.set(id);
+  private focusStop(stop: string): void {
+    this.cursor.set(stop);
     const el = [
-      ...this.host.nativeElement.querySelectorAll<HTMLElement>('[data-wiring-port]'),
-    ].find((n) => n.getAttribute('data-wiring-port') === id);
+      ...this.host.nativeElement.querySelectorAll<HTMLElement>(
+        '[data-wiring-port], [data-wiring-head]',
+      ),
+    ].find(
+      (n) =>
+        (n.getAttribute('data-wiring-port') ??
+          headKey(n.getAttribute('data-wiring-head') ?? '')) === stop,
+    );
     el?.focus();
   }
 
@@ -1516,6 +1828,13 @@ export class StrctWiring {
     if (!this.detailOf('port', id)) return;
     this.clearTimers();
     this.openDetail('port', id, event.currentTarget as HTMLElement | null);
+  }
+
+  protected onHeadFocus(id: string, event: FocusEvent): void {
+    this.cursor.set(headKey(id));
+    if (!this.detailOf('node', id)) return;
+    this.clearTimers();
+    this.openDetail('node', id, event.currentTarget as HTMLElement | null);
   }
 
   protected holdDetail(): void {
@@ -1659,6 +1978,39 @@ export class StrctWiring {
       });
     if (!out.length) return port.unlinked ?? this.unlinkedText();
     return `→ ${out.join('; ')}`;
+  }
+
+  /**
+   * What a collapsed device tells assistive tech in place of the ports it does
+   * not draw: how it is, and one entry per device its cables reach.
+   */
+  protected nodeSummary(node: StrctWiringNode): string {
+    const ports = this.portIndex();
+    const reach = new Map<string, { label: string; n: number; tone: StrctStatus }>();
+    for (const p of node.ports ?? []) {
+      for (const l of this.linksOf(p.id)) {
+        const far = ports.get(l.from === p.id ? l.to : l.from)?.node;
+        if (!far || far.id === node.id) continue;
+        const at = reach.get(far.id) ?? { label: far.label, n: 0, tone: 'neutral' };
+        at.n++;
+        at.tone = worse(at.tone, l.status ?? 'neutral');
+        reach.set(far.id, at);
+      }
+    }
+    const tone = this.nodeTone(node);
+    const count = node.ports?.length ?? 0;
+    const head = [
+      node.sublabel,
+      tone === 'neutral' ? '' : tone,
+      `${count} port${count === 1 ? '' : 's'}`,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    const ends = [...reach.values()].map(
+      (r) =>
+        `${r.label}, ${r.n} link${r.n === 1 ? '' : 's'}${r.tone === 'neutral' ? '' : `, ${r.tone}`}`,
+    );
+    return `${head} ${ends.length ? `→ ${ends.join('; ')}` : `— ${this.unlinkedText()}`}`;
   }
 
   /** A one-line summary of the whole map. */

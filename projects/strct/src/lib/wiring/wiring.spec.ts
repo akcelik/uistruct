@@ -468,3 +468,236 @@ describe('StrctWiring — the card behind a port', () => {
     expect(vm.selected()).toBe('l1');
   });
 });
+
+/**
+ * FR-95. Many devices: a closed one is its head, its cables fold into one line
+ * per device it reaches, and the ones nobody asked about are drawn faint. The
+ * pixels are `scripts/wiring-compact.mjs`; jsdom lays nothing out, so every
+ * element here is handed the same box, which is enough for the lines to exist.
+ */
+describe('StrctWiring — devices drawn as their head (FR-95)', () => {
+  const HOSTS: StrctWiringNode[] = [
+    {
+      id: 'h1',
+      label: 'HV-01',
+      sublabel: 'SETswitch',
+      column: 0,
+      collapsed: true,
+      ports: [
+        { id: 'h1p1', label: 'Port 1', status: 'success' },
+        { id: 'h1p2', label: 'Port 2', status: 'critical' },
+      ],
+    },
+    {
+      id: 'h2',
+      label: 'HV-02',
+      column: 0,
+      collapsed: true,
+      ports: [
+        { id: 'h2p1', label: 'Port 1' },
+        { id: 'h2p2', label: 'Port 2' },
+      ],
+    },
+    {
+      id: 'sw',
+      label: 'tor-a',
+      column: 1,
+      collapsed: true,
+      ports: [
+        { id: 's1', label: 'Eth1/1' },
+        { id: 's2', label: 'Eth1/2' },
+        { id: 's3', label: 'Eth1/3' },
+        { id: 's4', label: 'Eth1/4' },
+      ],
+    },
+  ];
+  const CABLES: StrctWiringLink[] = [
+    { id: 'c1', from: 'h1p1', to: 's1', status: 'success', label: 'up' },
+    { id: 'c2', from: 'h1p2', to: 's2' },
+    { id: 'c3', from: 'h2p1', to: 's3', status: 'success' },
+    { id: 'c4', from: 'h2p2', to: 's4', status: 'warning', label: '6 flaps' },
+  ];
+
+  @Component({
+    imports: [StrctWiring],
+    template: `
+      <strct-wiring
+        [nodes]="nodes()"
+        [links]="links()"
+        navigable
+        [(selected)]="selected"
+        (nodeActivate)="activated.push($event.id)"
+        (linkActivate)="link = $event.id"
+      />
+    `,
+  })
+  class ManyHost {
+    readonly nodes = signal(HOSTS);
+    readonly links = signal(CABLES);
+    readonly selected = signal<string | null>(null);
+    activated: string[] = [];
+    link = '';
+  }
+
+  async function many(patch: (vm: ManyHost) => void = () => undefined) {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 400, 20),
+    );
+    const fixture = TestBed.createComponent(ManyHost);
+    patch(fixture.componentInstance);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.append(host);
+    return {
+      fixture,
+      host,
+      vm: fixture.componentInstance,
+      head: (id: string) => host.querySelector<HTMLElement>(`[data-wiring-head="${id}"]`)!,
+      lines: () =>
+        [...host.querySelectorAll('.strct-wiring__link')].map(
+          (l) =>
+            /link--(neutral|success|accent|warning|critical)/.exec(l.getAttribute('class')!)![1],
+        ),
+    };
+  }
+  const open = (...ids: string[]) => HOSTS.map((n) => ({ ...n, collapsed: !ids.includes(n.id) }));
+  const press = (el: HTMLElement, key: string) =>
+    el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('draws no port of a collapsed device, and the worst of their tones on its head', async () => {
+    const { host, head } = await many((vm) =>
+      vm.nodes.set([...HOSTS.slice(0, 2), { ...HOSTS[2], status: 'accent' }]),
+    );
+    expect(host.querySelectorAll('[data-wiring-port]').length).toBe(0);
+    expect(head('h1').classList).toContain('strct-wiring__nodehead--critical');
+    expect(head('h2').classList).toContain('strct-wiring__nodehead--neutral');
+    // Its own status wins over the ports'.
+    expect(head('sw').classList).toContain('strct-wiring__nodehead--accent');
+    expect(head('h1').querySelector('.strct-wiring__dot')).not.toBeNull();
+  });
+
+  it('folds the cables of a pair of closed devices into one line, in the worst tone', async () => {
+    // Four cables, two hosts, one switch. The critical one is told by a port
+    // of the closed host, not by the link: its dot is not there to say it.
+    expect((await many()).lines()).toEqual(['warning', 'critical']);
+  });
+
+  it('keeps one line per cable between open ports, and per port of an open device', async () => {
+    expect((await many((vm) => vm.nodes.set(open('h1', 'sw')))).lines().length).toBe(4);
+    expect((await many((vm) => vm.nodes.set(open('h1')))).lines().length).toBe(3);
+  });
+
+  it('draws a folded line faint only when every cable in it is muted', async () => {
+    const { host, fixture, vm } = await many();
+    vm.links.set(CABLES.map((l) => ({ ...l, muted: true })));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.strct-wiring__link--muted').length).toBe(2);
+    // One cable at full strength keeps its whole line at full strength.
+    vm.links.set(CABLES.map((l) => ({ ...l, muted: l.id !== 'c1' })));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.strct-wiring__link--muted').length).toBe(1);
+  });
+
+  it('paints a muted line under the ones being read, whatever its tone', async () => {
+    const { lines } = await many((vm) =>
+      vm.links.set(CABLES.map((l) => ({ ...l, muted: l.id === 'c1' || l.id === 'c2' }))),
+    );
+    expect(lines()).toEqual(['critical', 'warning']);
+  });
+
+  it('a click on a folded line selects the worst cable in it', async () => {
+    const { host, vm } = await many();
+    host.querySelectorAll('.strct-wiring__hit')[0].dispatchEvent(new MouseEvent('click'));
+    expect(vm.selected()).toBe('c4');
+    expect(vm.link).toBe('c4');
+  });
+
+  it('marks the head a selected cable lands on when its port is not drawn', async () => {
+    const { head } = await many((vm) => vm.selected.set('c1'));
+    expect(head('h1').classList).toContain('strct-wiring__nodehead--on-end');
+    expect(head('sw').classList).toContain('strct-wiring__nodehead--on-start');
+    expect(head('h2').classList).not.toContain('strct-wiring__nodehead--on');
+  });
+
+  it('reports a device on click, Enter and Space, open or closed, and not while a key repeats', async () => {
+    const { head, vm } = await many((m) => m.nodes.set(open('h2')));
+    head('h1').click();
+    press(head('h2'), 'Enter');
+    press(head('sw'), ' ');
+    head('sw').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true }));
+    expect(vm.activated).toEqual(['h1', 'h2', 'sw']);
+  });
+
+  it('keeps focus on the device that was opened', async () => {
+    const { head, vm, fixture } = await many();
+    const before = head('h1');
+    before.focus();
+    press(before, 'Enter');
+    vm.nodes.set(open('h1'));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(before);
+    expect(head('h1')).toBe(before);
+    expect(before.getAttribute('aria-expanded')).toBe('true');
+    expect(before.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('is one stop in its column, and → lands on the head of a closed device', async () => {
+    const { host, head } = await many((vm) => vm.nodes.set(open('h1')));
+    const at = () =>
+      document.activeElement?.getAttribute('data-wiring-head') ??
+      document.activeElement?.getAttribute('data-wiring-port');
+    const go = (key: string) => {
+      press(document.activeElement as HTMLElement, key);
+      return at();
+    };
+    expect(host.querySelectorAll('[tabindex="0"]').length).toBe(1);
+    head('h1').focus();
+    expect(['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowLeft'].map(go)).toEqual([
+      'h1p1',
+      'h1p2',
+      'h2',
+      'sw',
+      'h1p1',
+    ]);
+  });
+
+  it('hands the tab stop to the head when the device under the cursor closes', async () => {
+    const { host, head, vm, fixture } = await many((m) => m.nodes.set(open('h1')));
+    port(host, 'h1p2').focus();
+    vm.nodes.set(HOSTS);
+    fixture.detectChanges();
+    expect(host.querySelectorAll('[tabindex="0"]').length).toBe(1);
+    expect(head('h1').getAttribute('tabindex')).toBe('0');
+  });
+
+  it('says in words what its closed ports would have', async () => {
+    const { head } = await many();
+    expect(head('h1').textContent).toContain(
+      'SETswitch, critical, 2 ports → tor-a, 2 links, success',
+    );
+    expect(head('sw').textContent).toContain(
+      '4 ports → HV-01, 2 links, success; HV-02, 2 links, warning',
+    );
+  });
+
+  it('a map that never says collapsed keeps plain heads and the keys it had', async () => {
+    const { host, vm } = await many((m) =>
+      m.nodes.set(HOSTS.map((n) => ({ ...n, collapsed: undefined }))),
+    );
+    expect(host.querySelector('[data-wiring-head]')).toBeNull();
+    expect(host.querySelector('button.strct-wiring__nodehead')).toBeNull();
+    host.querySelector<HTMLElement>('.strct-wiring__nodehead')!.click();
+    expect(vm.activated).toEqual([]);
+    port(host, 'h1p2').focus();
+    press(port(host, 'h1p2'), 'ArrowDown');
+    expect(document.activeElement?.getAttribute('data-wiring-port')).toBe('h2p1');
+  });
+});
