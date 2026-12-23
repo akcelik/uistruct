@@ -180,6 +180,21 @@ try {
     await sleep(200);
   }
   const pageMs = Date.now() - t0;
+  // The first window is drawn at an assumed row height and corrected a frame
+  // later, once there are rows to measure: 12ms here, 491ms with the CPU
+  // slowed 20 times. A read inside that frame failed about one run in four on
+  // one core. So this waits for the track to hold still, not for it to be
+  // right: one that stays wrong is read as wrong, and fails below.
+  let track = -1;
+  for (let i = 0, still = 0; i < 100 && still < 10; i++) {
+    const now = await evaluate(
+      send,
+      `document.querySelector('.strct-dg-host--virtual .strct-dg__scroll').scrollHeight`,
+    );
+    still = now === track ? still + 1 : 0;
+    track = now;
+    await sleep(100);
+  }
 
   const result = await evaluate(
     send,
