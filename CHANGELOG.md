@@ -40,10 +40,14 @@ A map that uses none of these draws exactly as it did.
 - **A map whose devices arrive after it is first drawn follows its container.**
   It watched the size of the rows that were there at first, so an app that loads
   its devices later kept cables where the ports had been before a resize.
+- **A port the page has to scroll to shows its detail card.** Focus scrolled the
+  port into view and the scroll closed the card before it was drawn, so the
+  keyboard reached the port and its card never appeared. A scroll now closes the
+  card only when it moves the port.
 
 ### Measured
 
-- `scripts/wiring-panel.mjs` (46 checks) reads both demos in Chrome: where each
+- `scripts/wiring-panel.mjs` (47 checks) reads both demos in Chrome: where each
   cable starts and ends, eight hosts in 1200px, 54 sockets in two blocks, the
   lines and marks off the luminance of a screenshot, real keys on every stop,
   and the names in the accessibility tree.

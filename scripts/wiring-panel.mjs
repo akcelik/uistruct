@@ -141,7 +141,7 @@ function connect(url) {
 }
 
 async function evaluate(send, expression) {
-  const r = await send('Runtime.evaluate', { expression, returnByValue: true });
+  const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
   if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
   return r.result.value;
 }
@@ -645,8 +645,55 @@ await width(F, FITS);
 await settle(F);
 
 // ── The card behind a port ───────────────────────────────────────
+/** Whether the card is up once things are quiet: opened, and not closed again. */
+const cardStays = () =>
+  evaluate(
+    send,
+    `new Promise((done) => {
+      const t0 = performance.now();
+      let up = 0;
+      const look = () => {
+        const placed = document.querySelector('#${F} .strct-wiring__card--placed');
+        up = placed ? up || performance.now() : 0;
+        if (up && performance.now() - up > 250) done(true);
+        else if (performance.now() - t0 > 2000) done(false);
+        else requestAnimationFrame(look);
+      };
+      look();
+    })`,
+  );
+// Focus brings a port that is off screen into view, and the scroll event for
+// that comes after the card has opened. It used to close it.
+const kept = [];
+for (let i = 0; i < 3; i++) {
+  await evaluate(
+    send,
+    `(() => {
+      document.activeElement.blur();
+      for (let e = document.querySelector('#${F}'); e; e = e.parentElement) e.scrollTop = 0;
+    })()`,
+  );
+  await sleep(200);
+  const moved = await evaluate(
+    send,
+    `(() => {
+      const p = document.querySelector('#${F} [data-wiring-port="h2n1p1"]');
+      const y = p.getBoundingClientRect().top;
+      p.focus();
+      return Math.abs(p.getBoundingClientRect().top - y);
+    })()`,
+  );
+  kept.push([moved > 50, await cardStays()]);
+}
+check(
+  'a port the page had to scroll to shows its card',
+  kept.every(([moved, up]) => moved && up),
+  `${kept.filter(([, up]) => up).length} of ${kept.length}, ${kept.filter(([m]) => m).length} scrolled`,
+);
+await evaluate(send, `document.activeElement.blur()`);
+await width(F, FITS);
 await focus(F, '[data-wiring-port="h2n1p1"]');
-await sleep(200);
+await cardStays();
 const covered = await evaluate(
   send,
   `(() => {

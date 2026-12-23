@@ -404,6 +404,28 @@ describe('StrctWiring — the card behind a port', () => {
     expect(card(host)).toBeNull();
   });
 
+  it('a scroll closes it only when it moves the port', async () => {
+    vi.useRealTimers();
+    const { host, fixture } = open();
+    const at = { left: 100, top: 200 };
+    const p1 = port(host, 'p1');
+    p1.getBoundingClientRect = () => new DOMRect(at.left, at.top, 80, 20);
+    // Focus scrolls a port into view, and the event for that comes a frame
+    // later: before the card is measured, or after.
+    p1.dispatchEvent(new FocusEvent('focus'));
+    window.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(card(host)).toBeTruthy();
+    window.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    expect(card(host)).toBeTruthy();
+    at.top = 150;
+    window.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    expect(card(host)).toBeNull();
+  });
+
   it('the pointer can travel into the card without it closing', () => {
     const { host, fixture } = open();
     port(host, 'p1').dispatchEvent(new Event('pointerenter'));

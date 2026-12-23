@@ -2840,6 +2840,8 @@ export class StrctWiring {
   /** Placed, and therefore drawable: it is measured before it is shown. */
   protected readonly detailPlaced = signal(false);
   private detailAnchor: HTMLElement | null = null;
+  /** Where the anchor was when the card was placed by it; null until then. */
+  private placedBy: { x: number; y: number } | null = null;
   private openTimer: ReturnType<typeof setTimeout> | null = null;
   private closeTimer: ReturnType<typeof setTimeout> | null = null;
   private inCard = false;
@@ -2925,6 +2927,7 @@ export class StrctWiring {
     this.clearTimers();
     this.inCard = false;
     this.detailAnchor = null;
+    this.placedBy = null;
     this.detailPlaced.set(false);
     this.detailAt.set(null);
     this.unlisten();
@@ -2932,6 +2935,7 @@ export class StrctWiring {
 
   private openDetail(kind: 'port' | 'node', id: string, anchor: HTMLElement | null): void {
     this.detailAnchor = anchor;
+    this.placedBy = null;
     this.detailPlaced.set(false);
     this.detailAt.set({ kind, id });
     this.listen();
@@ -2947,6 +2951,7 @@ export class StrctWiring {
     const card = this.host.nativeElement.querySelector<HTMLElement>('.strct-wiring__card');
     if (!anchor || !card) return;
     const a = anchor.getBoundingClientRect();
+    this.placedBy = { x: a.left, y: a.top };
     const c = card.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -3015,7 +3020,19 @@ export class StrctWiring {
   private readonly onKey = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') this.closeDetail();
   };
-  private readonly onMoved = (): void => this.closeDetail();
+  private readonly onResize = (): void => this.closeDetail();
+  /**
+   * Focus scrolls a port that is off screen into view, and the event for that
+   * comes a frame later, when the card is open or about to be. So a scroll
+   * closes the card only when it took the port away from it; a card that is
+   * not placed yet will be placed where the port is by then.
+   */
+  private readonly onScroll = (): void => {
+    const was = this.placedBy;
+    if (!was || !this.detailAnchor) return;
+    const now = this.detailAnchor.getBoundingClientRect();
+    if (Math.abs(now.left - was.x) > 1 || Math.abs(now.top - was.y) > 1) this.closeDetail();
+  };
 
   private listen(): void {
     if (this.listening || typeof document === 'undefined') return;
@@ -3023,16 +3040,16 @@ export class StrctWiring {
     // On the document, because Escape has to dismiss a card the pointer
     // opened while focus is somewhere else entirely.
     document.addEventListener('keydown', this.onKey, true);
-    window.addEventListener('scroll', this.onMoved, { capture: true, passive: true });
-    window.addEventListener('resize', this.onMoved);
+    window.addEventListener('scroll', this.onScroll, { capture: true, passive: true });
+    window.addEventListener('resize', this.onResize);
   }
 
   private unlisten(): void {
     if (!this.listening || typeof document === 'undefined') return;
     this.listening = false;
     document.removeEventListener('keydown', this.onKey, true);
-    window.removeEventListener('scroll', this.onMoved, true);
-    window.removeEventListener('resize', this.onMoved);
+    window.removeEventListener('scroll', this.onScroll, true);
+    window.removeEventListener('resize', this.onResize);
   }
 
   private clearOpenTimer(): void {
