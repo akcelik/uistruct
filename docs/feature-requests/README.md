@@ -11,6 +11,16 @@ _Nothing open._
 
 ### Closed on 2026-12-23, and moved to [`archive/`](archive/)
 
+- [**`archive/wiring-patch-panel-layout.md`**](archive/wiring-patch-panel-layout.md)
+  — FR-96-01…06, filed 2026-12-23 by HyperStruct against 8.8.0: the wiring map as a patch panel.
+  Built for **8.9.0** as asked, against artboards 2 to 4. Things to know when adopting it. Binding
+  `picked`, even to `null`, is what makes a device head something to press. A port that no slot
+  names is drawn after the slots, so a wrong faceplate hides no cable. `line` is not read out: put
+  the state in the port's `markLabel` too. `tone="none"` draws cables in the text colour, while
+  `status: 'neutral'` alone keeps the quieter grey it had. The sublabel sits inside the device's
+  card, where artboard 4 draws it under the card. A faceplate's sockets are about 10px wide, so
+  the port at the other end of the cable is the comfortable one to click.
+
 - [**`archive/wiring-compact-devices.md`**](archive/wiring-compact-devices.md)
   — FR-95-01…04, filed 2026-12-22 by HyperStruct against 7.31.0: a wiring map of 32 hosts drew 128
   cables at full strength. Shipped in **8.7.0** as asked: `collapsed` and `status` on a device,

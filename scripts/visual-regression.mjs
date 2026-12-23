@@ -388,6 +388,23 @@ const ROUTES = [
     undefined,
     '#wiring-compact strct-wiring',
   ],
+  // FR-96: the patch panel HyperStruct's operators approved, plain and with
+  // one of everything that goes wrong. `wiring-panel.mjs` measures it; this is
+  // the picture it was approved as.
+  [
+    'wiring-panel',
+    '/components/wiring',
+    '#wiring-panel strct-wiring',
+    undefined,
+    '#wiring-panel strct-wiring',
+  ],
+  [
+    'wiring-faceplate',
+    '/components/wiring',
+    '#wiring-faceplate strct-wiring',
+    undefined,
+    '#wiring-faceplate strct-wiring',
+  ],
   ['fabric', '/scenarios/fabric'],
   ['alert-severity', '/components/alert', '#examples', undefined, '.doc__examples'],
   ['card-severity', '/components/card', '#examples', undefined, '.doc__examples'],

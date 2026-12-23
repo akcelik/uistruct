@@ -172,6 +172,12 @@ jobs:
       # Geometry, paint and real keys, so none of it can be asked of jsdom.
       - name: Assert a wiring map of 32 hosts can be read
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/wiring-compact.mjs
+      # FR-96: the same map drawn as a patch panel. Cables that leave and arrive
+      # straight up and down, 8 hosts in 1200px, a faceplate of 54 sockets, four
+      # lines and five marks told apart with the colour taken out of the pixels,
+      # a picked device that redraws nothing, and real keys on every stop.
+      - name: Assert a patch panel lands every cable and says its state in shapes
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/wiring-panel.mjs
       # FR-71-01: a wiring map's cable lands on its port's centre line, leaves
       # and arrives level, carries its label inside the clear run it crosses,
       # and recedes for the one being read without taking any text out of

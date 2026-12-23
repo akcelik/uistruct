@@ -5,6 +5,55 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.9.0] - 2026-12-23
+
+A wiring map drawn as a patch panel: hosts in a row above, switches as
+faceplates below, one curved cable from each host port down to its switch port
+(FR-96).
+
+### Added
+
+- **`orientation="vertical"` on `strct-wiring`.** The devices of a column stand
+  side by side in a row, with their ports along the edge that faces the run, and
+  a cable leaves and arrives straight up and down. ← and → walk a row, ↑ and ↓
+  follow the cable (FR-96-01).
+- **`group` on a `StrctWiringPort`** draws the ports that share it in one
+  labelled box, in either orientation (FR-96-02).
+- **`faceplate` on a `StrctWiringNode`** draws every socket the device has,
+  filled where it has a port and empty elsewhere, in blocks. Their labels are
+  drawn where they fit and the rest show on hover and on focus. A port that no
+  slot names is drawn after them, so a wrong list hides no cable (FR-96-03).
+- **`line` on a `StrctWiringLink`**, `solid`, `dashed`, `dotted` or
+  `thin-dashed`, and **`tone="none"`** on the component, which draws everything
+  in the text colour (FR-96-04). `style` keeps working.
+- **`mark` and `markLabel` on a `StrctWiringPort`**: a !, a ?, a clock or a ring
+  beside the port, or the port drawn hollow. The label is hover text and is read
+  out with the port (FR-96-05).
+- **`[(picked)]`**, a device id. Its cables are drawn strong and the others
+  recede. Binding it, to `null` or to an id, makes the device heads of a
+  `navigable` map something to press (FR-96-06).
+
+A map that uses none of these draws exactly as it did.
+
+### Fixed
+
+- **A map whose devices arrive after it is first drawn follows its container.**
+  It watched the size of the rows that were there at first, so an app that loads
+  its devices later kept cables where the ports had been before a resize.
+- **A port the page has to scroll to shows its detail card.** Focus scrolled the
+  port into view and the scroll closed the card before it was drawn, so the
+  keyboard reached the port and its card never appeared. A scroll now closes the
+  card only when it moves the port.
+
+### Measured
+
+- `scripts/wiring-panel.mjs` (47 checks) reads both demos in Chrome: where each
+  cable starts and ends, eight hosts in 1200px, 54 sockets in two blocks, the
+  lines and marks off the luminance of a screenshot, real keys on every stop,
+  and the names in the accessibility tree.
+- The four horizontal maps of the docs, at three widths in two themes, are the
+  same 24 images as in 8.8.0, byte for byte.
+
 ## [8.8.0] - 2026-12-23
 
 A section menu that scrolls inside its own box. The host is an inline element

@@ -5692,6 +5692,24 @@ export const DOCS: DocCategory[] = [
         id: 'wiring',
         measured: [
           {
+            gate: 'wiring-panel',
+            claim: 'Eight hosts over two switches fit 1200px with every name and number whole',
+            value: 'no scroll, no two devices or labels overlapping, 11px and up',
+            since: '8.9.0',
+          },
+          {
+            gate: 'wiring-panel',
+            claim: 'Four lines and five marks are told apart without colour',
+            value: 'read off the luminance of the pixels, each pair compared',
+            since: '8.9.0',
+          },
+          {
+            gate: 'wiring-panel',
+            claim: 'Picking a device redraws nothing',
+            value: '0 changes to the map, 16 cables strong and 15 at 0.1',
+            since: '8.9.0',
+          },
+          {
             gate: 'wiring-compact',
             claim: '32 closed hosts fit a 900px map without a head overlapping another',
             value: '857px, one head every 26px, 64 lines for 128 cables',
@@ -5732,6 +5750,9 @@ export const DOCS: DocCategory[] = [
           'StrctWiringPortEvent',
           'StrctWiringDetail',
           'StrctWiringDetailRow',
+          'StrctWiringSlot',
+          'StrctWiringLine',
+          'StrctWiringMark',
         ],
         summary: 'Port-level link map — the cable, not the box.',
         lead: 'A port-level wiring map: columns of devices, each device\u2019s ports in order, and one curve per cable drawn **between the two ports** rather than between the two boxes. It answers the question a fabric review starts from \u2014 node port \u2192 switch port as LLDP heard them, initiator \u2192 target, patch panel A \u2192 B, vNIC \u2192 pNIC \u2014 and the second question too, which is whether the two ends agree: a link carries a tone and a label that sits on the line itself. The cable leaves the device\u2019s edge at the port\u2019s own centre line and arrives at the other port\u2019s, horizontally at both ends. Dependency-free; the geometry is measured from the rendered rows, never guessed.',
@@ -5768,6 +5789,51 @@ export const DOCS: DocCategory[] = [
             default: 'false',
             description:
               'Draws the cable faint: thinner, at low opacity, still in its tone, without its label and under the ones being read. For every cable that does not touch the device being asked about. What its ports say to a screen reader does not change.',
+          },
+          {
+            name: 'orientation',
+            type: "'horizontal' | 'vertical'",
+            default: "'horizontal'",
+            description:
+              'Which way the cables run. `vertical` draws a patch panel: the devices of column 0 stand side by side in the top row and those of column 1 in the row under it, with their ports along the edge that faces the run, and a cable leaves and arrives straight up and down. \u2190 and \u2192 then walk a row, and \u2191 and \u2193 follow the cable. The run is 330px, or `--strct-wiring-gap`. More ports than the width holds scroll sideways, and below 560px the map is the same list a horizontal one becomes.',
+          },
+          {
+            name: 'tone',
+            type: "'status' | 'none'",
+            default: "'status'",
+            description:
+              '`none` draws every cable, port and label in the text colour whatever its `status` is, for a map whose lines and marks say the state. The status is still read out.',
+          },
+          {
+            name: 'picked',
+            type: 'string | null',
+            description:
+              'The picked device\u2019s id, two-way: the cables that touch it are drawn strong, the others recede, and its frame is drawn strong. Binding it, to `null` or to an id, makes every device head in a `navigable` map something to activate; activating one picks it and activating it again clears it. With `isolate` off the device is marked and nothing recedes. Nothing is measured or drawn again.',
+          },
+          {
+            name: 'nodes[].ports[].group',
+            type: 'string',
+            description:
+              'The part of the device a port is on, "NIC1". The ports that share a group are drawn in one labelled box, in their own order, where the first of them stands.',
+          },
+          {
+            name: 'nodes[].ports[].mark / markLabel',
+            type: "'alert' | 'unknown' | 'clock' | 'ring' | 'hollow' / string",
+            description:
+              'A state said by a shape: !, ?, a clock or a ring beside the port, or the port drawn as an outline (`unknown` draws that too). `markLabel` is what it means: its hover text, and read out with the port.',
+          },
+          {
+            name: 'nodes[].faceplate',
+            type: '{ slots: StrctWiringSlot[] }',
+            description:
+              'Every socket the device has, in order: `{ id?; label?; gapBefore? }`. One whose `id` is a port of the device is filled and takes its cables; the others are drawn empty and are no stops for the keyboard. `gapBefore` starts a new block. Labels are drawn where they fit, every n-th or a block\u2019s two ends, and the rest show on hover and on focus. A port that no slot names is drawn after them. Leave it out for a model you do not know: only the ports are drawn.',
+          },
+          {
+            name: 'links[].line',
+            type: "'solid' | 'dashed' | 'dotted' | 'thin-dashed'",
+            default: "'solid'",
+            description:
+              'How the cable is drawn when its line says its state. Wins over `style`, which keeps working. It is not read out, so put the same state in the port\u2019s `markLabel` or the link\u2019s `label`.',
           },
           {
             name: 'nodes[].column',
@@ -5838,7 +5904,7 @@ export const DOCS: DocCategory[] = [
             name: 'nodeActivate',
             type: 'StrctWiringNode',
             description:
-              'The device whose head a click or Enter / Space acted on, open or closed. The map opens nothing itself: set `collapsed` on the nodes you pass, and focus stays on the head. Needs `navigable`, and at least one device that sets `collapsed`.',
+              'The device whose head a click or Enter / Space acted on, open or closed. The map opens nothing itself: set `collapsed` on the nodes you pass, and focus stays on the head. Needs `navigable`, and either a device that sets `collapsed` or a bound `picked`.',
           },
         ],
         do: [
@@ -5846,6 +5912,7 @@ export const DOCS: DocCategory[] = [
           'Put the disagreement on the line \u2014 "PFC 3 \u2260 4" belongs on the cable it is true of, not in a key.',
           'Let a selection isolate: the map is read one cable at a time.',
           'With more devices than fit, close all but the one being asked about and the ones it reaches, and mute every other cable.',
+          'Use `orientation="vertical"` for hosts over switches, up to about eight a page, and `picked` for \u201cwhat hangs on this switch\u201d.',
         ],
         dont: [
           'Do not use it for a topology whose endpoints are whole devices \u2014 that is `strct-flow`\u2019s fan-out.',
@@ -5855,6 +5922,8 @@ export const DOCS: DocCategory[] = [
           'The cables are geometry, so the SVG is aria-hidden and each port carries the sentence it was drawing instead \u2014 "\u2192 tor-b Eth1/14, critical \u2014 PFC 3 \u2260 4", or "not wired".',
           'Clicking the line is a second way to reach a selection the port buttons already carry, so the paths take a pointer but never a tab stop; everything the pointer can do, the keyboard can.',
           'A closed device says what its ports would have: its tone, how many ports it has, and one entry per device its cables reach. Its head carries aria-expanded.',
+          'In a vertical map a port\u2019s label is a bare number, so its name says the rest: device, group, label, mark, and where its cable lands.',
+          'The sockets of a 48-port faceplate are narrower than the 24px WCAG 2.5.8 asks of a target; the port at the other end of each cable selects the same cable and is not.',
           'Below 560px the columns stack, the cables go away \u2014 a curve between stacked columns says nothing \u2014 and each port\u2019s "\u2192 where it lands" becomes visible text.',
         ],
       },
