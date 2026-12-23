@@ -118,7 +118,10 @@ await renderApplication(
           parent.changeDetectorRef.detectChanges();
           elementInjector = parent.injector;
         } catch (e) {
-          results.set(c.name, clean([...captured, `its parent ${parentName} threw: ${e?.message ?? e}`]));
+          results.set(
+            c.name,
+            clean([...captured, `its parent ${parentName} threw: ${e?.message ?? e}`]),
+          );
           continue;
         }
       }

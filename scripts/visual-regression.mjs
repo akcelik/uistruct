@@ -10,30 +10,19 @@
  * more than MAX_DIFF_RATIO of its pixels differ (anti-aliasing tolerance via
  * pixelmatch's threshold); diffs land in visual-artifacts/.
  */
-import { createServer } from 'node:http';
-import {
-  existsSync,
-  statSync,
-  createReadStream,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-  mkdtempSync,
-  rmSync,
-} from 'node:fs';
-import { join, extname, resolve, sep } from 'node:path';
-import { tmpdir } from 'node:os';
-import { spawn, execSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import pixelmatch from 'pixelmatch';
+import { startGate, connect, sleep } from './lib/browser.mjs';
 
-const ROOT = resolve('dist/showcase/browser');
 const BASE_DIR = 'tests/visual/baseline';
 const OUT_DIR = 'visual-artifacts';
-const PORT = 4698;
-const CDP = 9398;
 const WIDTH = 1280;
 const HEIGHT = 900;
+const { PORT, server, closeChrome, cdpTarget } = await startGate({
+  flags: ['--force-device-scale-factor=1', `--window-size=${WIDTH},${HEIGHT}`, '--hide-scrollbars'],
+});
 /** Fail when more than this fraction of pixels differ. */
 const MAX_DIFF_RATIO = 0.005;
 /**
@@ -440,6 +429,17 @@ const SCHEMES = [
   ['sage-light', 'sage', 'light', true],
 ];
 
+/**
+ * `VR_SHARD=2/3` shoots every third case, starting at the second. Three of
+ * them side by side cover the suite in a third of the time on a desk; CI runs
+ * it whole.
+ */
+const [SHARD, SHARDS] = (process.env.VR_SHARD ?? '1/1').split('/').map(Number);
+if (!(SHARDS >= 1 && SHARD >= 1 && SHARD <= SHARDS)) {
+  console.error(`✗ VR_SHARD is "${process.env.VR_SHARD}" — write it as 2/3.`);
+  process.exit(1);
+}
+
 const unknownWide = [...WIDE].filter((n) => !ROUTES.some(([name]) => name === n));
 if (unknownWide.length) {
   console.error(
@@ -449,100 +449,8 @@ if (unknownWide.length) {
   process.exit(1);
 }
 
-const MIME = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
-  '.json': 'application/json',
-};
-
-if (!existsSync(ROOT)) {
-  console.error(`Missing ${ROOT} — run: npx ng build showcase`);
-  process.exit(1);
-}
 mkdirSync(BASE_DIR, { recursive: true });
 mkdirSync(OUT_DIR, { recursive: true });
-
-const server = createServer((req, res) => {
-  // The request path is attacker-shaped: decode it safely and refuse anything
-  // that resolves outside ROOT (`/../../etc/passwd`, `%2e%2e%2f…`).
-  let rel;
-  try {
-    rel = decodeURIComponent(req.url.split('?')[0]);
-  } catch {
-    res.statusCode = 400;
-    return res.end();
-  }
-  let p = resolve(ROOT, `.${rel}`);
-  if (p !== ROOT && !p.startsWith(ROOT + sep)) {
-    res.statusCode = 403;
-    return res.end();
-  }
-  if (!existsSync(p) || statSync(p).isDirectory()) p = join(ROOT, 'index.html');
-  res.setHeader('Content-Type', MIME[extname(p)] ?? 'application/octet-stream');
-  createReadStream(p).pipe(res);
-}).listen(PORT, '127.0.0.1'); // loopback only — never expose the build on the LAN
-
-const chromeBin =
-  process.env.CHROME_BIN ??
-  ['google-chrome', 'google-chrome-stable', 'chromium-browser', 'chromium'].find((b) => {
-    try {
-      execSync(`command -v ${b}`, { stdio: 'ignore' });
-      return true;
-    } catch {
-      return false;
-    }
-  });
-if (!chromeBin) {
-  console.error('No Chrome/Chromium binary found (set CHROME_BIN).');
-  process.exit(1);
-}
-// Chrome writes its profile into a scoped_dir under the user config directory
-// and clears it only when it exits by itself. These scripts kill it, so every
-// run used to leak a ~185MB profile. Hand it a directory we own, and wait for
-// the process to be gone before removing it: a SIGTERMed Chrome keeps flushing
-// for a moment and re-creates whatever is deleted underneath it.
-const profileDir = mkdtempSync(join(tmpdir(), 'strct-gate-'));
-const dropProfile = () => {
-  try {
-    rmSync(profileDir, { recursive: true, force: true });
-  } catch {
-    /* best effort — a stray temp directory must not fail a gate */
-  }
-};
-async function closeChrome() {
-  const gone = new Promise((r) => chrome.once('exit', r));
-  chrome.kill('SIGTERM');
-  await Promise.race([gone, sleep(5000)]);
-  dropProfile();
-}
-// A throw on the way to closeChrome must not leave the profile behind either.
-// SIGKILL skips the flush, so nothing is left running to re-create it.
-process.on('exit', () => {
-  chrome.kill('SIGKILL');
-  dropProfile();
-});
-
-const chrome = spawn(
-  chromeBin,
-  [
-    '--headless=new',
-    `--user-data-dir=${profileDir}`,
-    `--remote-debugging-port=${CDP}`,
-    '--no-sandbox',
-    '--disable-gpu',
-    '--force-device-scale-factor=1',
-    '--hide-scrollbars',
-    `--window-size=${WIDTH},${HEIGHT}`,
-    'about:blank',
-  ],
-  { stdio: 'ignore' },
-);
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Wait for Chrome's DevTools endpoint. The budget is 30s, not the 10s this
@@ -558,44 +466,6 @@ function meanDrift(a, b) {
     total += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
   }
   return total / ((a.length / 4) * 3);
-}
-
-async function cdpTarget() {
-  const deadline = Date.now() + 30_000;
-  for (let i = 0; Date.now() < deadline; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json();
-      const page = list.find((t) => t.type === 'page');
-      if (page) return page;
-    } catch {
-      /* retry until Chrome is up */
-    }
-    await sleep(200);
-  }
-  throw new Error(
-    `CDP endpoint unavailable: Chrome did not answer on port ${CDP} within 30s. ` +
-      `This is a launch failure, not a visual difference — check the browser binary (${chromeBin}).`,
-  );
-}
-
-function connect(url) {
-  const ws = new WebSocket(url);
-  let id = 0;
-  const pending = new Map();
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.id && pending.has(m.id)) {
-      pending.get(m.id)(m);
-      pending.delete(m.id);
-    }
-  };
-  const send = (method, params = {}) =>
-    new Promise((resolve, reject) => {
-      const i = ++id;
-      pending.set(i, (m) => (m.error ? reject(new Error(m.error.message)) : resolve(m.result)));
-      ws.send(JSON.stringify({ id: i, method, params }));
-    });
-  return new Promise((resolve) => (ws.onopen = () => resolve({ send })));
 }
 
 try {
@@ -628,7 +498,8 @@ try {
       `,
     });
     pinned = added?.identifier ?? null;
-    for (const [routeName, route, anchor, prepare, selector] of ROUTES) {
+    for (const [index, [routeName, route, anchor, prepare, selector]] of ROUTES.entries()) {
+      if (index % SHARDS !== SHARD - 1) continue;
       if (wideOnly && !WIDE.has(routeName)) continue;
       const name = `${routeName}--${schemeName}`;
       await send('Page.navigate', { url: `http://127.0.0.1:${PORT}${route}` });

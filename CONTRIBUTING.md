@@ -34,6 +34,30 @@ the change — the diff then documents the visual change in review.
 
 `npm start` serves the showcase at `http://localhost:4200`.
 
+### Writing a gate
+
+A browser gate takes its server, its Chrome and its questions from
+`scripts/lib/browser.mjs`, and `scripts/gate-coverage.mjs` fails one that
+brings its own. Ports are picked by the system, so any number of gates run side
+by side.
+
+- `evaluate(send, expression)` waits for a promise. Do not write another.
+- After a click, a key or a resize, read the page with `settled` or `until`,
+  not after a `sleep`: a fixed wait is a bet on the machine, and CI is slower.
+  `settled` hands back a reading once it has stopped changing and no transition
+  is still playing; `until` waits for the page to say yes.
+- A check about time itself (a card that waits 300ms before it opens) keeps its
+  `sleep`. That is a claim, not a bet.
+- Aim a click with `clickBox`, which waits until the element has stopped
+  moving and is what the click would land on.
+- `GATE_ROOT=<dir>` points every gate at another build. Run a new gate against
+  the previous release and see it fail before trusting it to pass.
+- `GATE_CPU_SLOWDOWN=4` slows the page's CPU four times, and gives every
+  deadline four times as long. A gate that passes at 1 and fails at 4 has a
+  `sleep` that needs to be a condition.
+- `VR_SHARD=1/3`, `2/3`, `3/3` in three terminals shoot the visual suite in a
+  third of the time.
+
 ## House conventions
 
 Every component follows the same rules — new code should too:
@@ -66,6 +90,8 @@ Every component follows the same rules — new code should too:
 
 ## Release process (maintainer)
 
-Version bump in `projects/strct/package.json` + CHANGELOG → PR to `main`
+Version bump in `projects/strct/package.json`, `package.json` and the two
+`version` fields at the top of `package-lock.json` (`scripts/check-docs.mjs`
+holds the four together) + CHANGELOG → PR to `main`
 (merges auto-deploy the showcase) → a `v*` GitHub release triggers the npm
 publish workflow (with provenance).

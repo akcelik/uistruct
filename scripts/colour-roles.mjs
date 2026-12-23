@@ -97,7 +97,7 @@ const hueGap = (p, q) => {
 const src = readFileSync(TOKENS, 'utf8');
 const blocks = new Map();
 const re = /\[data-palette='(\w+)'\]\[data-theme='(\w+)'\]\s*\{([\s\S]*?)\n\}/g;
-for (let m; (m = re.exec(src)); ) {
+for (let m; (m = re.exec(src));) {
   const vars = {};
   for (const line of m[3].split('\n')) {
     const v = /^\s*(--[\w-]+):\s*([^;]+);/.exec(line);

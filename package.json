@@ -7,7 +7,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test strct --watch=false && ng test showcase --watch=false",
-    "lint": "ng lint strct && ng lint showcase",
+    "lint": "ng lint strct && ng lint showcase && eslint scripts",
     "lint:fix": "ng lint strct --fix && ng lint showcase --fix",
     "bundle:analyze": "ng build showcase --configuration production --stats-json && npx source-map-explorer dist/showcase/browser/**/*.js",
     "prepare": "husky"
@@ -52,6 +52,6 @@
     "vitest": "^4.0.8"
   },
   "overrides": {
-    "vite@8.3.0": "8.3.5"
+    "vite@8.3.0": "8.3.8"
   }
 }

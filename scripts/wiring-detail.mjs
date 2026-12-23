@@ -19,141 +19,17 @@
  *
  *   node scripts/wiring-detail.mjs
  */
-import { createServer } from 'node:http';
-import { createReadStream, existsSync, statSync, mkdtempSync, rmSync } from 'node:fs';
-import { join, extname, resolve, sep } from 'node:path';
-import { tmpdir } from 'node:os';
-import { spawn, execSync } from 'node:child_process';
+import { startGate, connect, evaluate, settled, sleep, until } from './lib/browser.mjs';
 
-const ROOT = resolve('dist/showcase/browser');
-const PORT = 4718;
-const CDP = 9418;
+const { PORT, server, chrome, closeChrome, dropProfile, cdpTarget } = await startGate({
+  flags: ['--hide-scrollbars', '--window-size=1600,1400'],
+});
 /** FR-81-01: the rest the pointer must make before the card appears. */
 const DELAY = 300;
 /** Where the card may not go: this far inside the viewport, and no closer. */
 const EDGE = 8;
 /** WCAG 1.4.3 for text. */
 const AA = 4.5;
-
-const MIME = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
-  '.ico': 'image/x-icon',
-  '.png': 'image/png',
-};
-const server = createServer((req, res) => {
-  let rel;
-  try {
-    rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  } catch {
-    res.writeHead(400).end();
-    return;
-  }
-  let p = resolve(join(ROOT, rel));
-  if (p !== ROOT && !p.startsWith(ROOT + sep)) {
-    res.writeHead(403).end();
-    return;
-  }
-  if (!existsSync(p) || statSync(p).isDirectory()) p = join(ROOT, 'index.html');
-  res.setHeader('Content-Type', MIME[extname(p)] ?? 'application/octet-stream');
-  createReadStream(p).pipe(res);
-}).listen(PORT, '127.0.0.1'); // loopback only
-
-const chromeBin =
-  process.env.CHROME_BIN ??
-  ['google-chrome', 'google-chrome-stable', 'chromium-browser', 'chromium'].find((b) => {
-    try {
-      execSync(`command -v ${b}`, { stdio: 'ignore' });
-      return true;
-    } catch {
-      return false;
-    }
-  });
-if (!chromeBin) {
-  console.error('No Chrome/Chromium binary found (set CHROME_BIN).');
-  process.exit(1);
-}
-// Chrome clears its own scoped profile only when it exits by itself, and this
-// script kills it. Hand it a directory we own and wait for it to be gone.
-const profileDir = mkdtempSync(join(tmpdir(), 'strct-gate-'));
-const dropProfile = () => {
-  try {
-    rmSync(profileDir, { recursive: true, force: true });
-  } catch {
-    /* best effort — a stray temp directory must not fail a gate */
-  }
-};
-async function closeChrome() {
-  const gone = new Promise((r) => chrome.once('exit', r));
-  chrome.kill('SIGTERM');
-  await Promise.race([gone, sleep(5000)]);
-  dropProfile();
-}
-process.on('exit', () => {
-  chrome.kill('SIGKILL');
-  dropProfile();
-});
-
-const chrome = spawn(
-  chromeBin,
-  [
-    '--headless=new',
-    `--user-data-dir=${profileDir}`,
-    `--remote-debugging-port=${CDP}`,
-    '--no-sandbox',
-    '--disable-gpu',
-    '--hide-scrollbars',
-    '--window-size=1600,1400',
-    'about:blank',
-  ],
-  { stdio: 'ignore' },
-);
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function cdpTarget() {
-  for (let i = 0; i < 120; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json();
-      const page = list.find((t) => t.type === 'page');
-      if (page) return page;
-    } catch {
-      /* retry until Chrome is up */
-    }
-    await sleep(250);
-  }
-  throw new Error('Chrome never exposed a page target.');
-}
-
-function connect(url) {
-  const ws = new WebSocket(url);
-  const pending = new Map();
-  let i = 0;
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (pending.has(m.id)) {
-      pending.get(m.id)(m);
-      pending.delete(m.id);
-    }
-  };
-  const send = (method, params = {}) =>
-    new Promise((res, rej) => {
-      const id = ++i;
-      pending.set(id, (m) => (m.error ? rej(new Error(m.error.message)) : res(m.result)));
-      ws.send(JSON.stringify({ id, method, params }));
-    });
-  return new Promise((res) => (ws.onopen = () => res({ send })));
-}
-
-async function evaluate(send, expression) {
-  const r = await send('Runtime.evaluate', { expression, returnByValue: true });
-  if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
-  return r.result.value;
-}
 
 /** The card as it stands right now, and where everything is. */
 const STATE = `(() => {
@@ -246,7 +122,8 @@ const contrast = (a, b) => {
   const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 };
-const inside = (p, box) => p.x >= box.left && p.x <= box.right && p.y >= box.top && p.y <= box.bottom;
+const inside = (p, box) =>
+  p.x >= box.left && p.x <= box.right && p.y >= box.top && p.y <= box.bottom;
 let up = false;
 
 try {
@@ -259,18 +136,28 @@ try {
   up = true;
 
   const mouseTo = async (x, y) =>
-    send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.round(x), y: Math.round(y), button: 'none' });
+    send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: Math.round(x),
+      y: Math.round(y),
+      button: 'none',
+    });
   const press = async (key, code, windowsVirtualKeyCode) => {
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode });
   };
   const read = () => evaluate(send, STATE);
+  /** The map once nothing about it has changed for twice the rest a card waits
+   *  for: whatever a pointer was going to open, or close, has by then. A fixed
+   *  450ms after the pointer arrived was 150ms of margin, and a slow run spent
+   *  it: the card was read before it had been drawn. */
+  const rested = () => settled(send, STATE, { quiet: 2 * DELAY });
   const over = async (port) => {
     await mouseTo(port.box.left + port.box.w / 2, port.box.top + port.box.h / 2);
   };
   const away = async () => {
     await mouseTo(5, 5);
-    await sleep(400);
+    return rested();
   };
 
   const open = async (width = 1600) => {
@@ -281,17 +168,14 @@ try {
       mobile: false,
     });
     await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/components/wiring` });
-    for (let i = 0; i < 120; i++) {
-      if (await evaluate(send, `!!document.querySelector('[data-wd="map"] [data-wiring-port]')`))
-        break;
-      await sleep(200);
-    }
+    await until(send, `!!document.querySelector('[data-wd="map"] [data-wiring-port]')`, {
+      timeout: 30000,
+    });
     await evaluate(
       send,
       `document.querySelector('#wiring-detail')?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -20)`,
     );
-    await sleep(700);
-    return read();
+    return rested();
   };
 
   let s = await open();
@@ -310,12 +194,11 @@ try {
   await over(p1);
   await sleep(150);
   const early = await read();
-  await sleep(300);
-  const late = await read();
+  const late = await rested();
   check(
     'a card waits for the pointer to rest',
     early.cards === 0 && late.cards === 1 && late.card.placed && late.card.visibility === 'visible',
-    `nothing at 150ms, one card at 450ms (asked ~${DELAY}ms), drawn only once it had been placed`,
+    `nothing at 150ms, one card once the pointer had rested (asked ~${DELAY}ms), drawn only once it had been placed`,
   );
   check(
     'it says what the port says it says',
@@ -380,11 +263,9 @@ try {
   const a11 = s.ports.find((p) => p.label === 'Eth1/11');
   const vmgmt = s.ports.find((p) => p.label === 'vEthernet (Management)');
   await over(vmgmt);
-  await sleep(450);
-  const first = await read();
+  const first = await rested();
   await over(a11);
-  await sleep(450);
-  const one = await read();
+  const one = await rested();
   check(
     'one card at a time',
     first.cards === 1 &&
@@ -397,12 +278,10 @@ try {
   // ── Where it lands: inside the viewport, off its own cable ────────────
   const places = [];
   for (const label of ['vEthernet (Management)', 'SLOT 3 Port 1', 'Eth1/11']) {
-    await away();
-    const now = await read();
+    const now = await away();
     const port = now.ports.find((p) => p.label === label);
     await over(port);
-    await sleep(500);
-    const open1 = await read();
+    const open1 = await rested();
     if (!open1.card) {
       places.push({ label, ok: false, why: 'no card' });
       continue;
@@ -427,9 +306,8 @@ try {
   check(
     'the card stays inside the viewport',
     places.every((p) => p.ok) && outside.length === 0,
-    places
-      .map((p) => `${p.label}: ${p.box?.left}–${p.box?.right}px of ${1600}`)
-      .join('; ') + ` — none closer than ${EDGE}px to an edge`,
+    places.map((p) => `${p.label}: ${p.box?.left}–${p.box?.right}px of ${1600}`).join('; ') +
+      ` — none closer than ${EDGE}px to an edge`,
   );
   // The first column's cables all leave to the right, so its card goes left.
   const firstCol = places.find((p) => p.label === 'vEthernet (Management)');
@@ -446,11 +324,9 @@ try {
   // A port cabled both ways has no side its cables do not leave by. The card
   // takes the side with more room, which is a run — so this measures what it
   // actually does rather than claiming a clearance it cannot have.
-  await away();
-  const mid = (await read()).ports.find((p) => p.label === 'SLOT 3 Port 1');
+  const mid = (await away()).ports.find((p) => p.label === 'SLOT 3 Port 1');
   await over(mid);
-  await sleep(500);
-  const midOpen = await read();
+  const midOpen = await rested();
   const midCable = await evaluate(send, CABLE(mid.id));
   const midBox = midOpen.card.box;
   const crossing = (midCable?.pts ?? []).filter((q) => inside(q, midBox)).length;
@@ -490,8 +366,7 @@ try {
   for (const type of ['mousePressed', 'mouseReleased']) {
     await send('Input.dispatchMouseEvent', { type, x: cx, y: cy, button: 'left', clickCount: 1 });
   }
-  await sleep(300);
-  const clicked = await read();
+  const clicked = await rested();
   check(
     'a click still means what it meant',
     clicked.echo.includes('Eth1/11') && clicked.selected > 0,
@@ -528,12 +403,10 @@ try {
         `document.documentElement.setAttribute('data-palette', '${palette}');` +
           `document.documentElement.setAttribute('data-theme', '${theme}')`,
       );
-      await away();
-      const now = await read();
+      const now = await away();
       const port = now.ports.find((p) => p.label === 'SLOT 3 Port 1');
       await over(port);
-      await sleep(450);
-      const shown = await read();
+      const shown = await rested();
       if (!shown.card) continue;
       const bg = parse(shown.card.bg);
       sweep.push({
@@ -543,7 +416,9 @@ try {
       });
     }
   }
-  const worst = [...sweep].sort((a, b) => Math.min(a.value, a.label) - Math.min(b.value, b.label))[0];
+  const worst = [...sweep].sort(
+    (a, b) => Math.min(a.value, a.label) - Math.min(b.value, b.label),
+  )[0];
   check(
     "the card's own text reads on the card",
     sweep.length === 6 && sweep.every((x) => x.value >= AA && x.label >= AA),

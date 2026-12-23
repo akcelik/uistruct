@@ -125,6 +125,18 @@ if (rootPkg.version !== libPkg.version)
   problems.push(
     `package.json is ${rootPkg.version}; projects/strct/package.json ships ${libPkg.version}`,
   );
+// And a third time, in the lockfile, which states the root's version in two
+// places and which nothing rewrites on a release: it said 8.1.0 through eight
+// releases, until 8.9.0.
+const lock = JSON.parse(readFileSync(resolve('package-lock.json'), 'utf8'));
+for (const [where, version] of [
+  ['version', lock.version],
+  ['packages[""].version', lock.packages?.['']?.version],
+])
+  if (version !== libPkg.version)
+    problems.push(
+      `package-lock.json ${where} is ${version}; projects/strct/package.json ships ${libPkg.version}`,
+    );
 
 if (problems.length) {
   console.error(`✗ ${problems.length} docs problem(s):`);
@@ -132,5 +144,5 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${ALL_COMPONENTS.length} docs pages, unique ids, every import name exported (${api.size} public names), ${routes} a11y routes as published, root and library both ${libPkg.version}.`,
+  `✓ ${ALL_COMPONENTS.length} docs pages, unique ids, every import name exported (${api.size} public names), ${routes} a11y routes as published, root, lockfile and library all ${libPkg.version}.`,
 );

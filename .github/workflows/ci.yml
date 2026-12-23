@@ -19,18 +19,21 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - id: deps
+        run: npm ci
       - run: npm run lint
       # The docs pages' import lines are copied verbatim into consumers' code,
       # so a name the package no longer exports is a compile error for them.
       # 6.0.1 found `StrctContextMenu` still listed after 6.0 removed it.
       - name: Assert the docs describe the library that ships
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-docs.mjs
       # A component stylesheet may not invent a size. FR-67 counted 190 literal
       # font-sizes against 75 token references — the scale existed and nothing
       # consulted it. The gate holds what 6.5.0 converted and lets the list of
       # sizes the scale cannot yet express only shrink.
       - name: Assert every size comes from the scale
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/token-scale.mjs
       # The accent may not look like a verdict. For three releases each palette
       # picked its own, and two of them landed on a status colour: sage's
@@ -38,6 +41,7 @@ jobs:
       # a primary button and "this is fine" were one colour. The gate holds
       # ΔE 0.12 in all six schemes, plus the contrast the token file promises.
       - name: Assert the accent is no verdict
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/colour-roles.mjs
       # Every string the library renders was already an `@Input()`, so a screen
       # could restate it — but none of it could be stated once, app-wide. 8.1
@@ -45,6 +49,7 @@ jobs:
       # someone writes will be `input('English')` unless this fails: measured
       # 327 problems on 8.0.0, none here.
       - name: Assert every label an app can state once
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/labels.mjs
       # A gate that runs nowhere is not a gate, and a measured claim citing
       # one is not measured. 7.26.0 shipped `alert-stack` and 7.27.0
@@ -52,6 +57,7 @@ jobs:
       # public component pages, wired into nothing. check-docs already refuses
       # a citation to a gate that does not exist; existing is not running.
       - name: Assert every gate runs and every citation goes somewhere
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/gate-coverage.mjs
       # docs/api-review.md froze the API at 1.0 and ended with "Conventions
       # (codified, enforced going forward)". Nothing enforced them: the
@@ -61,6 +67,7 @@ jobs:
       # doc comment and nothing else — which is the cheapest moment to start
       # checking rather than the moment after a drift.
       - name: Assert the public API keeps the conventions 1.0 froze
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/api-conventions.mjs
 
   test:
@@ -108,25 +115,35 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx ng build showcase
+      # Every gate in this job runs whether or not an earlier one failed, so a
+      # pull request shows every failure it has in one run. Until 2026-12-23 the
+      # first failure skipped the rest: 8.9.0 had two, and the second was found
+      # ten minutes after the first was fixed. The job still fails if any step
+      # does; scripts/gate-coverage.mjs holds the `if` on every one of them.
+      - id: showcase
+        run: npx ng build showcase
       - name: Run axe-core a11y smoke (+ page screenshots)
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node scripts/a11y-smoke.mjs
       # Geometry only a browser can answer: a column is the width it was
       # given, the table stays inside its container, and a single-line row is
       # one line tall whatever it holds. jsdom has no layout, so the specs
       # cover the plumbing and this covers the claim (BUG-62-01).
       - name: Assert the grid's columns obey their widths
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/grid-layout.mjs
       # One height per size: every control, every size, with and without an
       # icon, disabled, loading, in three palettes — measured against the
       # token it is supposed to be (FR-63-04).
       - name: Assert every control is the height its size asks for
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/control-height.mjs
       # FR-69-04: a glyph whose job is to be told apart from the one beside it.
       # Measured at 14px against a floor the set's own closest accepted pair
       # (lock/unlock, 2.28%) sets. The first backup/restore drawing scored
       # 2.32% and was redrawn.
       - name: Assert a new glyph can be told apart at the size it is read at
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/glyph-distinct.mjs
       # Two asks about the same question, 90 checks.
       #
@@ -144,6 +161,7 @@ jobs:
       # getting the height from a measurement, which needs a scrolling
       # ancestor to measure against.
       - name: Assert a fill grid ends where its pane ends, and a filling one is its frame
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/fill-height.mjs
       # FR-93-01: a glass meant to be READ THROUGH. 86 checks over six
       # schemes, reading the composited pixels, because a backdrop-filter
@@ -158,6 +176,7 @@ jobs:
       # looked at and rejected, so the bar separates two judgements that were
       # actually made.
       - name: Assert a glass meant to be read through can be read through
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/glass-readable.mjs
       # FR-94-01/02: --mono meant code and readings both, so an app could only
       # turn both off. This reads the computed face of every element on every
@@ -165,47 +184,55 @@ jobs:
       # proportional face, and catches the SVG a chart exports. 141 of the 281
       # checks fail on 8.5.0.
       - name: Assert the data face moves without the code blocks
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/data-face.mjs
       # FR-95: 32 hosts of four adapters. A closed device is one line, its
       # cables fold into one per switch it reaches, the ones nobody asked about
       # are faint, and a key press opens a device under focus that stays put.
       # Geometry, paint and real keys, so none of it can be asked of jsdom.
       - name: Assert a wiring map of 32 hosts can be read
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/wiring-compact.mjs
       # FR-96: the same map drawn as a patch panel. Cables that leave and arrive
       # straight up and down, 8 hosts in 1200px, a faceplate of 54 sockets, four
       # lines and five marks told apart with the colour taken out of the pixels,
       # a picked device that redraws nothing, and real keys on every stop.
       - name: Assert a patch panel lands every cable and says its state in shapes
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/wiring-panel.mjs
       # FR-71-01: a wiring map's cable lands on its port's centre line, leaves
       # and arrives level, carries its label inside the clear run it crosses,
       # and recedes for the one being read without taking any text out of
       # contrast. Read at two widths and in both palettes.
       - name: Assert a cable lands on its port
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/wiring-map.mjs
       # FR-72-03: a fan-out's edges leave their own anchors, turn in their own
       # lanes, and carry their own words inside the clear strip — no two edges
       # on one pixel, no stretch of line drawn twice, no label over a box, and
       # nothing textual dimmed when a node is picked. 7.7.0 drew 11.7px twice.
       - name: Assert a fan-out's edges can be told apart
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/flow-topology.mjs
       # FR-72-01: a grid of categorical judgements where the two absences are
       # as informative as the colours. Every state visible against its own
       # ground, no two told apart by hue alone (measured in greyscale), marks
       # on their row's centre line, and every cell saying its own sentence.
       - name: Assert a judgement grid is readable without hue
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/status-matrix.mjs
       # FR-76-01: the sign-in page full-bleed — the form column the width it
       # was asked for, the aside taking the rest to the edge, the art in a
       # band of its own rather than across the words, 44px controls, and on a
       # phone the form before the picture with its first field above the fold.
       - name: Assert the sign-in page lays out where it was told
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/login-layout.mjs
       # FR-78-01: a threshold line lands on its value in the TRACK's own
       # coordinates — the thing a tick placed by the component's width cannot
       # do once a label, a caption or an end-value takes room from the track.
       - name: Assert a progress marker lands on its value
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/progress-markers.mjs
       # FR-79-01..03: a settings window's two halves — a menu line that says
       # what its section is set to, and a form row that costs 42px instead of
@@ -223,6 +250,7 @@ jobs:
       # reading has gone old sitting between a live one and an unreachable one
       # without being cut.
       - name: Assert a tree node can be in four states at once
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tree-state.mjs
       # FR-81-01: the card behind a port opens on a rest of the pointer and on
       # focus, the pointer can travel into it, Escape dismisses it, it stays
@@ -230,6 +258,7 @@ jobs:
       # describes, and every row is text the port is described by. Real
       # pointer and key events, 16 checks.
       - name: Assert a port can show its card without taking the click
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/wiring-detail.mjs
       # The detail pane's » button, both ways: the glyph it actually draws and
       # which way that glyph points once the stylesheet has had its say, the
@@ -239,6 +268,7 @@ jobs:
       # where the pane opens on the other side. Real mouse and key events,
       # 13 checks.
       - name: Assert the pane's own button says which way it goes
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/pane-toggle.mjs
       # FR-84: a read that failed must not look like a read that found
       # nothing, and a reading that was never taken must not be drawn as a
@@ -247,6 +277,7 @@ jobs:
       # on an unread track measured as a texture (4.9% of the track's width
       # against 0.2% for a flat one) rather than as a colour. 12 checks.
       - name: Assert a failed read never looks like an empty one
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/read-integrity.mjs
       # BUG-80-01 / FR-80-02: the active step's emphasis stays inside the step
       # it belongs to (the ring used to reach 4.66px past a 120px pill into a
@@ -255,27 +286,32 @@ jobs:
       # diffing the same shot with and without it, at three scales and three
       # points of the pulse. 8 checks.
       - name: Assert a step's emphasis stays inside the step
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/steps-rail.mjs
       # FR-80-05: a step the path left out is not drawn done and is not a
       # destination, and focus lands on the new step's title when the app
       # changes the step from inside the content. 7 checks.
       - name: Assert a skipped step says so, and focus follows the step
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/wizard-skipped.mjs
       # BUG-80-03 / FR-80-06: a code row's cells stay upright however wide the
       # card is (fill used to widen them alone: 59x46 in a 420px form), the
       # filled row still reaches both edges, and align puts an unfilled row
       # where the rest of a centred card is. 13 checks, re-read at 1.25x/2x.
       - name: Assert a code row keeps its shape and its place
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/otp-row.mjs
       # The last ten of its 39 checks scroll a menu that is taller than its
       # window: the host is an inline element, so a max-height on it did
       # nothing, and scrollIntoView would have moved the page as well.
       - name: Assert a settings window fits
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/settings-density.mjs
       # BUG-70-01: a bar chart's category label under its own band, measured at
       # two widths because a single one cannot tell a measurement from a
       # constant that happens to fit. 6 of its 9 checks fail on 7.6.0.
       - name: Assert a bar label is centred on its band
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/chart-bands.mjs
       # BUG-91-01: a y-axis label that carries a unit is one line, on its line,
       # and the gutter is measured from the widest label rather than fixed at
@@ -285,12 +321,14 @@ jobs:
       # fixed — trades the wrap for a label whose box lies across the plot,
       # which 6 of them catch.
       - name: Assert a y-axis label with a unit stays on one line
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/chart-axis-units.mjs
       # FR-88-01: a gap in a sparkline paints nothing and a lone reading paints
       # a dot. Pixels, because both come from CSS the specs cannot see:
       # stroke-linecap:butt removes the dot with all 1576 specs still passing,
       # and 7.29.1's null-is-0 reading fails 4 of its 6 windows.
       - name: Assert a sparkline's gap is a gap on screen
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/sparkline-gaps.mjs
       # FR-90-02/03/05: a column owns its whole slot, the ring that says which
       # column is picked reads in both modes, and two threshold labels 10px
@@ -300,6 +338,7 @@ jobs:
       # 63 of 64 columns drawn off the canvas — and two labels 2px into each
       # other at the inherited line box. 192 pointer reads plus 9 checks.
       - name: Assert every column is its own target and the ring reads
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/bar-interaction.mjs
       # FR-89-01: a grid carries its row's type. Every claim here is a claim
       # about `ng build` — a misspelt cell, a handler typed with the wrong row
@@ -308,11 +347,13 @@ jobs:
       # previous commit the typed fixture collects 10 errors and `row.nmae`
       # compiles clean.
       - name: Assert the row type reaches the cells and the handlers
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/typed-rows.mjs
       # Weight carries rank, a field is a recess, severity rides on surface and
       # a card groups by tone — FR-67-04/05/06/08, read from the rendered page.
       # 19 of its 28 checks fail on 6.5.0.
       - name: Assert the weight ladder holds
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/weight-ladder.mjs
       # The library's dev-mode diagnostics are for consumers, so the library's
       # own showcase must never trigger one. Production compiles them out, so
@@ -321,12 +362,14 @@ jobs:
       # tone and icon stay with the WORST alert present however you page. 89
       # checks over six palettes, which until now ran on no machine but mine.
       - name: Assert one bar can replace a stack without burying bad news
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/alert-stack.mjs
       # 7.27.0: a band that is part of the frame rather than laid across it —
       # full bleed, one rule (the header's own), and dividers that still land
       # on the body's column edges after the panel is narrowed by a real
       # click. 48 checks over six palettes, likewise never run in CI.
       - name: Assert the state ribbon is built into the frame
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/state-ribbon.mjs
       # docs/performance.md's table. The benchmark used to print and assert
       # nothing, so the page's numbers were from a run in July that no machine
@@ -334,6 +377,7 @@ jobs:
       # ~22 rows that does not grow, rows that actually change after a far
       # jump — and no timing is asserted, because CI's hardware is not a claim.
       - name: Assert the datagrid still virtualises what it claims to
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/perf-grid.mjs
       # A fly-out inside a menu opens on a click and not on a pointer passing
       # over the row. jsdom has no layout and its mouseenter is a dispatched
@@ -342,6 +386,7 @@ jobs:
       # measures where the panel lands. 24 checks; 9 of them fail against the
       # hover version that shipped up to 7.28.0.
       - name: Assert a menu fly-out opens on a click, not on hover
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/menu-flyout.mjs
       # Three defects HyperStruct met in one dialog: a popup that no click
       # inside a modal could close, a wrapping chip field held at one line's
@@ -349,9 +394,13 @@ jobs:
       # third is what a real pointer at real coordinates hits, so none can be
       # asked of jsdom. 29 checks; 10 of them fail against 7.28.0.
       - name: Assert popups close and a chip field grows inside a dialog
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/combobox-multi.mjs
-      - run: npx ng build showcase --configuration development
+      - id: showcase-dev
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
+        run: npx ng build showcase --configuration development
       - name: Assert the showcase logs no [strct] diagnostics
+        if: ${{ !cancelled() && steps.showcase-dev.outcome == 'success' }}
         run: node scripts/dev-warnings.mjs
       - uses: actions/upload-artifact@v4
         if: always()

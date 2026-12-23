@@ -79,7 +79,11 @@ function classBodies(src) {
 
 /** Drop block comments and `//` lines, so doc examples never count as code. */
 const code = (src) =>
-  src.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+  src
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('\n')
+    .filter((l) => !/^\s*\/\//.test(l))
+    .join('\n');
 
 // --- the interface, as the translator sees it -------------------------------
 const labelsSrc = code(readFileSync(LABELS, 'utf8'));
@@ -109,10 +113,14 @@ for (const f of files) {
   const src = code(readFileSync(f, 'utf8'));
 
   // 1. a text input must not carry a bare English default
-  for (const m of src.matchAll(/readonly\s+(\w+)\s*=\s*input(?:<[^>]*>)?\(\s*(['"])([^'"]*)\2\s*\)/g)) {
+  for (const m of src.matchAll(
+    /readonly\s+(\w+)\s*=\s*input(?:<[^>]*>)?\(\s*(['"])([^'"]*)\2\s*\)/g,
+  )) {
     const [, name, , def] = m;
     if (!TEXTY.test(name) || !/[A-Za-z]{2}/.test(def)) continue;
-    problems.push(`${rel}: ${name} = input('${def}') — a bare default no app can set. Read it through strctLabels().`);
+    problems.push(
+      `${rel}: ${name} = input('${def}') — a bare default no app can set. Read it through strctLabels().`,
+    );
   }
 
   // 2. every key read must be declared, under its own class's group. Two
@@ -139,16 +147,21 @@ for (const f of files) {
 // 3. no declared key goes unread
 for (const [g, keys] of declared) {
   for (const k of keys) {
-    if (!read.get(g)?.has(k)) problems.push(`StrctLabels['${g}'].${k} is declared but no component reads it.`);
+    if (!read.get(g)?.has(k))
+      problems.push(`StrctLabels['${g}'].${k} is declared but no component reads it.`);
   }
 }
 
 // 4. the bulk five must spread the provided group
 for (const [rel, constName] of BULK) {
   const src = code(readFileSync(join(LIB, rel), 'utf8'));
-  const spread = new RegExp(`\\.\\.\\.${constName},\\s*\\.\\.\\.this\\.appText,\\s*\\.\\.\\.this\\.labels\\(\\)`);
+  const spread = new RegExp(
+    `\\.\\.\\.${constName},\\s*\\.\\.\\.this\\.appText,\\s*\\.\\.\\.this\\.labels\\(\\)`,
+  );
   if (!spread.test(src)) {
-    problems.push(`${rel}: expected { ...${constName}, ...this.appText, ...this.labels() } — provided text must sit between the built-in defaults and the instance's own.`);
+    problems.push(
+      `${rel}: expected { ...${constName}, ...this.appText, ...this.labels() } — provided text must sit between the built-in defaults and the instance's own.`,
+    );
   }
 }
 
@@ -160,14 +173,18 @@ for (const f of files) {
   const src = code(readFileSync(f, 'utf8'));
   for (const t of src.matchAll(/template:\s*`([\s\S]*?)\n  `/g)) {
     for (const m of t[1].matchAll(/\s(aria-label|title|placeholder)="([A-Z][^"{}]{2,})"/g)) {
-      problems.push(`${rel}: ${m[1]}="${m[2]}" is printed straight into the template — no input, so no app can translate it.`);
+      problems.push(
+        `${rel}: ${m[1]}="${m[2]}" is printed straight into the template — no input, so no app can translate it.`,
+      );
     }
   }
 }
 
 const keyCount = [...declared.values()].reduce((a, s) => a + s.size, 0);
 if (problems.length) {
-  console.error(`\n${problems.length} problem${problems.length > 1 ? 's' : ''} with app-wide labels:\n`);
+  console.error(
+    `\n${problems.length} problem${problems.length > 1 ? 's' : ''} with app-wide labels:\n`,
+  );
   for (const p of problems) console.error(`  ${p}`);
   console.error('');
   process.exit(1);

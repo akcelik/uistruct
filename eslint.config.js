@@ -37,11 +37,36 @@ module.exports = tseslint.config(
     },
   },
   {
+    // The gate scripts. Nothing type-checks them, and most of each one runs
+    // only when a check fails, which is where a name that no longer exists
+    // would wait: moving 34 of them onto scripts/lib/browser.mjs left one
+    // reading `chromeBin` in the message it prints when Chrome will not start.
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: Object.fromEntries(
+        [
+          'Buffer',
+          'URL',
+          'WebSocket',
+          'clearInterval',
+          'clearTimeout',
+          'console',
+          'fetch',
+          'performance',
+          'process',
+          'setInterval',
+          'setTimeout',
+          'structuredClone',
+        ].map((name) => [name, 'readonly']),
+      ),
+    },
+    rules: { 'no-undef': 'error' },
+  },
+  {
     files: ['**/*.html'],
-    extends: [
-      ...angular.configs.templateRecommended,
-      ...angular.configs.templateAccessibility,
-    ],
+    extends: [...angular.configs.templateRecommended, ...angular.configs.templateAccessibility],
     rules: {
       // Errors, not warnings: every pointer-only handler in the library carries
       // an eslint-disable comment that says where its keyboard path lives, so
@@ -80,5 +105,5 @@ module.exports = tseslint.config(
       '@angular-eslint/component-class-suffix': 'off',
       '@angular-eslint/component-selector': 'off',
     },
-  }
+  },
 );
