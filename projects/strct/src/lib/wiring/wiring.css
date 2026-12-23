@@ -198,7 +198,7 @@ button.strct-wiring__nodehead:focus-visible {
   background: var(--bg-1);
   color: var(--t1);
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
 }
 .strct-wiring__mark--ring {

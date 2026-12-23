@@ -77,9 +77,20 @@ const DEFAULT_ICON: Record<StrctStatus, string> = {
         gap: var(--space-3);
         padding: var(--space-4) var(--space-5);
         border-radius: var(--radius-lg);
+        position: relative;
         background: var(--bg-1);
         border: 1px solid var(--b2);
+      }
+      /* The alert's rail: a straight bar inside the leading edge. */
+      .strct-hero::before {
+        content: '';
+        position: absolute;
+        inset-block: min(calc(var(--radius-lg) + 2px), 25%);
+        inset-inline-start: 0;
         border-inline-start: 3px solid var(--b3);
+        border-start-end-radius: var(--radius-xs);
+        border-end-end-radius: var(--radius-xs);
+        pointer-events: none;
       }
       .strct-hero--dense {
         padding: var(--space-3) var(--space-4);
@@ -112,7 +123,7 @@ const DEFAULT_ICON: Record<StrctStatus, string> = {
       .strct-hero__heading {
         margin: 0;
         font-size: var(--text-xl);
-        font-weight: 650;
+        font-weight: 600;
         letter-spacing: -0.01em;
         color: var(--t1);
         line-height: var(--leading-tight);
@@ -156,14 +167,14 @@ const DEFAULT_ICON: Record<StrctStatus, string> = {
       }
 
       /* Status tints: colored left rail + filled icon chip. */
-      .strct-hero--accent {
+      .strct-hero--accent::before {
         border-inline-start-color: var(--acc);
       }
       .strct-hero--accent .strct-hero__chip {
         background: var(--acc);
         color: var(--inv);
       }
-      .strct-hero--success {
+      .strct-hero--success::before {
         border-inline-start-color: var(--success);
       }
       .strct-hero--success .strct-hero__chip {
@@ -179,18 +190,22 @@ const DEFAULT_ICON: Record<StrctStatus, string> = {
          hole rather than as a warning. Layered, it is 1.17:1 from a quiet
          hero. */
       .strct-hero--warning {
+        background-image: linear-gradient(var(--warning-bg), var(--warning-bg));
+      }
+      .strct-hero--warning::before {
         border-inline-start-color: var(--warning);
         border-inline-start-width: 4px;
-        background-image: linear-gradient(var(--warning-bg), var(--warning-bg));
       }
       .strct-hero--warning .strct-hero__chip {
         background: var(--warning);
         color: var(--inv);
       }
       .strct-hero--critical {
+        background-image: linear-gradient(var(--critical-bg), var(--critical-bg));
+      }
+      .strct-hero--critical::before {
         border-inline-start-color: var(--critical);
         border-inline-start-width: 5px;
-        background-image: linear-gradient(var(--critical-bg), var(--critical-bg));
       }
       .strct-hero--critical .strct-hero__chip {
         background: var(--critical);

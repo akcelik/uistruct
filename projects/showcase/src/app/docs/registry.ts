@@ -108,8 +108,8 @@ export const DOCS: DocCategory[] = [
         measured: [
           {
             gate: 'weight-ladder',
-            claim: 'Weight carries rank, and a field reads as a recess',
-            value: '259 checks over 6 palettes',
+            claim: 'Weight carries rank, and a field is a recess with an edge',
+            value: '335 checks over 6 palettes',
             since: '7.8.0',
           },
           {
@@ -758,6 +758,14 @@ export const DOCS: DocCategory[] = [
       },
       {
         id: 'input',
+        measured: [
+          {
+            gate: 'control-boundary',
+            claim: 'Every control has a boundary that can be found',
+            value: '1,554 controls on 129 pages in 6 schemes, the weakest edge 3.12:1',
+            since: '8.10.0',
+          },
+        ],
         title: 'Input',
         selector: 'input[strctInput], textarea[strctInput], select[strctInput]',
         importNames: ['StrctInput'],
@@ -2669,6 +2677,14 @@ export const DOCS: DocCategory[] = [
       },
       {
         id: 'splitter',
+        measured: [
+          {
+            gate: 'grip-visible',
+            claim: 'A handle can be seen before the pointer finds it',
+            value: '164 checks with a real pointer, in 6 schemes',
+            since: '8.10.0',
+          },
+        ],
         title: 'Splitter',
         selector: 'strct-splitter',
         importNames: ['StrctSplitter'],

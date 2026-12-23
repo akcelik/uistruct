@@ -47,4 +47,4 @@ export const SPEC_COUNT = 1712;
  * can state once — 327 problems on 8.0.0; 38 with the one that renders every
  * component on a server, where 39 of 132 threw on 8.1.0.
  */
-export const GATE_COUNT = 44;
+export const GATE_COUNT = 46;

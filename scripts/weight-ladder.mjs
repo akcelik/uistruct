@@ -11,12 +11,23 @@
  *             neutral's. Before 7.0 every variant was a 1px outline at the
  *             same height and radius, only the text colour changed, and the
  *             disabled one was the only fill on the row.
- *   field     a field at rest is a recess: no border, and a fill at least
- *             1.07:1 from the surface behind it. Focus gives it an accent
- *             edge back. Before 7.0 a field and a button were the same box.
+ *   field     a field at rest is a recess with an edge: a fill at least
+ *             1.07:1 from the surface behind it, inside an edge at least 3:1
+ *             from both. Focus changes that edge. And it is still not a
+ *             neutral button's box, which is what FR-67-05 was about: its
+ *             edge is at least 1.5 times as strong as the button's and its
+ *             fill is another colour. Before 7.0 a field and a button were
+ *             the same box; from 7.0 to 8.9 the field had no edge at all,
+ *             which told them apart and left the field under WCAG 1.4.11.
  *   severity  the four alert tones do not share one surface, and the rails
  *             step 3 / 4 / 5px. Before 7.0 all four were --bg-1 behind 3px.
+ *             And a rail is straight: a bar inside the leading edge that
+ *             stops short of both corners. Until 8.10 it was the border
+ *             itself, 3-5px wide, and bent round a 10px corner at each end.
  *   card      a composed card draws four border edges, not eight.
+ *   title     a card's title is set larger than the body it heads, whether
+ *             it was passed as `heading` or projected. Until 8.10 both were
+ *             13px, the body's size.
  *   list      every title in a list starts at the same x and every meta at
  *             the same one, however wide each row's leading marker is.
  *             Before 7.1 three titles began at x 395, 401 and 375.
@@ -100,6 +111,27 @@ const SURFACE = `((el) => {
   return 'rgb(' + rgb.map((v) => Math.round(v)).join(', ') + ')';
 })`;
 
+/**
+ * The rail of a toned box, read where it is drawn: a bar laid inside the
+ * leading edge by a pseudo-element. Its width is the severity step. `bent` is
+ * what is wrong with its shape, if anything: the box's own leading border is
+ * still doing the rail's job, or the bar starts inside the corner's curve.
+ */
+const RAIL = (pseudo) => `((el) => {
+  const bar = getComputedStyle(el, '${pseudo}');
+  const box = getComputedStyle(el);
+  if (bar.content === 'none') return { width: 0, bent: 'no bar is drawn' };
+  const edge = parseFloat(box.borderInlineStartWidth);
+  const corner = Math.max(parseFloat(box.borderStartStartRadius), parseFloat(box.borderEndStartRadius));
+  const clear = Math.min(corner - edge, el.clientHeight / 4) - 0.5;
+  const top = parseFloat(bar.top), bottom = parseFloat(bar.bottom);
+  const bent = edge > 1 ? 'the box still has a ' + edge + 'px leading border'
+    : top < clear || bottom < clear ? 'the bar starts ' + Math.min(top, bottom) + 'px from a ' + corner + 'px corner'
+    : parseFloat(bar.borderStartStartRadius) || parseFloat(bar.borderEndStartRadius) ? 'the bar is rounded on its outer side'
+    : null;
+  return { width: parseFloat(bar.borderInlineStartWidth), bent };
+})`;
+
 const PALETTES = [
   ['arctic', 'light'],
   ['arctic', 'dark'],
@@ -110,6 +142,12 @@ const PALETTES = [
 ];
 
 const problems = [];
+/** What a neutral button's box is in each palette, for the field to differ from. */
+const neutralBox = new Map();
+/** What WCAG 1.4.11 asks of the line that says where a control is. */
+const CONTROL_EDGE = 3;
+/** How much stronger a field's edge is than the divider-weight one a button has. */
+const FIELD_OVER_BUTTON = 1.5;
 let checks = 0;
 const check = (ok, line) => {
   checks++;
@@ -267,6 +305,7 @@ try {
       const surface = parse(actions.surface);
       const quiet = contrast(over(actions.disabled.border, actions.surface), surface);
       const loud = contrast(over(actions.neutral.border, actions.surface), surface);
+      neutralBox.set(where, { edge: loud, bg: actions.neutral.bg });
       check(
         quiet < loud,
         `${where}: a disabled action's edge is ${quiet.toFixed(3)}:1 from the surface and a ` +
@@ -296,18 +335,35 @@ try {
     await wear(palette, theme);
     const where = `${palette}/${theme}`;
     const field = await evaluate(send, READ_FIELD, true);
-    check(
-      !opaque(field.rest.border),
-      `${where}: a field still draws a border at rest (${field.rest.border}) — it should read as a recess`,
-    );
-    const step = contrast(parse(field.rest.bg), parse(field.surface));
+    const surface = parse(field.surface);
+    const fill = over(field.rest.bg, field.surface);
+    const step = contrast(fill, surface);
     check(
       step >= 1.07,
       `${where}: a field's fill is ${step.toFixed(3)}:1 from the surface behind it, under 1.07:1`,
     );
+    // The edge is drawn over the field's own fill, and has to be found from
+    // inside the field and from outside it.
+    const edge = onto(field.rest.border, fill);
+    const found = opaque(field.rest.border)
+      ? Math.min(contrast(edge, surface), contrast(edge, fill))
+      : 1;
+    check(
+      found >= CONTROL_EDGE,
+      `${where}: a field's edge at rest is ${found.toFixed(2)}:1 (${field.rest.border}), under the ${CONTROL_EDGE}:1 a control's boundary needs`,
+    );
     check(
       field.focused.border !== field.rest.border && opaque(field.focused.border),
-      `${where}: focus does not give the field an edge back (${field.focused.border})`,
+      `${where}: focus does not change the field's edge (${field.focused.border})`,
+    );
+    const button = neutralBox.get(where);
+    check(
+      button && found >= button.edge * FIELD_OVER_BUTTON,
+      `${where}: a field's edge (${found.toFixed(2)}:1) is not ${FIELD_OVER_BUTTON} times a neutral button's (${button?.edge.toFixed(2)}:1) — the two read as the same box`,
+    );
+    check(
+      button && field.rest.bg !== button.bg,
+      `${where}: a field and a neutral button are filled with the same colour (${field.rest.bg})`,
     );
   }
 
@@ -351,8 +407,14 @@ try {
         );
       }
       const rails = Object.fromEntries(
-        Object.entries(read).map(([k, v]) => [k, v && parseFloat(v.rail)]),
+        Object.entries(read).map(([k, v]) => [k, v && v.rail.width]),
       );
+      for (const [tone, v] of Object.entries(read)) {
+        check(
+          !v?.rail.bent,
+          `${where}: a ${tone} ${label}'s rail is not a straight bar — ${v?.rail.bent}`,
+        );
+      }
       check(
         rails[quietKey] < rails[loud[0]] && rails[loud[0]] < rails[loud[1]],
         `${where}: the ${label} rails do not step with severity (${Object.entries(rails)
@@ -376,7 +438,7 @@ try {
       return {
         paint: ${SURFACE}(el),
         ink: getComputedStyle(body).color,
-        rail: getComputedStyle(el).borderInlineStartWidth,
+        rail: ${RAIL('::before')}(el),
         body: parseInt(getComputedStyle(body).fontWeight, 10),
       };
     };
@@ -403,7 +465,7 @@ try {
       return {
         paint: ${SURFACE}(header ?? card),
         ink: getComputedStyle(header ?? card).color,
-        rail: getComputedStyle(card).borderInlineStartWidth,
+        rail: ${RAIL('::after')}(card),
         body: block ? parseInt(getComputedStyle(block).fontWeight, 10) : null,
       };
     };
@@ -427,7 +489,7 @@ try {
       const hero = document.querySelector('.doc__examples ' + sel);
       if (!hero) return null;
       const cs = getComputedStyle(hero);
-      return { paint: ${SURFACE}(hero), ink: cs.color, rail: cs.borderInlineStartWidth };
+      return { paint: ${SURFACE}(hero), ink: cs.color, rail: ${RAIL('::before')}(hero) };
     };
     return {
       success: read('.strct-hero--success'),
@@ -443,6 +505,49 @@ try {
     'success',
     ['warning', 'critical'],
   );
+
+  // ── title ──────────────────────────────────────────────────────────────
+  // A card's title is a step above the text it heads, however it got there:
+  // passed as `heading` or projected into the header. Until 8.10 both were
+  // the body's own 13px. The first version of the fix sized the heading
+  // element only, and every projected title on the dashboard stayed 13px —
+  // which is why both ways in have to be on the page for this to count.
+  await open('/components/card', '.doc__examples .strct-card__header');
+  const titles = await evaluate(
+    send,
+    `[...document.querySelectorAll('.doc__examples .strct-card')].map((card) => {
+      const header = card.querySelector(':scope > .strct-card__header:not(.strct-card__header--overline)');
+      const block = card.querySelector(':scope > .strct-card__block');
+      const main = header?.querySelector('.strct-card__hmain');
+      if (!main || !block) return null;
+      const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+      let title = null;
+      for (let node = walker.nextNode(); node && !title; node = walker.nextNode()) {
+        const el = node.parentElement;
+        if (!node.nodeValue.trim() || el.closest('strct-badge, strct-tag, strct-status-dot, button, [strctCardHeaderMeta]')) continue;
+        title = el;
+      }
+      if (!title) return null;
+      return {
+        text: title.textContent.trim().slice(0, 28),
+        how: title.classList.contains('strct-card__htitle') ? 'heading' : 'projected',
+        title: parseFloat(getComputedStyle(title).fontSize),
+        body: parseFloat(getComputedStyle(block).fontSize),
+      };
+    }).filter(Boolean)`,
+  );
+  for (const how of ['heading', 'projected']) {
+    check(
+      titles.some((t) => t.how === how),
+      `the card page shows no title that is ${how === 'heading' ? 'passed as heading' : 'projected into the header'} — half of this check would read nothing`,
+    );
+  }
+  for (const t of titles) {
+    check(
+      t.title > t.body,
+      `a card title (${t.how}, "${t.text}") is set in ${t.title}px over a body in ${t.body}px — it is not a step above the text it heads`,
+    );
+  }
 
   // ── list ───────────────────────────────────────────────────────────────
   await open('/components/list', '.doc__examples .strct-li');
@@ -492,6 +597,6 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${checks} checks in ${PALETTES.length} palettes: weight carries rank, a field is a recess, ` +
+  `✓ ${checks} checks in ${PALETTES.length} palettes: weight carries rank, a field is a recess with an edge, ` +
     `severity rides on surface, a card groups by tone, a list aligns down its columns.`,
 );

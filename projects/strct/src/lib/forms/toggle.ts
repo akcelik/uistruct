@@ -80,7 +80,7 @@ let toggleCounter = 0;
         border-radius: var(--radius-md);
         flex-shrink: 0;
         background: var(--bg-3);
-        border: 1px solid var(--b3);
+        border: 1px solid var(--b-control);
         transition:
           background 0.16s ease,
           border-color 0.16s ease;

@@ -90,7 +90,7 @@ import { StrctIcon } from '../icon/icon';
         cursor: pointer;
         color: var(--t2);
         background: var(--bg-2);
-        border: 1px dashed var(--b3);
+        border: 1px dashed var(--b-control);
         border-radius: var(--radius-lg);
         transition:
           border-color 0.14s ease,
@@ -98,7 +98,7 @@ import { StrctIcon } from '../icon/icon';
           color 0.14s ease;
       }
       .strct-file__zone:hover {
-        border-color: var(--acc30);
+        border-color: var(--b-control-h);
         color: var(--t1);
       }
       .strct-file__zone strct-icon {

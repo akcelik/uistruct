@@ -76,7 +76,7 @@ import {
         margin: 0 0 var(--space-3);
         font-size: 26px;
         line-height: 1.15;
-        font-weight: 700;
+        font-weight: 600;
       }
       .sign-in__lede {
         margin: 0;

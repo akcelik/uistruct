@@ -160,7 +160,7 @@ export class StrctRadioGroup implements ControlValueAccessor {
         border-radius: 50%;
         flex-shrink: 0;
         background: var(--bg-2);
-        border: 1px solid var(--b3);
+        border: 1px solid var(--b-control);
         transition: border-color 0.14s ease;
       }
       .strct-rb__dot::after {

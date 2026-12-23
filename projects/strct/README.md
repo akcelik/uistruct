@@ -110,6 +110,7 @@ Import only what you use — every component is standalone.
 Components reference these CSS variables only — never hard-coded colors:
 
 `--bg-0..--bg-a` surfaces · `--hdr` header · `--b1/--b2/--b3` borders ·
+`--b-control` (+ `-h`) the 3:1 edge of a field or a checkbox ·
 `--t1..--t4` text · `--inv` inverse · `--acc` (+ `--acc-m/-s/50/30/18`) accent ·
 `--success / --warning / --critical` semantic (+ `*-bg`) · `--sh / --shh` shadows · `--sb` scrollbar.
 

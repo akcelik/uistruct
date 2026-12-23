@@ -170,7 +170,7 @@ const round = (n: number): number => Math.round(n * 100) / 100;
       }
       .strct-donut__value {
         font-size: var(--text-2xl);
-        font-weight: 650;
+        font-weight: 600;
         color: var(--t1);
         line-height: 1;
         font-variant-numeric: tabular-nums;

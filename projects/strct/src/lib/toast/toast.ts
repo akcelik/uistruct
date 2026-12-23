@@ -228,12 +228,23 @@ const MAX_VISIBLE_TOASTS = 5;
         padding: var(--space-3);
         font-size: var(--text-md);
         color: var(--t1);
+        position: relative;
         background: var(--bg-1);
         border: 1px solid var(--b2);
-        border-inline-start: 3px solid var(--acc);
         border-radius: var(--radius-lg);
         box-shadow: var(--shadow-floating);
         animation: strct-toast-in 0.16s ease;
+      }
+      /* The alert's rail: a straight bar inside the leading edge. */
+      .strct-toast::before {
+        content: '';
+        position: absolute;
+        inset-block: min(calc(var(--radius-lg) + 2px), 25%);
+        inset-inline-start: 0;
+        border-inline-start: 3px solid var(--acc);
+        border-start-end-radius: var(--radius-xs);
+        border-end-end-radius: var(--radius-xs);
+        pointer-events: none;
       }
       .strct-toast strct-icon {
         color: var(--acc);
@@ -258,19 +269,19 @@ const MAX_VISIBLE_TOASTS = 5;
         color: var(--t1);
         background: var(--bg-3);
       }
-      .strct-toast--success {
+      .strct-toast--success::before {
         border-inline-start-color: var(--success);
       }
       .strct-toast--success strct-icon {
         color: var(--success);
       }
-      .strct-toast--warning {
+      .strct-toast--warning::before {
         border-inline-start-color: var(--warning);
       }
       .strct-toast--warning strct-icon {
         color: var(--warning);
       }
-      .strct-toast--critical {
+      .strct-toast--critical::before {
         border-inline-start-color: var(--critical);
       }
       .strct-toast--critical strct-icon {

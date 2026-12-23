@@ -346,7 +346,7 @@ const HEAT: number[][] = [
       .dash__title {
         margin: 0;
         font-size: 24px;
-        font-weight: 650;
+        font-weight: 600;
         color: var(--t1);
         letter-spacing: -0.01em;
       }
@@ -383,13 +383,13 @@ const HEAT: number[][] = [
         gap: 12px;
         padding: 14px 16px;
         border: 1px solid var(--b2);
-        border-radius: 5px;
+        border-radius: var(--radius-lg);
         background: var(--bg-1);
       }
       .kpi__icon {
         display: inline-flex;
         padding: 9px;
-        border-radius: 4px;
+        border-radius: var(--radius-sm);
         color: var(--acc);
         background: var(--acc-s);
       }
@@ -399,7 +399,7 @@ const HEAT: number[][] = [
       }
       .kpi__value {
         font-size: 22px;
-        font-weight: 700;
+        font-weight: 600;
         color: var(--t1);
         line-height: 1.1;
       }

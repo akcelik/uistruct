@@ -156,7 +156,7 @@ export interface StrctProgressSegment {
       .strct-progress__caption {
         margin: 4px 0 0;
         font-size: var(--text-sm);
-        line-height: 1.5;
+        line-height: var(--leading-normal);
         color: var(--t3);
       }
       .strct-progress__caption--accent {

@@ -112,28 +112,30 @@ export type StrctMetricStatus = 'neutral' | 'accent' | 'success' | 'warning' | '
       }
       /* FR-49-14 — the tone was the value's alone, so a critical tile lost its
          edge in a row of tiles. The rail is the one strct-card draws, in the
-         same tokens: the status reads before the number does. */
+         same tokens: the status reads before the number does. Like the
+         card's it is a straight bar clear of both corners (8.10); it used to
+         run the full height and follow the tile's corners round. */
       .strct-mt--status::before {
         content: '';
         position: absolute;
-        inset-block: 0;
+        inset-block: min(calc(var(--radius-lg) + 2px), 25%);
         inset-inline-start: 0;
-        width: 3px;
-        border-start-start-radius: var(--radius-lg);
-        border-end-start-radius: var(--radius-lg);
-        background: var(--t3);
+        border-inline-start: 3px solid var(--t3);
+        border-start-end-radius: var(--radius-xs);
+        border-end-end-radius: var(--radius-xs);
+        pointer-events: none;
       }
       .strct-mt[data-status='accent']::before {
-        background: var(--acc);
+        border-inline-start-color: var(--acc);
       }
       .strct-mt[data-status='success']::before {
-        background: var(--success);
+        border-inline-start-color: var(--success);
       }
       .strct-mt[data-status='warning']::before {
-        background: var(--warning);
+        border-inline-start-color: var(--warning);
       }
       .strct-mt[data-status='critical']::before {
-        background: var(--critical);
+        border-inline-start-color: var(--critical);
       }
       /* A tile used as a filter says which one is on — with a border and a
          fill, not colour alone. */
@@ -229,7 +231,7 @@ export type StrctMetricStatus = 'neutral' | 'accent' | 'success' | 'warning' | '
         align-items: baseline;
         gap: 4px;
         font-size: var(--text-3xl);
-        font-weight: 650;
+        font-weight: 600;
         letter-spacing: -0.01em;
         color: var(--t1);
         line-height: 1.1;

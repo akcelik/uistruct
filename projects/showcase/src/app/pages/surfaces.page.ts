@@ -1052,16 +1052,10 @@ import { DemoBlock, PageHeader } from '../ui/demo';
       code='&lt;strct-step label="Validate" [skipped]="joinWithoutValidation()"&gt;…&lt;/strct-step&gt;'
     >
       <div class="ws-demo" data-wiz="skip">
-        <label class="ws-demo__toggle">
-          <input
-            type="checkbox"
-            [checked]="wsSkip()"
-            (change)="wsSkip.set($any($event.target).checked)"
-          />
-          <span
-            >These servers are already nodes &mdash; validation and the decision are skipped</span
-          >
-        </label>
+        <strct-checkbox class="ws-demo__toggle" [(checked)]="wsSkip"
+          >These servers are already nodes &mdash; validation and the decision are
+          skipped</strct-checkbox
+        >
         <strct-wizard
           vertical
           style="width: 100%;"
@@ -1308,9 +1302,6 @@ import { DemoBlock, PageHeader } from '../ui/demo';
         width: 100%;
       }
       .ws-demo__toggle {
-        display: flex;
-        align-items: center;
-        gap: 8px;
         font-size: var(--text-sm);
         color: var(--t2);
       }

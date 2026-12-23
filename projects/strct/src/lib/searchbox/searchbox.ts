@@ -115,7 +115,7 @@ import { StrctIcon } from '../icon/icon';
         box-sizing: border-box;
         height: var(--control-h);
         padding: 0 8px 0 10px;
-        border: 1px solid var(--strct-sb-border, var(--b2));
+        border: 1px solid var(--strct-sb-border, var(--b-control));
         border-radius: var(--radius-md);
         background: var(--strct-sb-bg, var(--bg-2));
         color: var(--strct-sb-fg, var(--t2));
@@ -139,7 +139,7 @@ import { StrctIcon } from '../icon/icon';
         outline-offset: 1px;
       }
       .strct-sb:focus-within:not(.strct-sb--trigger) {
-        border-color: var(--acc50);
+        border-color: var(--acc);
         color: var(--t1);
       }
       .strct-sb--disabled,

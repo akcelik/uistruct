@@ -312,7 +312,7 @@ interface StateExample {
         font-size: 13px;
         color: var(--t1);
         background: var(--bg-2);
-        border: 1px solid var(--b2);
+        border: 1px solid var(--b-control);
         border-radius: var(--radius-md);
       }
       .ig-search:focus-visible {
@@ -501,7 +501,7 @@ interface StateExample {
       }
       .ig-vendor__text {
         font-size: 14px;
-        font-weight: 700;
+        font-weight: 600;
         letter-spacing: 0.4px;
         color: var(--acc);
         text-transform: uppercase;

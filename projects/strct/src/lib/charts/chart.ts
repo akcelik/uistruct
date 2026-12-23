@@ -1009,7 +1009,7 @@ interface SeriesRender {
       }
       .strct-chart__label--active {
         color: var(--t1);
-        font-weight: 700;
+        font-weight: 600;
       }
 
       /* Legend */
@@ -1056,7 +1056,7 @@ interface SeriesRender {
       }
       .strct-chart__tip-v {
         font-size: var(--text-sm);
-        font-weight: 700;
+        font-weight: 600;
         color: var(--t1);
         font-variant-numeric: tabular-nums;
       }
@@ -1099,7 +1099,7 @@ interface SeriesRender {
       }
       .strct-chart__tip-rv {
         color: var(--t1);
-        font-weight: 700;
+        font-weight: 600;
         font-variant-numeric: tabular-nums;
       }
 

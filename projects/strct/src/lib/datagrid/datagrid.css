@@ -186,6 +186,32 @@
 .strct-dg th[draggable] {
   cursor: grab;
 }
+/* A column that can be dragged says so: six dots in the header's leading
+   padding, where they take no room from the label. Until 8.10 the only sign
+   was the cursor, which is there once the pointer already is. They show on
+   hover and on focus, and always where there is no hover to wait for. */
+.strct-dg th[draggable]::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 3px;
+  top: 50%;
+  width: 6px;
+  height: 10px;
+  margin-block-start: -5px;
+  background: radial-gradient(circle, var(--t3) 1px, transparent 1.2px) 0 0 / 3px 3.4px;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  pointer-events: none;
+}
+.strct-dg th[draggable]:hover::before,
+.strct-dg th[draggable]:focus-within::before {
+  opacity: 1;
+}
+@media (hover: none) {
+  .strct-dg th[draggable]::before {
+    opacity: 1;
+  }
+}
 .strct-dg__th--drop {
   box-shadow: inset 3px 0 0 var(--acc);
 }
@@ -491,9 +517,12 @@
 .strct-dg th {
   position: relative;
   font-size: var(--text-sm);
-  font-weight: 600;
+  /* A header names a column; it is not a heading. 500 with the capitals let
+     out to 0.05em reads as a label, and leaves 600 to the things that are
+     titles (8.10; it was 600 at 0.4px). */
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.05em;
   color: var(--t2);
   background: var(--bg-2);
   white-space: nowrap;
@@ -542,17 +571,34 @@
 .strct-dg__th--sortable:hover .strct-dg__sorticon {
   color: var(--acc);
 }
+/* The handle is 9px to aim at and draws 1px of it at rest: a short rule on
+   the column's edge, so a boundary that can be dragged looks different from
+   one that cannot. Until 8.10 it was 4px wide and drew nothing until the
+   pointer was already on it. Hovered, focused or held, the rule runs the
+   header's height in the accent. */
 .strct-dg__resize {
   position: absolute;
   inset-inline-end: 0;
   top: 0;
   bottom: 0;
-  width: 4px;
+  width: 9px;
   cursor: col-resize;
   background: transparent;
   z-index: calc(var(--z-base) + 1);
 }
-.strct-dg__resize:hover {
+.strct-dg__resize::after {
+  content: '';
+  position: absolute;
+  inset-block: 27%;
+  inset-inline-end: 0;
+  width: 1px;
+  background: var(--b3);
+}
+.strct-dg__resize:hover::after,
+.strct-dg__resize:focus-visible::after,
+.strct-dg__resize:active::after {
+  inset-block: 0;
+  width: 3px;
   background: var(--acc);
 }
 .strct-dg td {

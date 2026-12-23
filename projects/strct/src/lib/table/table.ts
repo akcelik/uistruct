@@ -225,9 +225,10 @@ export class StrctCellDef<T = any> {
       }
       .strct-table th {
         font-size: var(--text-sm);
-        font-weight: 600;
+        /* The datagrid's header: a label, not a heading. */
+        font-weight: 500;
         text-transform: uppercase;
-        letter-spacing: 0.4px;
+        letter-spacing: 0.05em;
         color: var(--t2);
         background: var(--bg-2);
       }

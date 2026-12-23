@@ -100,7 +100,7 @@ import {
       }
       .strct-dtp__field:focus-within {
         outline: none;
-        border-color: var(--acc50);
+        border-color: var(--acc);
         box-shadow: 0 0 0 3px var(--acc18);
         background: var(--bg-1);
       }
@@ -131,16 +131,16 @@ import {
         font-size: var(--text-md);
         color: var(--t1);
         background: transparent;
-        border: 1px solid var(--b2);
+        border: 1px solid var(--b-control);
         border-radius: var(--radius-sm);
         cursor: pointer;
       }
       .strct-dtp__time:hover {
-        border-color: var(--b3);
+        border-color: var(--b-control-h);
       }
       .strct-dtp__time:focus-visible {
         outline: none;
-        border-color: var(--acc50);
+        border-color: var(--acc);
       }
       .strct-dtp__time:disabled {
         cursor: not-allowed;

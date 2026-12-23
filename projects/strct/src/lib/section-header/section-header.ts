@@ -120,7 +120,7 @@ export class StrctSectionHeaderActions {}
       .strct-sech__description {
         margin: 4px 0 0;
         font-size: var(--text-sm);
-        line-height: 1.5;
+        line-height: var(--leading-normal);
         color: var(--t3);
         max-width: 72ch;
       }

@@ -911,7 +911,7 @@ const clone = (v: VmSettings): VmSettings => JSON.parse(JSON.stringify(v)) as Vm
       .vms__name {
         margin: 0;
         font-size: 22px;
-        font-weight: 650;
+        font-weight: 600;
         color: var(--t1);
         letter-spacing: -0.01em;
       }
@@ -940,7 +940,7 @@ const clone = (v: VmSettings): VmSettings => JSON.parse(JSON.stringify(v)) as Vm
       }
       .vms__navgroup {
         font-size: 10.5px;
-        font-weight: 700;
+        font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.6px;
         color: var(--t3);
@@ -975,7 +975,7 @@ const clone = (v: VmSettings): VmSettings => JSON.parse(JSON.stringify(v)) as Vm
       .vms__navitem.is-active {
         background: var(--acc-m);
         color: var(--acc);
-        font-weight: 550;
+        font-weight: 500;
       }
       .vms__navitem.is-active .vms__navicon {
         color: var(--acc);
@@ -1052,7 +1052,7 @@ const clone = (v: VmSettings): VmSettings => JSON.parse(JSON.stringify(v)) as Vm
       }
       .f__n {
         font-size: 13px;
-        font-weight: 550;
+        font-weight: 500;
         color: var(--t1);
       }
       .f__h {
@@ -1200,7 +1200,7 @@ const clone = (v: VmSettings): VmSettings => JSON.parse(JSON.stringify(v)) as Vm
       }
       .card__name {
         max-width: 240px;
-        font-weight: 550;
+        font-weight: 500;
       }
       .card__grid {
         display: grid;
@@ -1313,7 +1313,7 @@ const clone = (v: VmSettings): VmSettings => JSON.parse(JSON.stringify(v)) as Vm
         align-items: center;
         gap: 8px;
         color: var(--t1);
-        font-weight: 550;
+        font-weight: 500;
       }
       .vms__dirtydot {
         width: 8px;

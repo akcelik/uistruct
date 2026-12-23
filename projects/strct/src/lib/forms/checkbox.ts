@@ -90,7 +90,9 @@ let checkboxCounter = 0;
         border-radius: var(--radius-sm);
         flex-shrink: 0;
         background: var(--bg-2);
-        border: 1px solid var(--b3);
+        /* The box is all there is to an unticked option, so its edge is the
+           control's boundary and not a divider (WCAG 1.4.11). */
+        border: 1px solid var(--b-control);
         color: transparent;
         transition:
           background 0.14s ease,

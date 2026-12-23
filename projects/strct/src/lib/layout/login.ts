@@ -336,7 +336,7 @@ import { StrctIcon } from '../icon/icon';
       }
       .strct-login__brandname {
         font-size: var(--text-md);
-        font-weight: 700;
+        font-weight: 600;
         letter-spacing: 2px;
         color: var(--t1);
       }
@@ -361,7 +361,7 @@ import { StrctIcon } from '../icon/icon';
       }
       .strct-login__kicker {
         font-size: var(--text-sm);
-        font-weight: 700;
+        font-weight: 600;
         letter-spacing: 1.6px;
         text-transform: uppercase;
         margin-block-end: 10px;

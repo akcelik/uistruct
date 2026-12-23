@@ -245,7 +245,7 @@ const NON_SGR_CSI_RE = /\u001b\[[0-9;]*[A-LN-Za-ln-z]/g;
       }
       /* ANSI palette — semantic tokens first, chart hues for the rest. */
       .strct-lv__seg-b {
-        font-weight: 700;
+        font-weight: 600;
       }
       .strct-lv__seg-c31 {
         color: var(--critical);
