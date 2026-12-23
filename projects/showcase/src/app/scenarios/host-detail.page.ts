@@ -267,7 +267,7 @@ import {
       .det__title {
         margin: 0;
         font-size: 22px;
-        font-weight: 650;
+        font-weight: 600;
         color: var(--t1);
       }
       .det__actions {
@@ -319,7 +319,7 @@ import {
       .det__big {
         display: block;
         font-size: 28px;
-        font-weight: 700;
+        font-weight: 600;
         color: var(--t1);
       }
       .det__big-label {

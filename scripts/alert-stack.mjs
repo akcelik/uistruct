@@ -11,7 +11,7 @@
  * a single bar from being a carousel that buries bad news: the rail, the tone
  * and the leading icon belong to the WORST alert present, whichever one is
  * being read. That cannot be checked by reading the template — the rail is a
- * border-inline-start whose colour a palette sets, a tone is a 12 per cent
+ * bar whose colour a palette sets, a tone is a 12 per cent
  * layer over the alert's own surface, and "whichever one is being read" only
  * exists after a real click. So all of it is asked of a browser:
  *
@@ -107,8 +107,22 @@ const BAR = `(() => {
     role: bar.getAttribute('role'),
     label: bar.getAttribute('aria-label'),
     classes: [...bar.classList].filter((c) => c.startsWith('strct-alert--')),
-    rail: cs.borderInlineStartColor,
-    railWidth: cs.borderInlineStartWidth,
+    // The rail is the bar inside the leading edge (8.10), not the edge.
+    rail: getComputedStyle(bar, '::before').borderInlineStartColor,
+    railWidth: getComputedStyle(bar, '::before').borderInlineStartWidth,
+    // A rail that is not drawn has a colour and a width too — the text's
+    // colour and 0px — and they do not change either as the bar is paged. So
+    // "it kept its colour" passed on a build with no bar at all. What the
+    // colour and width should be is read here, to be compared with.
+    railDrawn: getComputedStyle(bar, '::before').content !== 'none',
+    critical: (() => {
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--critical)';
+      bar.append(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    })(),
     message: sec.querySelector('.strct-alertbar__msg')?.textContent?.trim() ?? null,
     position: sec.querySelector('.strct-alertbar__pos')?.textContent?.trim() ?? null,
     iconColour: getComputedStyle(sec.querySelector('.strct-alert__icon')).color,
@@ -299,6 +313,11 @@ try {
     check(
       start.classes.includes('strct-alert--critical'),
       `${palette}/${theme}: the bar opens on the worst alert — classes "${start.classes.join(' ')}", at ${start.position}, reading "${start.message}"`,
+    );
+
+    check(
+      start.railDrawn && start.rail === start.critical && start.railWidth === '5px',
+      `${palette}/${theme}: the bar's rail is the critical one — ${start.railDrawn ? `${start.railWidth} of ${start.rail}` : 'nothing is drawn'}, against 5px of ${start.critical}`,
     );
 
     // page twice, onto milder alerts, and read the rail again

@@ -37,6 +37,30 @@
  *   2. contrast(--acc, --bg-0 | --bg-1 | --bg-2) >= 4.5, the contract the
  *      token file already states for an app's own `[data-accent]`.
  *
+ * And since 8.10 a third, because the verdicts have to be told from one
+ * another as well as from the accent:
+ *
+ *   3. every pair of --success, --warning and --critical stays ΔE >= 20
+ *      (CIE76, in CIELAB) once the colours have been put through a
+ *      deuteranopia and a protanopia simulation (Machado, Oliveira and
+ *      Fernandes 2009, severity 1.0), and each is >= 4.5:1 on --bg-1.
+ *
+ *   4. --t1, --t2 and --t3 are three tiers and not two: on --bg-1 each is at
+ *      least 1.3x the contrast of the one below it. On 8.9.1 the second and
+ *      third were 5.37 and 4.93:1 in arctic-dark (1.09x) and no further apart
+ *      than 1.21x anywhere, so two tokens drew one grey and a label could not
+ *      be told from the hint under it.
+ *
+ * Measured on 8.9.1, the pair that matters most was the one that failed.
+ * Under deuteranopia --success and --critical were:
+ *
+ *   arctic-dark 5   arctic-light 4   ember-dark 5   ember-light 6
+ *   sage-dark   7   sage-light   4            (43-53 with full colour vision)
+ *
+ * so on a datagrid the bar of a host at 86% and the bar of one at 44% were
+ * the same olive, and a progress bar carries no word beside it to fall back
+ * on. A badge does, which is why this was survivable and why it was not seen.
+ *
  * It does not check the categorical chart slots. Those are deliberately close
  * to the status hues in places — a line chart's fifth series being green says
  * nothing about health, because a series is named by its legend and not by its
@@ -57,7 +81,17 @@ const MIN_CONTRAST = 4.5;
 /** WCAG 1.4.11, for the accent line the header draws on its own dark surface. */
 const MIN_GRAPHIC = 3;
 
+/** A text tier is a tier when it is this many times the contrast of the next. */
+const MIN_TIER_STEP = 1.3;
+/** How far apart two verdicts must stay for an eye missing one cone type. */
+const MIN_APART = 20;
+
 const STATUS = ['--success', '--warning', '--critical'];
+const PAIRS = [
+  ['--success', '--critical'],
+  ['--success', '--warning'],
+  ['--warning', '--critical'],
+];
 const SURFACE = ['--bg-0', '--bg-1', '--bg-2'];
 
 const hex = (s) => {
@@ -92,6 +126,49 @@ const hueDeg = (c) => (Math.atan2(c.b, c.a) * 180) / Math.PI;
 const hueGap = (p, q) => {
   const d = Math.abs(hueDeg(p) - hueDeg(q)) % 360;
   return d > 180 ? 360 - d : d;
+};
+
+/** A text token is an rgba ink over a surface: what is painted is the mix. */
+const inkOn = (css, surface) => {
+  const n = (css.match(/[\d.]+/g) ?? []).map(Number);
+  if (n.length < 3) return null;
+  const a = n[3] ?? 1;
+  return [0, 1, 2].map((i) => n[i] * a + surface[i] * (1 - a));
+};
+
+/** sRGB -> CIELAB (D65), where the plain Euclidean distance is ΔE76. */
+function cielab(rgb) {
+  const [r, g, b] = rgb.map(lin);
+  const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047);
+  const y = f(0.2126 * r + 0.7152 * g + 0.0722 * b);
+  const z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+const apart = (p, q) => {
+  const [a, b] = [cielab(p), cielab(q)];
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+};
+/** What a colour becomes for an eye with one cone type missing: a matrix on
+ *  linear RGB, from Machado, Oliveira and Fernandes (2009) at severity 1.0. */
+const gamma = (v) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+const seenBy = (matrix) => (rgb) => {
+  const c = rgb.map(lin);
+  return matrix.map((row) =>
+    gamma(Math.min(1, Math.max(0, row[0] * c[0] + row[1] * c[1] + row[2] * c[2]))),
+  );
+};
+const VISION = {
+  deuteranopia: seenBy([
+    [0.367322, 0.860646, -0.227968],
+    [0.280085, 0.672501, 0.047413],
+    [-0.01182, 0.04294, 0.968881],
+  ]),
+  protanopia: seenBy([
+    [0.152286, 1.052583, -0.204868],
+    [0.114503, 0.786281, 0.099216],
+    [-0.003882, -0.048116, 1.051998],
+  ]),
 };
 
 const src = readFileSync(TOKENS, 'utf8');
@@ -178,8 +255,67 @@ for (const [scheme, vars] of blocks) {
     }
   }
 
+  // The verdicts against one another, for the two common colour-vision
+  // deficiencies. A pair that is only red against green is one colour there.
+  let closest = Infinity;
+  let closestPair = '';
+  for (const [kind, see] of Object.entries(VISION)) {
+    for (const [a, b] of PAIRS) {
+      const [p, q] = [hex(vars[a] ?? ''), hex(vars[b] ?? '')];
+      if (!p || !q) continue;
+      const d = apart(see(p), see(q));
+      if (d < closest) {
+        closest = d;
+        closestPair = `${a.slice(2)}/${b.slice(2)}, ${kind}`;
+      }
+      if (d < MIN_APART) {
+        problems.push(
+          `${scheme}: ${a} ${vars[a]} and ${b} ${vars[b]} are ΔE ${d.toFixed(1)} apart under ` +
+            `${kind} (needs ${MIN_APART}) — the two verdicts read as one colour`,
+        );
+      }
+    }
+  }
+  const card = hex(vars['--bg-1'] ?? '');
+  for (const role of STATUS) {
+    const rgb = hex(vars[role] ?? '');
+    if (!rgb || !card) continue;
+    const c = contrast(rgb, card);
+    if (c < MIN_CONTRAST) {
+      problems.push(
+        `${scheme}: ${role} ${vars[role]} on --bg-1 ${vars['--bg-1']} is ` +
+          `${c.toFixed(2)}:1 (needs ${MIN_CONTRAST}:1)`,
+      );
+    }
+  }
+
+  // The text tiers, as contrast on the card they are mostly read on.
+  const tiers = ['--t1', '--t2', '--t3'].map((t) => {
+    const ink = card && inkOn(vars[t] ?? '', card);
+    return ink ? contrast(ink, card) : 0;
+  });
+  if (tiers.some((t) => !t)) {
+    problems.push(`${scheme}: --t1, --t2 or --t3 is missing or is not an rgb()/rgba() colour`);
+  } else {
+    for (const [i, name] of [
+      [0, '--t1 over --t2'],
+      [1, '--t2 over --t3'],
+    ]) {
+      const step = tiers[i] / tiers[i + 1];
+      if (step < MIN_TIER_STEP) {
+        problems.push(
+          `${scheme}: ${name} is ${tiers[i].toFixed(2)}:1 against ${tiers[i + 1].toFixed(2)}:1 on ` +
+            `--bg-1, a step of ${step.toFixed(2)}x (needs ${MIN_TIER_STEP}x) — two tiers that read as one`,
+        );
+      }
+    }
+  }
+
   rows.push({
     scheme,
+    tiers,
+    closest,
+    closestPair,
     acc: vars['--acc'],
     worstDe,
     worstName,
@@ -210,7 +346,8 @@ for (const r of rows) {
     `  ${r.scheme.padEnd(13)} ${r.acc}  nearest ${r.worstName.slice(2).padEnd(8)} ` +
       `ΔE ${r.worstDe.toFixed(3)}  hue ${String(Math.round(r.worstHue)).padStart(3)}°  ` +
       `${r.worstContrast.toFixed(2)}:1 on ${r.worstSurface}, ` +
-      `${r.headerContrast.toFixed(2)}:1 on --hdr`,
+      `${r.headerContrast.toFixed(2)}:1 on --hdr;  verdicts ΔE ${r.closest.toFixed(1)} apart at worst ` +
+      `(${r.closestPair})`,
   );
 }
 
@@ -224,11 +361,18 @@ if (problems.length) {
 const tightest = rows.reduce((a, b) => (b.worstDe < a.worstDe ? b : a));
 const dimmest = rows.reduce((a, b) => (b.worstContrast < a.worstContrast ? b : a));
 const faintest = rows.reduce((a, b) => (b.headerContrast < a.headerContrast ? b : a));
+const nearest = rows.reduce((a, b) => (b.closest < a.closest ? b : a));
+const stepOf = (r) => Math.min(r.tiers[0] / r.tiers[1], r.tiers[1] / r.tiers[2]);
+const flattest = rows.reduce((a, b) => (stepOf(b) < stepOf(a) ? b : a));
 console.log(
   `\n✓ in all six schemes the accent is no verdict: the closest it comes to a ` +
     `status is ΔE ${tightest.worstDe.toFixed(3)} (${tightest.scheme}, ` +
     `${tightest.worstName.slice(2)}), and the least contrast it has on a surface is ` +
     `${dimmest.worstContrast.toFixed(2)}:1 (${dimmest.scheme}, ${dimmest.worstSurface}). ` +
     `The header line clears 1.4.11 everywhere, at worst ` +
-    `${faintest.headerContrast.toFixed(2)}:1 (${faintest.scheme}), and a link carries an underline.`,
+    `${faintest.headerContrast.toFixed(2)}:1 (${faintest.scheme}), and a link carries an underline. ` +
+    `The three verdicts stay apart without full colour vision: at worst ΔE ` +
+    `${nearest.closest.toFixed(1)} (${nearest.scheme}, ${nearest.closestPair}). The text tiers are ` +
+    `three: the smallest step between two of them is ${stepOf(flattest).toFixed(2)}x ` +
+    `(${flattest.scheme}, ${flattest.tiers.map((t) => t.toFixed(1)).join(' / ')}:1).`,
 );

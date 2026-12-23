@@ -203,7 +203,7 @@ function isTyping(event: KeyboardEvent): boolean {
       }
       .strct-hkh__title {
         font-size: var(--text-md);
-        font-weight: 650;
+        font-weight: 600;
         color: var(--t1);
       }
       .strct-hkh__headside {

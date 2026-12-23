@@ -252,7 +252,8 @@ export type StrctButtonSize = StrctControlSize | 'mini';
         --icon-size: var(--icon-size-sm);
         padding: 0 var(--space-3);
         font-size: var(--text-sm);
-        border-radius: var(--radius-sm);
+        /* The corner is the base's --radius-md at every size. sm and mini
+           were 4px until 8.10, beside a field of the same height at 6px. */
       }
       .strct-btn--lg {
         --control-h: var(--control-h-lg);
@@ -268,7 +269,6 @@ export type StrctButtonSize = StrctControlSize | 'mini';
         height: auto;
         padding: 2px var(--space-2);
         font-size: var(--text-sm);
-        border-radius: var(--radius-sm);
       }
       .strct-btn--block {
         display: flex;

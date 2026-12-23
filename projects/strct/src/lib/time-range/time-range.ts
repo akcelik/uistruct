@@ -187,7 +187,7 @@ export const STRCT_TIME_RANGE_PRESETS: StrctTimeRangePreset[] = [
       }
       .strct-tr__input {
         padding: 5px 8px;
-        border: 1px solid var(--b2);
+        border: 1px solid var(--b-control);
         border-radius: var(--radius-sm);
         background: var(--bg-2);
         color: var(--t1);

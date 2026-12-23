@@ -523,17 +523,19 @@ export class OverviewPage {
         { name: 'Hairline', varName: '--b1' },
         { name: 'Subtle', varName: '--b2' },
         { name: 'Strong', varName: '--b3' },
+        { name: 'Control edge', varName: '--b-control' },
       ],
     },
   ];
 
   protected readonly typeScale: TypeStep[] = [
+    { varName: '--text-xs', px: '11px', use: 'Overlines and marks (below the floor for prose)' },
     { varName: '--text-sm', px: '12px', use: 'Captions, labels, axis text (the floor)' },
     { varName: '--text-md', px: '13px', use: 'Body & control text' },
-    { varName: '--text-lg', px: '14px', use: 'Emphasized body, titles' },
-    { varName: '--text-xl', px: '16px', use: 'Section headings, hero banners' },
+    { varName: '--text-lg', px: '15px', use: 'Emphasized body, card titles' },
+    { varName: '--text-xl', px: '18px', use: 'Section headings, hero banners' },
     { varName: '--text-2xl', px: '22px', use: 'Display — gauge & donut centers' },
-    { varName: '--text-3xl', px: '26px', use: 'Display — metric tile values' },
+    { varName: '--text-3xl', px: '28px', use: 'Display — metric tile values' },
   ];
 
   protected readonly spaces = [1, 2, 3, 4, 5, 6].map((i) => ({

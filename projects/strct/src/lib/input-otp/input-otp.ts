@@ -121,7 +121,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
         font-size: var(--text-xl);
         color: var(--t1);
         background: var(--bg-2);
-        border: 1px solid var(--b2);
+        border: 1px solid var(--b-control);
         border-radius: var(--radius-lg);
         transition:
           border-color 0.14s ease,
@@ -133,7 +133,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
       }
       .strct-otp__box:focus {
         outline: none;
-        border-color: var(--acc50);
+        border-color: var(--acc);
         box-shadow: 0 0 0 3px var(--acc18);
         background: var(--bg-1);
       }

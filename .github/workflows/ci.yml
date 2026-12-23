@@ -405,6 +405,22 @@ jobs:
       - name: Assert every page loads without a word in the console
         if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/console-quiet.mjs
+      # 8.10.0: WCAG 1.4.11 asks 3:1 of the line that says where a control is,
+      # and up to 8.9 no control at rest drew one — a field had no border and a
+      # checkbox's was 1.4-1.7:1. Every form control on all 129 pages, in all
+      # six schemes: 1,554 read here, 1,452 problems on 8.9.1. A kind of
+      # control the gate has no row for fails too, so the next one cannot
+      # arrive unmeasured.
+      - name: Assert every control has a boundary that can be found
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/control-boundary.mjs
+      # 8.10.0: a column's resize handle, a header that can be dragged and a
+      # splitter's grip each showed nothing until the pointer was on them.
+      # Read with a real pointer, and with the mouse taken away for the touch
+      # case. 164 checks; 140 of them fail on 8.9.1.
+      - name: Assert a handle can be seen before the pointer finds it
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/grip-visible.mjs
       - id: showcase-dev
         if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: npx ng build showcase --configuration development

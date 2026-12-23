@@ -250,7 +250,7 @@ let comboboxCounter = 0;
       }
       .strct-cbx__field--multi:focus-within {
         outline: none;
-        border-color: var(--acc50);
+        border-color: var(--acc);
         box-shadow: 0 0 0 3px var(--acc18);
         background: var(--bg-1);
       }
@@ -408,7 +408,7 @@ let comboboxCounter = 0;
         white-space: nowrap;
       }
       .strct-cbx__match {
-        font-weight: 700;
+        font-weight: 600;
         color: var(--acc);
       }
       @keyframes strct-skeleton-pulse {

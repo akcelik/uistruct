@@ -125,7 +125,7 @@ const VARIANTS: Record<StrctEmptyVariant, { icon: string; tone: string }> = {
         margin: 0;
         max-width: 360px;
         font-size: var(--text-md);
-        line-height: 1.5;
+        line-height: var(--leading-normal);
         /* A sentence the reader is meant to act on: --t3 is the faint token
            and sits under AA on the darker surfaces. */
         color: var(--t2);

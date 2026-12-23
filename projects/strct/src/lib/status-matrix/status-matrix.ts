@@ -411,7 +411,7 @@ const ROLLUP_ID = '__strct_rollup__';
       }
       .strct-status-matrix__sr {
         position: absolute;
-        line-height: 1.5;
+        line-height: var(--leading-normal);
         width: 1px;
         height: 1px;
         overflow: hidden;

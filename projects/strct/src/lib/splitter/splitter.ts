@@ -109,15 +109,17 @@ import { strctLabels } from '../labels/labels';
         outline: 2px solid var(--acc50);
         outline-offset: -2px;
       }
+      /* A pill the eye can find before the pointer does. It was a 1.5px
+         hairline in --b2 until 8.10: 1.2-1.4:1 from the pane beside it. */
       .strct-split__grip {
-        width: 1.5px;
-        height: 26px;
+        width: 4px;
+        height: 32px;
         border-radius: var(--radius-xs);
-        background: var(--b2);
+        background: var(--t3);
       }
       .strct-split--vertical .strct-split__grip {
-        width: 26px;
-        height: 1.5px;
+        width: 32px;
+        height: 4px;
       }
       .strct-split--dragging {
         user-select: none;

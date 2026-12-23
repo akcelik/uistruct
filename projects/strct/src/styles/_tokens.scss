@@ -13,6 +13,7 @@
 //                   themes, so a card never reads as sunk into the page.
 //                                                        --hdr header surface
 //   --b1/--b2/--b3  hairline -> strong borders
+//   --b-control     the edge of something you type in or tick (3:1), -h on hover
 //   --t1..--t4      text (primary -> faint)              --inv inverse text
 //   --acc + acc-*   accent and its translucent tints
 //   --success/--warning/--critical semantic (success / warning / critical) + *-bg fills
@@ -117,7 +118,7 @@
 }
 
 [data-palette='arctic'][data-theme='dark'] {
-  --bg-0: #0c0e12;
+  --bg-0: #08090c;
   /* Categorical data palette (FR-CHART-15): fixed slot order per palette
      (the CVD-safety mechanism), slot 1 tracks the accent hue at data-grade
      chroma. Validator-passed per surface — see docs/chart-palette.md. */
@@ -136,21 +137,23 @@
   --bg-h: #272c35;
   --bg-a: #2e343e;
   --b1: rgba(255, 255, 255, 0.055);
-  --b2: rgba(255, 255, 255, 0.09);
-  --b3: rgba(255, 255, 255, 0.14);
+  --b2: rgba(255, 255, 255, 0.12);
+  --b3: rgba(255, 255, 255, 0.21);
+  --b-control: rgba(255, 255, 255, 0.4);
+  --b-control-h: rgba(255, 255, 255, 0.54);
   --t1: rgba(255, 255, 255, 0.9);
-  --t2: rgba(255, 255, 255, 0.52);
+  --t2: rgba(255, 255, 255, 0.68);
   --t3: rgba(255, 255, 255, 0.49);
   --t4: rgba(255, 255, 255, 0.15);
   --inv: #0e1015;
   --acc: #ccd2d9;
   --acc-h: #ccd2d9;
-  --success: #7da87e;
-  --success-bg: rgba(125, 168, 126, 0.12);
-  --warning: #bfae6a;
-  --warning-bg: rgba(191, 174, 106, 0.12);
-  --critical: #b87872;
-  --critical-bg: rgba(184, 120, 114, 0.12);
+  --success: #6bbea4;
+  --success-bg: rgba(107, 190, 164, 0.12);
+  --warning: #d3b460;
+  --warning-bg: rgba(211, 180, 96, 0.12);
+  --critical: #c97465;
+  --critical-bg: rgba(201, 116, 101, 0.12);
   --hdr: #12141a;
   --hdr-fg: rgba(255, 255, 255, 0.9);
   --sh: 0 1px 3px rgba(0, 0, 0, 0.5);
@@ -163,7 +166,7 @@
 }
 
 [data-palette='arctic'][data-theme='light'] {
-  --bg-0: #ebecee;
+  --bg-0: #e3e5e9;
   /* Categorical data palette (FR-CHART-15): fixed slot order per palette
      (the CVD-safety mechanism), slot 1 tracks the accent hue at data-grade
      chroma. Validator-passed per surface — see docs/chart-palette.md. */
@@ -182,21 +185,23 @@
   --bg-h: #dedfe2;
   --bg-a: #d4d6d9;
   --b1: rgba(0, 0, 0, 0.05);
-  --b2: rgba(0, 0, 0, 0.09);
-  --b3: rgba(0, 0, 0, 0.15);
+  --b2: rgba(0, 0, 0, 0.12);
+  --b3: rgba(0, 0, 0, 0.22);
+  --b-control: rgba(0, 0, 0, 0.5);
+  --b-control-h: rgba(0, 0, 0, 0.64);
   --t1: rgba(0, 0, 0, 0.9);
-  --t2: rgba(0, 0, 0, 0.62);
+  --t2: rgba(0, 0, 0, 0.72);
   --t3: rgba(0, 0, 0, 0.57);
   --t4: rgba(0, 0, 0, 0.14);
   --inv: #ffffff;
   --acc: #31363b;
   --acc-h: #ccd2d9;
-  --success: #4c7a4f;
-  --success-bg: rgba(76, 122, 79, 0.12);
-  --warning: #7d6f30;
-  --warning-bg: rgba(125, 111, 48, 0.12);
-  --critical: #a0635c;
-  --critical-bg: rgba(160, 99, 92, 0.12);
+  --success: #167663;
+  --success-bg: rgba(22, 118, 99, 0.12);
+  --warning: #7d6712;
+  --warning-bg: rgba(125, 103, 18, 0.12);
+  --critical: #85362b;
+  --critical-bg: rgba(133, 54, 43, 0.12);
   --hdr: #1c2330;
   --hdr-fg: rgba(255, 255, 255, 0.9);
   --sh: 0 1px 3px rgba(0, 0, 0, 0.06);
@@ -209,7 +214,7 @@
 }
 
 [data-palette='ember'][data-theme='dark'] {
-  --bg-0: #0d0b09;
+  --bg-0: #070605;
   /* Categorical data palette (FR-CHART-15): fixed slot order per palette
      (the CVD-safety mechanism), slot 1 tracks the accent hue at data-grade
      chroma. Validator-passed per surface — see docs/chart-palette.md. */
@@ -228,21 +233,23 @@
   --bg-h: #302b25;
   --bg-a: #37312a;
   --b1: rgba(255, 235, 210, 0.055);
-  --b2: rgba(255, 235, 210, 0.09);
-  --b3: rgba(255, 235, 210, 0.14);
+  --b2: rgba(255, 235, 210, 0.12);
+  --b3: rgba(255, 235, 210, 0.21);
+  --b-control: rgba(255, 235, 210, 0.43);
+  --b-control-h: rgba(255, 235, 210, 0.57);
   --t1: rgba(255, 240, 220, 0.88);
-  --t2: rgba(255, 235, 210, 0.59);
+  --t2: rgba(255, 235, 210, 0.7);
   --t3: rgba(255, 230, 200, 0.545);
   --t4: rgba(255, 225, 195, 0.14);
   --inv: #12100d;
   --acc: #d6d0c9;
   --acc-h: #d6d0c9;
-  --success: #8aaa7a;
-  --success-bg: rgba(138, 170, 122, 0.12);
-  --warning: #c4b060;
-  --warning-bg: rgba(196, 176, 96, 0.12);
-  --critical: #bf7e72;
-  --critical-bg: rgba(191, 126, 114, 0.12);
+  --success: #78c19d;
+  --success-bg: rgba(120, 193, 157, 0.12);
+  --warning: #d9b654;
+  --warning-bg: rgba(217, 182, 84, 0.12);
+  --critical: #cd7860;
+  --critical-bg: rgba(205, 120, 96, 0.12);
   --hdr: #15120f;
   --hdr-fg: rgba(255, 255, 255, 0.9);
   --sh: 0 1px 3px rgba(0, 0, 0, 0.5);
@@ -255,7 +262,7 @@
 }
 
 [data-palette='ember'][data-theme='light'] {
-  --bg-0: #eeebe7;
+  --bg-0: #e7e4e0;
   /* Categorical data palette (FR-CHART-15): fixed slot order per palette
      (the CVD-safety mechanism), slot 1 tracks the accent hue at data-grade
      chroma. Validator-passed per surface — see docs/chart-palette.md. */
@@ -274,21 +281,23 @@
   --bg-h: #e3ded8;
   --bg-a: #d9d4cd;
   --b1: rgba(80, 50, 20, 0.06);
-  --b2: rgba(80, 50, 20, 0.1);
-  --b3: rgba(80, 50, 20, 0.16);
+  --b2: rgba(80, 50, 20, 0.13);
+  --b3: rgba(80, 50, 20, 0.23);
+  --b-control: rgba(80, 50, 20, 0.64);
+  --b-control-h: rgba(80, 50, 20, 0.78);
   --t1: rgba(50, 35, 20, 0.9);
-  --t2: rgba(60, 40, 20, 0.74);
+  --t2: rgba(60, 40, 20, 0.83);
   --t3: rgba(70, 50, 30, 0.765);
   --t4: rgba(80, 55, 30, 0.14);
   --inv: #fdfcfa;
   --acc: #3a342f;
   --acc-h: #d6d0c9;
-  --success: #4c7a46;
-  --success-bg: rgba(76, 122, 70, 0.12);
-  --warning: #7d6e2c;
-  --warning-bg: rgba(125, 110, 44, 0.12);
-  --critical: #a0605a;
-  --critical-bg: rgba(160, 96, 90, 0.12);
+  --success: #0c775b;
+  --success-bg: rgba(12, 119, 91, 0.12);
+  --warning: #7f6407;
+  --warning-bg: rgba(127, 100, 7, 0.12);
+  --critical: #813026;
+  --critical-bg: rgba(129, 48, 38, 0.12);
   --hdr: #2a2118;
   --hdr-fg: rgba(255, 255, 255, 0.9);
   --sh: 0 1px 3px rgba(40, 25, 10, 0.07);
@@ -301,7 +310,7 @@
 }
 
 [data-palette='sage'][data-theme='dark'] {
-  --bg-0: #0a0e0d;
+  --bg-0: #050908;
   /* Categorical data palette (FR-CHART-15): fixed slot order per palette
      (the CVD-safety mechanism), slot 1 tracks the accent hue at data-grade
      chroma. Validator-passed per surface — see docs/chart-palette.md. */
@@ -320,21 +329,23 @@
   --bg-h: #283530;
   --bg-a: #2f3b36;
   --b1: rgba(210, 240, 225, 0.055);
-  --b2: rgba(210, 240, 225, 0.09);
-  --b3: rgba(210, 240, 225, 0.14);
+  --b2: rgba(210, 240, 225, 0.12);
+  --b3: rgba(210, 240, 225, 0.21);
+  --b-control: rgba(210, 240, 225, 0.45);
+  --b-control-h: rgba(210, 240, 225, 0.59);
   --t1: rgba(220, 242, 230, 0.88);
-  --t2: rgba(210, 235, 220, 0.62);
+  --t2: rgba(210, 235, 220, 0.74);
   --t3: rgba(200, 228, 215, 0.61);
   --t4: rgba(195, 222, 210, 0.14);
   --inv: #0d1210;
   --acc: #cbd3ce;
   --acc-h: #cbd3ce;
-  --success: #82aa82;
-  --success-bg: rgba(130, 170, 130, 0.12);
-  --warning: #b8ac6a;
-  --warning-bg: rgba(184, 172, 106, 0.12);
-  --critical: #b07a74;
-  --critical-bg: rgba(176, 122, 116, 0.12);
+  --success: #72c0a7;
+  --success-bg: rgba(114, 192, 167, 0.12);
+  --warning: #cbb260;
+  --warning-bg: rgba(203, 178, 96, 0.12);
+  --critical: #c17668;
+  --critical-bg: rgba(193, 118, 104, 0.12);
   --hdr: #101815;
   --hdr-fg: rgba(255, 255, 255, 0.9);
   --sh: 0 1px 3px rgba(0, 0, 0, 0.5);
@@ -347,7 +358,7 @@
 }
 
 [data-palette='sage'][data-theme='light'] {
-  --bg-0: #eaecea;
+  --bg-0: #e3e5e3;
   /* Categorical data palette (FR-CHART-15): fixed slot order per palette
      (the CVD-safety mechanism), slot 1 tracks the accent hue at data-grade
      chroma. Validator-passed per surface — see docs/chart-palette.md. */
@@ -366,21 +377,23 @@
   --bg-h: #dbe0dc;
   --bg-a: #d0d7d2;
   --b1: rgba(20, 60, 40, 0.06);
-  --b2: rgba(20, 60, 40, 0.1);
-  --b3: rgba(20, 60, 40, 0.16);
+  --b2: rgba(20, 60, 40, 0.13);
+  --b3: rgba(20, 60, 40, 0.23);
+  --b-control: rgba(20, 60, 40, 0.62);
+  --b-control-h: rgba(20, 60, 40, 0.76);
   --t1: rgba(18, 45, 30, 0.9);
-  --t2: rgba(25, 55, 38, 0.76);
+  --t2: rgba(25, 55, 38, 0.84);
   --t3: rgba(30, 60, 42, 0.76);
   --t4: rgba(35, 65, 45, 0.14);
   --inv: #fafcfb;
   --acc: #313733;
   --acc-h: #cbd3ce;
-  --success: #467a48;
-  --success-bg: rgba(70, 122, 72, 0.12);
-  --warning: #6f682d;
-  --warning-bg: rgba(111, 104, 45, 0.12);
-  --critical: #9a5e58;
-  --critical-bg: rgba(154, 94, 88, 0.12);
+  --success: #00765e;
+  --success-bg: rgba(0, 118, 94, 0.12);
+  --warning: #6e610e;
+  --warning-bg: rgba(110, 97, 14, 0.12);
+  --critical: #7c2e29;
+  --critical-bg: rgba(124, 46, 41, 0.12);
   --hdr: #1a2820;
   --hdr-fg: rgba(255, 255, 255, 0.9);
   --sh: 0 1px 3px rgba(10, 30, 20, 0.07);
@@ -392,6 +405,37 @@
   --shadow-floating: 0 8px 30px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--b2);
 }
 
+// The three text tiers are three. Until 8.10 arctic's --t2 and --t3 stood 5.4
+// and 4.9:1 on a dark card (6.2 and 5.1 on a light one): two tokens and one
+// grey, so a label and the hint under it were the same thing to the eye. --t2 moved
+// up and --t3 stayed where it was; each tier is now at least 1.3 times the
+// contrast of the one below it, on the card, in every scheme. --b2 and --b3
+// took a step too, and --bg-0 moved a step away from the card that sits on
+// it. `scripts/colour-roles.mjs` holds the tiers.
+//
+// --b-control is the edge of a control a person operates: a field, a checkbox,
+// a radio, a switch's track. --b1..--b3 are dividers — at their strongest they
+// stand 1.5-2.0:1 from the surface, which is right for a line that separates
+// two things and too little for the only thing that says "this is a box you
+// can type in". WCAG 1.4.11 asks 3:1 of that boundary, and before 8.10 no
+// control at rest drew one: a field had no border at all and a checkbox's was
+// 1.7:1. The value is the smallest alpha of the scheme's border ink that
+// reaches 3.1:1 against what is inside the box and what is around it, for
+// every surface a control is filled with (--bg-1, --bg-2, --bg-3) on every
+// surface it sits on (--bg-0 .. --bg-3). `scripts/control-boundary.mjs` reads
+// the result off every control on every page. --b-control-h is the same ink
+// one step up, for hover; focus and invalid keep --acc and --critical.
+//
+// The three verdicts are told apart by more than red against green. Until
+// 8.10 --success and --critical differed almost only on that axis: under a
+// deuteranopia simulation they sat ΔE 4-7 apart in all six schemes, so a full
+// bar and a healthy one were one olive. Now the green leans to teal, the amber
+// is a step lighter, and in the light themes the red is the darkest of the
+// three, so each pair is also apart in lightness or on the blue-yellow axis.
+// `scripts/colour-roles.mjs` holds every pair at ΔE >= 20 (CIE76) under both
+// deuteranopia and protanopia, in every scheme. No colour lost contrast on any
+// surface it is read on, its own 12% tint included.
+//
 // --acc is the interaction colour and it is deliberately monochrome: the
 // palette's own hue at a chroma too low to read as a colour, at the far end of
 // the lightness range. Green, amber and red belong to the status roles, and
@@ -447,6 +491,8 @@
     --b1: rgba(255, 255, 255, 0.14);
     --b2: rgba(255, 255, 255, 0.24);
     --b3: rgba(255, 255, 255, 0.36);
+    --b-control: rgba(255, 255, 255, 0.62);
+    --b-control-h: rgba(255, 255, 255, 0.78);
     --t2: rgba(255, 255, 255, 0.78);
     --t3: rgba(255, 255, 255, 0.62);
   }
@@ -454,6 +500,8 @@
     --b1: rgba(0, 0, 0, 0.18);
     --b2: rgba(0, 0, 0, 0.3);
     --b3: rgba(0, 0, 0, 0.42);
+    --b-control: rgba(0, 0, 0, 0.7);
+    --b-control-h: rgba(0, 0, 0, 0.82);
     --t2: rgba(0, 0, 0, 0.82);
     --t3: rgba(0, 0, 0, 0.7);
   }

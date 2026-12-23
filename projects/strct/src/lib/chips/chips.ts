@@ -63,7 +63,7 @@ import { StrctField } from '../forms/field';
         min-height: 38px;
         padding: 5px 8px;
         background: var(--bg-2);
-        border: 1px solid var(--b2);
+        border: 1px solid var(--b-control);
         border-radius: var(--radius-md);
         cursor: text;
         transition:
@@ -71,7 +71,7 @@ import { StrctField } from '../forms/field';
           box-shadow 0.14s ease;
       }
       .strct-chips:focus-within {
-        border-color: var(--acc50);
+        border-color: var(--acc);
         box-shadow: 0 0 0 3px var(--acc18);
         background: var(--bg-1);
       }

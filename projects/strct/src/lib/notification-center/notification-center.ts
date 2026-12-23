@@ -154,8 +154,8 @@ const MAX_BADGE = 99;
         background: var(--critical);
         color: var(--inv);
         font-size: var(--text-xs);
-        font-weight: 700;
-        line-height: 1.2;
+        font-weight: 600;
+        line-height: var(--leading-tight);
         text-align: center;
         pointer-events: none;
       }

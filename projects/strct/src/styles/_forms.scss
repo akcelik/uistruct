@@ -28,9 +28,16 @@
   /* A field is a recess, a button is a solid (FR-67-05). Before 7.0 the two
      resolved to the same 13px type, the same radius, the same 1px border and
      the same 32px height, so nothing but the fill said which one you type in
-     — and that fill was 1.083:1 from the surface behind it. */
+     — and that fill was 1.083:1 from the surface behind it.
+
+     From 7.0 to 8.9 the recess had no edge at all, and the fill alone stood
+     1.10-1.24:1 from a card: under the 3:1 WCAG 1.4.11 asks of the line that
+     says where a control is. 8.10 gives the recess an edge in --b-control.
+     It is still not a button's box: a neutral button is raised (--bg-1) behind
+     a divider-weight edge, a field is sunk (--bg-3, the inset shadow) behind
+     one about twice as strong. `scripts/weight-ladder.mjs` holds both halves. */
   background: var(--bg-3);
-  border: 1px solid transparent;
+  border: 1px solid var(--b-control);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
   border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-3);
@@ -45,7 +52,7 @@
 }
 
 .strct-control:hover {
-  border-color: var(--b3);
+  border-color: var(--b-control-h);
 }
 
 .strct-control:focus,

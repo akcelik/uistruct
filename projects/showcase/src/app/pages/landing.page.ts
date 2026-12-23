@@ -196,7 +196,7 @@ interface Feature {
       .hero__title {
         margin: 14px 0 0;
         font-size: clamp(30px, 3.6vw, 46px);
-        font-weight: 700;
+        font-weight: 600;
         line-height: 1.05;
         letter-spacing: -0.025em;
         text-wrap: balance;
@@ -273,7 +273,7 @@ interface Feature {
       .fact strong {
         display: block;
         font-size: 26px;
-        font-weight: 700;
+        font-weight: 600;
         letter-spacing: -0.02em;
         color: var(--t1);
         font-variant-numeric: tabular-nums;
@@ -389,7 +389,7 @@ interface Feature {
       .cats__head h2 {
         margin: 0;
         font-size: 22px;
-        font-weight: 650;
+        font-weight: 600;
         color: var(--t1);
       }
       .cats__head p {

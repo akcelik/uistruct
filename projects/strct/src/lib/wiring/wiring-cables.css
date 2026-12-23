@@ -93,7 +93,7 @@
   border-radius: var(--radius-pill);
   background: var(--bg-1);
   font-size: var(--text-xs);
-  line-height: 1.5;
+  line-height: var(--leading-normal);
   color: var(--t2);
   white-space: nowrap;
   /* Placed from its own rendered size, so it is not drawn until it has

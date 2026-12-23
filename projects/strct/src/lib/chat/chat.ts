@@ -280,7 +280,7 @@ export class StrctChatThread {
         background: var(--bg-2);
         color: var(--t1);
         font-size: var(--text-md);
-        line-height: 1.5;
+        line-height: var(--leading-normal);
         min-width: 0;
         overflow-wrap: anywhere;
       }
@@ -415,7 +415,7 @@ export class StrctChatMessage {
         align-items: flex-end;
         gap: 4px;
         padding: 4px 4px 4px var(--space-3);
-        border: 1px solid var(--b2);
+        border: 1px solid var(--b-control);
         border-radius: var(--radius-lg);
         background: var(--bg-2);
         transition:
@@ -423,7 +423,7 @@ export class StrctChatMessage {
           box-shadow 0.14s ease;
       }
       .strct-composer__box:focus-within {
-        border-color: var(--acc50);
+        border-color: var(--acc);
         box-shadow: 0 0 0 3px var(--acc18);
         background: var(--bg-1);
       }

@@ -5,6 +5,138 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.10.0] - 2026-12-23
+
+A design pass over what the eye uses to find things: where a control is, which
+of three verdicts a colour is, which text matters more, and what can be dragged.
+No API changes; every screen looks a little different.
+
+### Changed
+
+- **Every control you type into or tick has an edge at rest.** WCAG 1.4.11 asks
+  3:1 of the line that says where a control is, and no control at rest had one:
+  a text field drew no border and its fill stood 1.05-1.24:1 from what was
+  behind it, and an unticked checkbox, a radio and a switch's track were drawn
+  in the strongest divider colour, 1.2-1.7:1. They are now edged in a new token,
+  `--b-control`: the field skin (`.strct-control`, so input, textarea, select,
+  number, password, date, mask, the select and tree-select triggers), combobox,
+  searchbox, one-time-code boxes, chips, the datetime picker's time selects, a
+  field with a prefix or suffix, the chat composer, the file drop zone, the time
+  range's own inputs, the datagrid's filter input, and the checkbox, radio and
+  toggle. Hover takes the edge one step up (`--b-control-h`); focus and invalid
+  keep the accent and the critical colour.
+- **This changes a rule 7.0 made.** FR-67-05 told a field from a button by
+  taking the field's border away: "a field is a recess, a button is a solid".
+  A recess with no edge is what failed 1.4.11. The field keeps its sunk fill and
+  gains an edge about twice as strong as a neutral button's, and
+  `scripts/weight-ladder.mjs` now holds that difference instead of the missing
+  border.
+- **Focus on those boxes is the full accent.** Eight of them marked focus with
+  `--acc50`, which over a field is the same grey as the new resting edge. They
+  take `--acc`, as the field skin always did.
+- **Success, warning and critical can be told apart without red against
+  green.** The three differed almost only on that axis: under a deuteranopia
+  simulation success and critical sat ΔE 4-7 apart in all six schemes. The
+  green now leans to teal, the amber is a step lighter, and in the light themes
+  the red is the darkest of the three. Every pair is at least ΔE 20 (CIE76)
+  under deuteranopia and protanopia, in every scheme, and no colour lost
+  contrast on a surface it is read on.
+- **Three text tiers that are three.** `--t2` and `--t3` read as one: 5.4 and
+  4.9:1 on a dark card. `--t2` is stronger (7.6-9.2:1 on the card across the
+  six schemes) and `--t3` is where it was, so a label and a hint are different
+  things again. `--b2` and `--b3` are a step darker (1.26-1.45 and 1.53-1.98:1
+  from the card), and the page ground is a step further from the card on it
+  (1.22:1 dark, 1.26:1 light).
+- **Three font weights, not five.** The library wrote 650 in 5 places and 700
+  in 13, and one file drew both: the embedded faces are 400, 500, 600 and 700,
+  so the browser drew 650 with the 700 file (the same text is 488.17px wide at
+  either). Those are now 600, which is the weight a title has everywhere else.
+- **A card's title is one step above the text it heads**: `--text-lg`, 15px,
+  whether it is passed as `heading` or projected into the header. At 13px it
+  was the size of the body and only its weight said it was a title. A badge or
+  a `[strctCardHeaderMeta]` beside the title keeps its size, and so does an
+  overline header.
+- **A table header is a label**: 500 with the capitals let out to 0.05em, in
+  `strct-datagrid` and `strct-table`. It was 600 at 0.4px.
+- **A tone rail is a straight bar.** On an alert, a toast, a hero, a card and a
+  metric tile it was the leading border, 3-5px wide, and a border follows the
+  corner it meets: round a 10px radius it bent into a hook at each end. It is
+  now a bar inside the leading edge that stops short of both corners; in a box
+  too low for that, a one-line alert, it takes the middle half. The 3 / 4 / 5px
+  severity step is unchanged. The text of a toned box starts 2-4px further left
+  than it did, and at the same x whatever the tone.
+- **Every button has the field's corner**: `sm` and `mini` were 4px beside a
+  field of the same height at 6px.
+- **A column's resize handle can be seen and hit.** It was 4px wide and drew
+  nothing until the pointer was on it. It is 9px to aim at and draws a 1px rule
+  on the edge of every column that can be resized, and of no other; under the
+  pointer, focused or held, the rule runs the header's height in the accent.
+- **A header that can be dragged says so**: six dots in its leading padding on
+  hover and on focus, and always on a screen that cannot hover. The label does
+  not move when they arrive.
+- **A splitter's grip is a 4 x 32px pill** in `--t3`. It was a 1.5px hairline in
+  `--b2`, 1.2-1.4:1 from the panes.
+
+### Added
+
+- **`--b-control` and `--b-control-h`**, in all six schemes and under
+  `prefers-contrast: more`: the edge of a control a person operates, as distinct
+  from `--b1..--b3`, which are dividers. The smallest alpha of each scheme's
+  border ink that reaches 3.1:1 against what is inside the box and what is
+  around it, for every surface a control is filled with on every surface it
+  sits on.
+
+### Fixed
+
+- The type scale table on the docs site's overview page gave `--text-lg` as
+  14px, `--text-xl` as 16px and `--text-3xl` as 26px, and left `--text-xs` out.
+  They are 15, 18, 28 and 11px.
+- Eleven line-heights written as `1.5` and `1.2` are `--leading-normal` and
+  `--leading-tight`, which is what those tokens are. Nothing moves.
+
+### Measured
+
+- `scripts/control-boundary.mjs` is new, and CI runs it: every form control on
+  all 129 pages of the docs site, in six schemes, has to map to a box the gate
+  knows and that box's edge has to be 3:1 against what is inside and around it.
+  1,554 controls, the weakest 3.12:1; on 8.9.1 it reports 1,452 problems and a
+  weakest of 1.05:1. A kind of control it has no row for fails, and it first
+  weakens one field and adds one stranger and has to catch both. It also
+  focuses one of each of the 14 kinds of box in every scheme and fails if the
+  only sign of focus is an edge under 1.5:1 from the resting one.
+- `scripts/grip-visible.mjs` is new, and CI runs it: 164 checks with a real
+  pointer, 140 of which fail on 8.9.1. A headless browser has no mouse, so to
+  it `(hover: none)` is true and a mark meant for touch screens reads as the
+  resting state; the gate gives the browser a mouse, and takes it away again
+  for the touch case. The visual baselines are shot with the mouse.
+- `scripts/colour-roles.mjs` holds two more things in all six schemes: every
+  pair of verdicts at ΔE 20 under both simulations (the closest is 20.2), and
+  each text tier at 1.3 times the contrast of the next (the smallest step is
+  1.36). On 8.9.1 it reports 28 problems: the closest pair is ΔE 4.1 and the
+  smallest tier step 1.09.
+- `scripts/weight-ladder.mjs` (259 to 335 checks, 92 of which fail on 8.9.1) holds
+  the new field rule — an edge of 3:1, 1.5 times a neutral button's, over
+  another fill — that a rail is a straight bar clear of its corners, and that
+  a card's title is larger than its body both ways it can be given. The first
+  version of that last change sized the heading element only; every projected
+  title stayed 13px, and it was a reading in Chrome that said so.
+- `scripts/alert-stack.mjs` (89 to 95 checks) now reads that the bar's rail is
+  drawn, 5px and critical before it asks whether it stays that way. A rail
+  that is not there has a colour and a width too, and they do not change
+  either: the old check passed on a build with no rail at all.
+- Not held by a gate, read once in Chrome: the time range's inputs and the
+  datagrid's filter input live inside popovers that are closed at rest; opened,
+  their edges are 3.45-3.89:1 in the six schemes.
+- Not changed, and why: a range slider, a knob, a segmented control, a rating,
+  the datagrid's native selection radio and the command palette's input are
+  not boxes with an edge, and `control-boundary` lists each with its reason.
+  Letter-spacing has no scale to bind to, so its fifteen values stay as written.
+- No new specs, 1,712 as before: every change here is in what the browser
+  draws, and jsdom has no layout and no computed colour. The claims are held by
+  the gates above.
+- 126 of the 132 visual baselines are reshot. 77 had moved past the gate's
+  threshold, 8 of them in size: a page of cards is taller by its titles.
+
 ## [8.9.1] - 2026-12-23
 
 Three things the library did that nobody had asked it to do. No API changes.

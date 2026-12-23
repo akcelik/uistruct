@@ -182,7 +182,7 @@ interface HostOption {
       .wiz__title {
         margin: 0;
         font-size: 24px;
-        font-weight: 650;
+        font-weight: 600;
         color: var(--t1);
         letter-spacing: -0.01em;
       }

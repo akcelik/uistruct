@@ -216,7 +216,7 @@ function badgeFor(status: DcObject['status']) {
       }
       .detail-title {
         font-size: 20px;
-        font-weight: 700;
+        font-weight: 600;
         color: var(--t1);
         margin: 0;
       }

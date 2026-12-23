@@ -82,12 +82,25 @@ import { StrctStatus } from '../status';
         margin-block-start: auto;
       }
 
-      /* Tone rail on the leading edge — same language as alert / hero. */
-      .strct-card--accent {
+      /* Tone rail on the leading edge — same language as alert / hero: a
+         straight bar inside the edge, clear of both corners. It was a 3px
+         border until 8.10, which bent round the card's 10px corners. ::before
+         is the loading bar's, so the rail is ::after. */
+      .strct-card--accent::after,
+      .strct-card--success::after,
+      .strct-card--warning::after,
+      .strct-card--critical::after {
+        content: '';
+        position: absolute;
+        inset-block: min(calc(var(--radius-lg) + 2px), 25%);
+        inset-inline-start: 0;
         border-inline-start: 3px solid var(--acc);
+        border-start-end-radius: var(--radius-xs);
+        border-end-end-radius: var(--radius-xs);
+        pointer-events: none;
       }
-      .strct-card--success {
-        border-inline-start: 3px solid var(--success);
+      .strct-card--success::after {
+        border-inline-start-color: var(--success);
       }
       /* Severity rides on surface and weight, not hue alone — the same
          language the alert took in 7.0 (FR-67-06). A card is a much bigger
@@ -96,13 +109,13 @@ import { StrctStatus } from '../status';
          worst thing on a screen is the first thing seen, not the loudest
          thing in the room. accent and success keep the plain 3px rail; they
          are not severities. */
-      .strct-card--warning {
+      .strct-card--warning::after {
         border-inline-start: 4px solid var(--warning);
       }
       .strct-card--warning > strct-card-header {
         background: var(--warning-bg);
       }
-      .strct-card--critical {
+      .strct-card--critical::after {
         border-inline-start: 5px solid var(--critical);
       }
       .strct-card--critical > strct-card-header {
@@ -323,6 +336,16 @@ export class StrctCard {
         align-items: center;
         gap: var(--space-2);
         min-width: 0;
+        /* The title is one step above the body it heads (8.10). At --text-md
+           it was the size of the text under it, and only its weight said it
+           was a title. Set here and not on the heading element, because a
+           title is as often projected as passed in: both inherit it. What
+           sits beside the title keeps the size it had. */
+        font-size: var(--text-lg);
+      }
+      .strct-card__hmain > [strctCardHeaderMeta],
+      .strct-card__header--overline .strct-card__hmain {
+        font-size: var(--text-md);
       }
       .strct-card__hend {
         display: flex;

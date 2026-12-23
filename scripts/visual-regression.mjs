@@ -21,7 +21,16 @@ const OUT_DIR = 'visual-artifacts';
 const WIDTH = 1280;
 const HEIGHT = 900;
 const { PORT, server, closeChrome, cdpTarget } = await startGate({
-  flags: ['--force-device-scale-factor=1', `--window-size=${WIDTH},${HEIGHT}`, '--hide-scrollbars'],
+  flags: [
+    '--force-device-scale-factor=1',
+    `--window-size=${WIDTH},${HEIGHT}`,
+    '--hide-scrollbars',
+    // A headless browser has no mouse, so `(hover: none)` matches and a page
+    // is drawn as a touch screen would draw it — a datagrid's drag marks all
+    // showing. The baselines are a desktop's (scripts/grip-visible.mjs
+    // measured this, and holds the touch case).
+    '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
+  ],
 });
 /** Fail when more than this fraction of pixels differ. */
 const MAX_DIFF_RATIO = 0.005;

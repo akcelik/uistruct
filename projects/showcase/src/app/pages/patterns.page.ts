@@ -175,7 +175,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
         >
           <strct-badge strctLoginBrandMeta status="accent">APPLIANCE</strct-badge>
           <ng-container strctLoginAside>
-            <h2 style="margin: 0 0 12px; font-size: 22px; line-height: 1.15; font-weight: 700;">
+            <h2 style="margin: 0 0 12px; font-size: 22px; line-height: 1.15; font-weight: 600;">
               Command your infrastructure.
             </h2>
             <p
@@ -480,7 +480,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
       }
       .auth-brand__name {
         font-size: 13px;
-        font-weight: 700;
+        font-weight: 600;
         letter-spacing: 2px;
         color: var(--t1);
       }
@@ -499,7 +499,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
       }
       .auth-kicker {
         font-size: 11.5px;
-        font-weight: 700;
+        font-weight: 600;
         letter-spacing: 1.6px;
         text-transform: uppercase;
         margin-bottom: 10px;
@@ -509,7 +509,7 @@ import { DemoBlock, PageHeader } from '../ui/demo';
         margin: 0;
         font-size: 24px;
         line-height: 1.14;
-        font-weight: 700;
+        font-weight: 600;
         letter-spacing: -0.015em;
         color: var(--t1);
         text-wrap: balance;

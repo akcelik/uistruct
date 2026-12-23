@@ -66,6 +66,7 @@ export class StrctAlertActions {}
          tone, and for warning and critical a tone fill and a heavier rail,
        instead of a fully tinted background. */
       .strct-alert {
+        position: relative;
         display: block;
         padding: var(--space-2) var(--space-3);
         border-radius: var(--radius-lg);
@@ -73,7 +74,22 @@ export class StrctAlertActions {}
         color: var(--t1);
         background: var(--bg-1);
         border: 1px solid var(--b2);
+      }
+      /* The rail is a bar laid inside the leading edge, not the edge itself.
+         Until 8.10 it was a 3px border, and a border follows the corner it
+         meets: round a 10px radius it bent into a hook at both ends. The
+         bar stops short of both corners, and in a box too low for that it
+         takes the middle half. Drawn as a border so that forced colours,
+         which drop a background, still show it. */
+      .strct-alert::before {
+        content: '';
+        position: absolute;
+        inset-block: min(calc(var(--radius-lg) + 2px), 25%);
+        inset-inline-start: 0;
         border-inline-start: 3px solid var(--acc);
+        border-start-end-radius: var(--radius-xs);
+        border-end-end-radius: var(--radius-xs);
+        pointer-events: none;
       }
       /* Severity rides on surface and weight, not hue alone (FR-67-06). The
          rail is a rail, not a border weight: 3px for a note, 4px for a
@@ -89,12 +105,16 @@ export class StrctAlertActions {}
          hole in it. Layered, the same tone is 1.17:1 from a quiet alert. */
       .strct-alert--warning {
         background-image: linear-gradient(var(--warning-bg), var(--warning-bg));
+      }
+      .strct-alert--warning::before {
         border-inline-start-width: 4px;
       }
       .strct-alert--critical {
         background-image: linear-gradient(var(--critical-bg), var(--critical-bg));
-        border-inline-start-width: 5px;
         box-shadow: 0 1px 0 var(--b1);
+      }
+      .strct-alert--critical::before {
+        border-inline-start-width: 5px;
       }
       .strct-alert--critical .strct-alert__body {
         font-weight: 500;
@@ -144,19 +164,19 @@ export class StrctAlertActions {}
         background: var(--bg-3);
       }
 
-      .strct-alert--success {
+      .strct-alert--success::before {
         border-inline-start-color: var(--success);
       }
       .strct-alert--success strct-icon {
         color: var(--success);
       }
-      .strct-alert--warning {
+      .strct-alert--warning::before {
         border-inline-start-color: var(--warning);
       }
       .strct-alert--warning strct-icon {
         color: var(--warning);
       }
-      .strct-alert--critical {
+      .strct-alert--critical::before {
         border-inline-start-color: var(--critical);
       }
       .strct-alert--critical strct-icon {

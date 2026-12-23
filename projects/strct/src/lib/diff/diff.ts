@@ -334,7 +334,7 @@ export function strctComputeDiff(before: string, after: string): StrctDiffRow[] 
       .strct-diff__row--add .strct-diff__sign,
       .strct-diff__cell--add.strct-diff__sign {
         color: var(--success);
-        font-weight: 700;
+        font-weight: 600;
       }
       .strct-diff__row--del,
       .strct-diff__cell--del {
@@ -343,7 +343,7 @@ export function strctComputeDiff(before: string, after: string): StrctDiffRow[] 
       .strct-diff__row--del .strct-diff__sign,
       .strct-diff__cell--del.strct-diff__sign {
         color: var(--critical);
-        font-weight: 700;
+        font-weight: 600;
       }
       .strct-diff__table--split .strct-diff__text {
         width: 50%;

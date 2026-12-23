@@ -135,7 +135,7 @@ export class StrctPageHeaderTitleMeta {}
       .strct-ph__title {
         margin: 0;
         font-size: var(--text-2xl);
-        font-weight: 700;
+        font-weight: 600;
         letter-spacing: -0.01em;
         color: var(--t1);
         text-wrap: balance;

@@ -136,13 +136,13 @@ let tourCounter = 0;
       }
       .strct-tour__title {
         font-size: var(--text-md);
-        font-weight: 650;
+        font-weight: 600;
         color: var(--t1);
         margin-bottom: 6px;
       }
       .strct-tour__body {
         font-size: var(--text-md);
-        line-height: 1.5;
+        line-height: var(--leading-normal);
         color: var(--t2);
         margin-bottom: 12px;
       }

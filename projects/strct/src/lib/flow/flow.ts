@@ -544,7 +544,7 @@ export type StrctFlowOrientation = 'horizontal' | 'vertical';
         border-radius: var(--radius-pill);
         background: var(--bg-1);
         font-size: var(--text-xs);
-        line-height: 1.5;
+        line-height: var(--leading-normal);
         color: var(--t2);
         white-space: nowrap;
         /* Placed from its own rendered size, so it is not drawn until it has
@@ -761,11 +761,11 @@ export type StrctFlowOrientation = 'horizontal' | 'vertical';
         font-size: var(--text-md);
         font-weight: 600;
         color: var(--t1);
-        line-height: 1.2;
+        line-height: var(--leading-tight);
       }
       .strct-flow__role {
         font-size: var(--text-sm);
-        font-weight: 700;
+        font-weight: 600;
         letter-spacing: 0.4px;
         color: var(--t3);
       }

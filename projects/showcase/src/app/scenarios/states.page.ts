@@ -96,7 +96,7 @@ import {
       .st__title {
         margin: 0;
         font-size: 24px;
-        font-weight: 650;
+        font-weight: 600;
         color: var(--t1);
         letter-spacing: -0.01em;
       }
@@ -166,7 +166,7 @@ import {
       }
       .st__code {
         font-size: 13px;
-        font-weight: 700;
+        font-weight: 600;
         letter-spacing: 1px;
         color: var(--t3);
         font-family: var(--font-data);

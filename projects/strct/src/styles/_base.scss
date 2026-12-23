@@ -91,7 +91,7 @@ pre code {
 .strct-text-hint {
   color: var(--t3);
   font-size: var(--text-sm);
-  line-height: 1.5;
+  line-height: var(--leading-normal);
 }
 
 .strct-text-overline {
