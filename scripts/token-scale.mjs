@@ -1,4 +1,3 @@
-console.error("CI proof: failed on purpose, to show that the gates after this one still run."); process.exit(1);
 /**
  * The scale gate: a component stylesheet may not invent a size.
  *

@@ -1,4 +1,3 @@
-console.error("CI proof: failed on purpose, to show that the gates after this one still run."); process.exit(1);
 /**
  * The grid's geometry, which only a browser can answer: a column is the width
  * it was given, the table stays inside its container, and a single-line row
