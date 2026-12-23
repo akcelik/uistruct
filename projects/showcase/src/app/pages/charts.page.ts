@@ -32,6 +32,7 @@ import {
   StrctStatusMatrix,
   StrctWiring,
   StrctWiringLink,
+  StrctWiringPort,
   StrctWiringNode,
 } from 'strct';
 import { DemoBlock, PageHeader } from '../ui/demo';
@@ -887,6 +888,46 @@ import { DemoBlock, PageHeader } from '../ui/demo';
     </app-demo>
 
     <app-demo
+      anchor="wiring-panel"
+      owner="wiring"
+      heading="A patch panel"
+      description="FR-96: which port of each machine lands on which port of which switch, drawn the way the rack is. orientation='vertical' stands the devices of a column side by side in a row, hosts above and switches below, with their ports along the edge that faces the run; a cable leaves and arrives straight up and down. Ports that share a group are drawn in one labelled box, in their own order. tone='none' draws everything in the text colour. The arrow keys turn with the map: ← and → walk a row, ↑ and ↓ follow the cable. Binding picked makes each device's name something to press: its cables are drawn strong and the others recede, and pressing it again clears that."
+      code='<strct-wiring [nodes]="nodes" [links]="links" orientation="vertical" tone="none" navigable [(picked)]="device" />'
+    >
+      <div class="wiring-demo">
+        <strct-wiring
+          [nodes]="panelNodes"
+          [links]="panelLinks"
+          orientation="vertical"
+          tone="none"
+          navigable
+          [(selected)]="panelLink"
+          [(picked)]="panelPick"
+        />
+      </div>
+    </app-demo>
+
+    <app-demo
+      anchor="wiring-faceplate"
+      owner="wiring"
+      heading="Faceplates and states without a colour"
+      description="FR-96: a device with a faceplate draws every socket it has, whether or not anything is known of it. LEAF-A has 48 access ports and 6 uplinks: the filled sockets are the ones these hosts land on, and only they are stops for the keyboard. Its numbers are drawn where they fit, and a hidden one shows on hover and on focus. LEAF-B is a model nobody has a list for, so it draws the ports that were heard and no more. Nothing here says its state with a colour. A mark sits beside the port and its markLabel is read out with it: ! for a cable on the wrong port, ? for a capture that failed, a clock for a stale reading, a ring for no baseline, and an outlined port for one that is missing. The line says it too: dashed for a cable that was expected and not heard, dotted for a last known one, thin dashes to the port where one should have been."
+      code='{ id: "leaf-a", label: "LEAF-A", ports, faceplate: { slots } }  ·  { id: "p", label: "1", group: "NIC2", mark: "alert", markLabel: "Mismatch" }  ·  { id: "l", from, to, line: "thin-dashed" }'
+    >
+      <div class="wiring-demo">
+        <strct-wiring
+          [nodes]="stateNodes"
+          [links]="stateLinks"
+          orientation="vertical"
+          tone="none"
+          navigable
+          [(selected)]="stateLink"
+          [(picked)]="statePick"
+        />
+      </div>
+    </app-demo>
+
+    <app-demo
       anchor="status-matrix"
       owner="status-matrix"
       heading="Checks by node"
@@ -1380,6 +1421,113 @@ export class ChartsPage implements OnDestroy {
   protected toggleHost(node: StrctWiringNode): void {
     if (node.column === 0) this.openHost.update((at) => (at === node.id ? null : node.id));
   }
+
+  // FR-96: the drawing HyperStruct's operators approved, hosts above and the
+  // two switches below. Each host has two adapters of two ports, and each
+  // adapter reaches both switches.
+  private static panel(hosts: number): { nodes: StrctWiringNode[]; links: StrctWiringLink[] } {
+    const nodes: StrctWiringNode[] = [];
+    const links: StrctWiringLink[] = [];
+    const heard: Record<string, StrctWiringPort[]> = { a: [], b: [] };
+    for (let h = 1; h <= hosts; h++) {
+      const ports: StrctWiringPort[] = [];
+      for (let nic = 1; nic <= 2; nic++) {
+        for (const [i, leaf] of ['a', 'b'].entries()) {
+          const id = `h${h}n${nic}p${i + 1}`;
+          const eth = (h - 1) * 2 + nic;
+          ports.push({ id, label: `${i + 1}`, group: `NIC${nic}` });
+          heard[leaf].push({ id: `${leaf}${eth}`, label: `${eth}` });
+          links.push({ id: `c-${id}`, from: id, to: `${leaf}${eth}` });
+        }
+      }
+      nodes.push({ id: `h${h}`, label: `hv-node-0${h}`, column: 0, ports });
+    }
+    for (const leaf of ['a', 'b']) {
+      nodes.push({
+        id: `leaf-${leaf}`,
+        label: `LEAF-${leaf.toUpperCase()}`,
+        column: 1,
+        ports: heard[leaf],
+      });
+    }
+    return { nodes, links };
+  }
+
+  private static readonly PANEL = ChartsPage.panel(4);
+  protected readonly panelNodes = ChartsPage.PANEL.nodes;
+  protected readonly panelLinks = ChartsPage.PANEL.links;
+  protected readonly panelLink = signal<string | null>(null);
+  protected readonly panelPick = signal<string | null>(null);
+
+  /** The same fabric with eight hosts, and one of everything that goes wrong. */
+  private static states(): { nodes: StrctWiringNode[]; links: StrctWiringLink[] } {
+    const { nodes, links } = ChartsPage.panel(8);
+    const marks: Record<string, Partial<StrctWiringPort>> = {
+      h3n2p1: { mark: 'alert', markLabel: 'Mismatch, expected LEAF-A Eth1/6' },
+      h5n1p2: { mark: 'hollow', markLabel: 'Missing, nothing heard on it' },
+      h6n2p2: { mark: 'clock', markLabel: 'Stale, last heard 26 hours ago' },
+      h8n2p1: { mark: 'unknown', markLabel: 'Capture failed', unlinked: 'not read' },
+      h8n2p2: { mark: 'unknown', markLabel: 'Capture failed', unlinked: 'not read' },
+      a16: { unlinked: 'no host heard on it' },
+      h2n1p1: {
+        detail: {
+          title: 'hv-node-02 · NIC1 port 1',
+          rows: [
+            { label: 'Adapter', value: 'ConnectX-6 Dx' },
+            { label: 'MAC', value: '0c:42:a1:7b:20:1e', mono: true },
+            { label: 'Speed', value: '25 Gbps' },
+          ],
+        },
+      },
+    };
+    for (const p of ['h7n1p1', 'h7n1p2', 'h7n2p1', 'h7n2p2']) {
+      marks[p] = { mark: 'ring', markLabel: 'No baseline' };
+    }
+    const cables = links
+      .filter((l) => !l.from.startsWith('h8n2'))
+      .map((l): StrctWiringLink => {
+        if (l.from === 'h3n2p1') return { ...l, line: 'thin-dashed' };
+        if (l.from === 'h5n1p2') return { ...l, line: 'dashed' };
+        if (l.from === 'h6n2p2') return { ...l, line: 'dotted' };
+        return l;
+      });
+    // Where the mismatched cable really goes.
+    cables.push({ id: 'c-h3n2p1-heard', from: 'h3n2p1', to: 'b16' });
+    return {
+      nodes: nodes.map((n) => ({
+        ...n,
+        sublabel:
+          n.id === 'leaf-a'
+            ? 'Nexus 93180YC-FX · 48 + 6 ports'
+            : n.id === 'leaf-b'
+              ? 'Model not recognised, only the ports heard are drawn'
+              : undefined,
+        // The switch names its ports in full; the faceplate prints the number.
+        ports: n.ports.map((p) => ({
+          ...p,
+          ...marks[p.id],
+          label: n.id === 'leaf-a' ? `Eth1/${p.label}` : p.label,
+        })),
+        faceplate:
+          n.id === 'leaf-a'
+            ? {
+                slots: Array.from({ length: 54 }, (_, i) => ({
+                  id: `a${i + 1}`,
+                  label: `${i + 1}`,
+                  gapBefore: i === 48,
+                })),
+              }
+            : undefined,
+      })),
+      links: cables,
+    };
+  }
+
+  private static readonly STATES = ChartsPage.states();
+  protected readonly stateNodes = ChartsPage.STATES.nodes;
+  protected readonly stateLinks = ChartsPage.STATES.links;
+  protected readonly stateLink = signal<string | null>(null);
+  protected readonly statePick = signal<string | null>(null);
 
   protected readonly wiringKey: StrctLegendItem[] = [
     { label: 'agrees', status: 'success', shape: 'line' },

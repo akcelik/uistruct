@@ -701,3 +701,358 @@ describe('StrctWiring — devices drawn as their head (FR-95)', () => {
     expect(document.activeElement?.getAttribute('data-wiring-port')).toBe('h2p1');
   });
 });
+
+// ── FR-96: a patch panel ─────────────────────────────────────────
+describe('StrctWiring, as a patch panel', () => {
+  const HOST: StrctWiringNode = {
+    id: 'h1',
+    label: 'hv-node-01',
+    column: 0,
+    ports: [
+      { id: 'n1p1', label: '1', group: 'NIC1' },
+      { id: 'n2p1', label: '1', group: 'NIC2', mark: 'alert', markLabel: 'Mismatch' },
+      { id: 'n1p2', label: '2', group: 'NIC1', status: 'critical' },
+      { id: 'mgmt', label: 'mgmt' },
+    ],
+  };
+  const LEAF: StrctWiringNode = {
+    id: 'leaf-a',
+    label: 'LEAF-A',
+    column: 1,
+    ports: [
+      { id: 'a2', label: 'Eth1/2' },
+      { id: 'a1', label: 'Eth1/1' },
+      { id: 'a9', label: 'Eth1/9' },
+    ],
+    faceplate: {
+      slots: [
+        { id: 'a1', label: '1' },
+        { id: 'a2', label: '2' },
+        { label: '3' },
+        { id: 'nobody', label: '49', gapBefore: true },
+        {},
+      ],
+    },
+  };
+  const CABLES: StrctWiringLink[] = [
+    { id: 'c1', from: 'n1p1', to: 'a1' },
+    { id: 'c2', from: 'n2p1', to: 'a2', status: 'critical', line: 'thin-dashed' },
+    { id: 'c3', from: 'n1p2', to: 'a9', line: 'dotted' },
+  ];
+
+  @Component({
+    imports: [StrctWiring],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+      <strct-wiring
+        class="bound"
+        [nodes]="nodes()"
+        [links]="links()"
+        [orientation]="orientation()"
+        [tone]="tone()"
+        [isolate]="isolate()"
+        [navigable]="navigable()"
+        [(picked)]="picked"
+        [(selected)]="selected"
+        (nodeActivate)="activated.push($event.id)"
+      />
+      <strct-wiring class="plain" [nodes]="nodes()" [links]="links()" navigable />
+    `,
+  })
+  class PanelHost {
+    nodes = signal<StrctWiringNode[]>([HOST, LEAF]);
+    links = signal<StrctWiringLink[]>(CABLES);
+    orientation = signal<'horizontal' | 'vertical'>('vertical');
+    tone = signal<'status' | 'none'>('status');
+    isolate = signal(true);
+    navigable = signal(true);
+    picked = signal<string | null>(null);
+    selected = signal<string | null>(null);
+    activated: string[] = [];
+  }
+
+  function panel(patch: (vm: PanelHost) => void = () => undefined) {
+    const fixture = TestBed.createComponent(PanelHost);
+    const vm = fixture.componentInstance;
+    patch(vm);
+    fixture.detectChanges();
+    const host = fixture.nativeElement.querySelector('.bound') as HTMLElement;
+    const plain = fixture.nativeElement.querySelector('.plain') as HTMLElement;
+    const head = (id: string) => host.querySelector<HTMLElement>(`[data-wiring-head="${id}"]`)!;
+    const drawn = (el: ParentNode, sel: string) =>
+      [...el.querySelectorAll(sel)].map((e) => e.getAttribute('data-wiring-port'));
+    const at = () =>
+      document.activeElement?.getAttribute('data-wiring-head') ??
+      document.activeElement?.getAttribute('data-wiring-port');
+    const go = (key: string) => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+      return at();
+    };
+    return { fixture, vm, host, plain, head, drawn, go };
+  }
+  const words = (el: Element) => el.textContent!.replace(/\s+/g, ' ').trim();
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('draws the ports of a group in one labelled box, where the first of them stands', () => {
+    const { host, drawn } = panel();
+    const boxes = [...host.querySelectorAll('.strct-wiring__group')];
+    expect(boxes.map((b) => words(b.querySelector('.strct-wiring__grouplabel')!))).toEqual([
+      'NIC1',
+      'NIC2',
+    ]);
+    expect(boxes.map((b) => drawn(b, '[data-wiring-port]'))).toEqual([['n1p1', 'n1p2'], ['n2p1']]);
+    expect(boxes.map((b) => b.querySelector('ul')!.getAttribute('aria-label'))).toEqual([
+      'NIC1',
+      'NIC2',
+    ]);
+    expect(port(host, 'mgmt').closest('.strct-wiring__group')).toBeNull();
+  });
+
+  it('draws every slot of a faceplate, in order, with only its ports filled', () => {
+    const { host } = panel();
+    const rows = [
+      ...host.querySelectorAll('[data-wiring-node="leaf-a"] .strct-wiring__portrow'),
+    ].map((r) => [
+      r.querySelector('[data-wiring-port]')?.getAttribute('data-wiring-port') ?? null,
+      r.classList.contains('strct-wiring__portrow--gap'),
+    ]);
+    expect(rows).toEqual([
+      ['a1', false],
+      ['a2', false],
+      [null, false],
+      [null, true],
+      [null, false],
+      // Heard on a port the list does not have: a wrong list hides no cable.
+      ['a9', true],
+    ]);
+    expect(
+      host.querySelectorAll('.strct-wiring__portrow--empty :is(button, [tabindex])').length,
+    ).toBe(0);
+    expect(words(host.querySelector('[data-wiring-node="leaf-a"] .strct-wiring__sr')!)).toBe(
+      '5 slots, 3 ports',
+    );
+  });
+
+  it("prints the slot's number and says the port's own name", () => {
+    const { host } = panel();
+    const a1 = port(host, 'a1');
+    const slot = a1.querySelector('.strct-wiring__portlabel--slot')!;
+    expect(words(slot)).toBe('1');
+    expect(slot.getAttribute('aria-hidden')).toBe('true');
+    expect(words(a1.querySelector('.strct-wiring__portlabel--own')!)).toBe('Eth1/1');
+  });
+
+  it('says device, group, label, mark and far end, in that order', () => {
+    const { host } = panel();
+    const said = (id: string) => {
+      const copy = port(host, id).cloneNode(true) as HTMLElement;
+      for (const e of [...copy.querySelectorAll('[aria-hidden="true"]')]) e.remove();
+      return [...copy.children].map(words).join(' | ');
+    };
+    expect(said('n2p1')).toBe('hv-node-01, NIC2 | 1 | Mismatch. → LEAF-A Eth1/2, critical');
+    expect(said('a2')).toBe('LEAF-A | Eth1/2 | → hv-node-01 NIC2 1, critical');
+    expect(said('mgmt')).toBe('hv-node-01 | mgmt | not wired');
+  });
+
+  it('draws a mark as a shape beside the port, and hollow as the port itself', () => {
+    const { host } = panel((vm) =>
+      vm.nodes.set([
+        {
+          ...HOST,
+          ports: (['alert', 'unknown', 'clock', 'ring', 'hollow'] as const).map((mark) => ({
+            id: mark,
+            label: '1',
+            mark,
+            markLabel: mark === 'ring' ? undefined : `is ${mark}`,
+          })),
+        },
+      ]),
+    );
+    const glyph = (id: string) => port(host, id).querySelector('.strct-wiring__mark');
+    expect(words(glyph('alert')!)).toBe('!');
+    expect(words(glyph('unknown')!)).toBe('?');
+    expect(glyph('clock')!.querySelector('svg')).not.toBeNull();
+    expect(words(glyph('ring')!)).toBe('');
+    expect(glyph('hollow')).toBeNull();
+    expect(glyph('alert')!.getAttribute('title')).toBe('is alert');
+    // Heard once: in the port's sentence, not from the glyph as well.
+    expect(glyph('alert')!.getAttribute('aria-hidden')).toBe('true');
+    expect(words(port(host, 'alert')).match(/is alert/g)!.length).toBe(1);
+    // A mark nobody named is still not silent.
+    expect(words(port(host, 'ring'))).toContain('ring. not wired');
+    const hollow = (id: string) => port(host, id).classList.contains('strct-wiring__port--hollow');
+    expect(['alert', 'unknown', 'clock', 'ring', 'hollow'].map(hollow)).toEqual([
+      false,
+      true,
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it('tone="none" draws no tone anywhere, and still says it', () => {
+    const { host } = panel((vm) => vm.tone.set('none'));
+    expect(host.outerHTML).not.toMatch(/--(success|accent|warning|critical)\b/);
+    expect(words(port(host, 'n2p1'))).toContain('critical');
+  });
+
+  it('swaps the arrow keys with the axes', () => {
+    const { host, head, go } = panel();
+    head('h1').focus();
+    // ← → walk the row as it is drawn, the boxes' order and not the data's.
+    expect(['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight'].map(go)).toEqual([
+      'n1p1',
+      'n1p2',
+      'n2p1',
+      'mgmt',
+      'h1',
+    ]);
+    expect(go('End')).toBe('mgmt');
+    port(host, 'n2p1').focus();
+    // ↑ ↓ follow the cable, and a slot with no port in it is not on the way.
+    expect(['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].map(go)).toEqual([
+      'a2',
+      'a9',
+      'n1p2',
+      'n1p1',
+    ]);
+  });
+
+  it('keeps the keys of a horizontal map', () => {
+    const { host, go } = panel((vm) => vm.orientation.set('horizontal'));
+    port(host, 'n1p1').focus();
+    expect(['ArrowDown', 'ArrowRight', 'ArrowLeft'].map(go)).toEqual(['n1p2', 'a9', 'n1p2']);
+  });
+
+  it('picks a device from its head, and clears it from there', () => {
+    const { fixture, vm, host, head } = panel();
+    const picked = () =>
+      [...host.querySelectorAll('.strct-wiring__node--picked')].map((n) =>
+        n.getAttribute('data-wiring-node'),
+      );
+    expect(head('h1').getAttribute('aria-pressed')).toBe('false');
+    // Nothing on this map opens or closes, so nothing says it is expanded.
+    expect(head('h1').hasAttribute('aria-expanded')).toBe(false);
+    head('h1').click();
+    fixture.detectChanges();
+    expect(vm.picked()).toBe('h1');
+    expect(picked()).toEqual(['h1']);
+    expect(head('h1').getAttribute('aria-pressed')).toBe('true');
+    expect(host.classList).toContain('strct-wiring--picking');
+    head('leaf-a').click();
+    fixture.detectChanges();
+    expect(picked()).toEqual(['leaf-a']);
+    head('leaf-a').click();
+    fixture.detectChanges();
+    expect(vm.picked()).toBeNull();
+    expect(picked()).toEqual([]);
+    expect(vm.activated).toEqual(['h1', 'leaf-a', 'leaf-a']);
+  });
+
+  it('does not dim a map that no longer has the picked device', () => {
+    const { host } = panel((vm) => vm.picked.set('hv-node-24'));
+    expect(host.classList).not.toContain('strct-wiring--picking');
+  });
+
+  it('isolate="false" marks the picked device and dims nothing', () => {
+    const { host } = panel((vm) => {
+      vm.picked.set('h1');
+      vm.isolate.set(false);
+    });
+    expect(host.querySelectorAll('.strct-wiring__node--picked').length).toBe(1);
+    expect(host.classList).not.toContain('strct-wiring--picking');
+  });
+
+  it('a map that does not bind picked keeps plain heads', () => {
+    const { plain } = panel();
+    expect(plain.querySelector('[data-wiring-head]')).toBeNull();
+    expect(plain.classList).not.toContain('strct-wiring--vertical');
+  });
+
+  it('draws every word from the network as text (LLDP is not authenticated)', () => {
+    const evil = '<img src=x onerror="globalThis.owned=1"><b>x</b>';
+    const { host } = panel((vm) => {
+      vm.nodes.set([
+        {
+          id: 'h1',
+          label: evil,
+          sublabel: evil,
+          column: 0,
+          ports: [
+            { id: 'p', label: evil, group: evil, meta: evil, mark: 'alert', markLabel: evil },
+          ],
+        },
+        {
+          id: 'sw',
+          label: evil,
+          column: 1,
+          ports: [{ id: 'q', label: evil }],
+          faceplate: { slots: [{ id: 'q', label: evil }, { label: evil }] },
+        },
+      ]);
+      vm.links.set([{ id: 'l', from: 'p', to: 'q', label: evil }]);
+    });
+    expect(host.querySelectorAll('img, b').length).toBe(0);
+    expect(words(host.querySelector('.strct-wiring__grouplabel')!)).toBe(evil);
+    expect(words(host.querySelector('.strct-wiring__slot .strct-wiring__portlabel')!)).toBe(evil);
+    expect(host.querySelector('.strct-wiring__mark')!.getAttribute('title')).toBe(evil);
+  });
+
+  it('follows the size of devices that arrive after the map is drawn', async () => {
+    const seen = new Set<Element>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = (e: Element) => seen.add(e);
+        unobserve = (e: Element) => seen.delete(e);
+        disconnect = () => seen.clear();
+      },
+    );
+    try {
+      const { fixture, vm, host } = panel((m) => m.nodes.set([]));
+      await fixture.whenStable();
+      expect(host.querySelector('.strct-wiring__map')).toBeNull();
+      vm.nodes.set([HOST, LEAF]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(seen.has(host.querySelector('.strct-wiring__map')!)).toBe(true);
+      const gone = port(host, 'mgmt');
+      expect(seen.has(gone)).toBe(true);
+      vm.nodes.set([{ ...HOST, ports: HOST.ports.slice(0, 1) }, LEAF]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(seen.has(gone)).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps a folded line in its own style only when every cable in it shares it', () => {
+    const rects = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 0, 100, 100));
+    const lines = async (a: StrctWiringLink['line'], b: StrctWiringLink['line']) => {
+      const { fixture, host } = panel((vm) => {
+        vm.nodes.set([
+          { ...HOST, collapsed: true },
+          { ...LEAF, collapsed: true },
+        ]);
+        vm.links.set([
+          { id: 'x', from: 'n1p1', to: 'a1', line: a },
+          { id: 'y', from: 'n1p2', to: 'a2', line: b },
+        ]);
+      });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return [...host.querySelectorAll('.strct-wiring__link')].map(
+        (l) => /link--(dotted|dashed|thin-dashed)/.exec(l.getAttribute('class')!)?.[1] ?? 'solid',
+      );
+    };
+    return Promise.all([lines('dotted', 'dotted'), lines('dotted', 'solid')])
+      .then((r) => expect(r).toEqual([['dotted'], ['solid']]))
+      .finally(() => rects.mockRestore());
+  });
+});
