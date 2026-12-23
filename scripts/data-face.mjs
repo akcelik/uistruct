@@ -25,6 +25,7 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startGate, connect, evaluate, sleep } from './lib/browser.mjs';
+import { showcaseRoutes } from './lib/routes.mjs';
 
 const { PORT, CDP, server, closeChrome, cdpTarget } = await startGate({
   root: process.env.DATA_FACE_ROOT,
@@ -64,18 +65,7 @@ const ALIGNED = [
   '.strct-mono',
 ];
 
-const registry = readFileSync('projects/showcase/src/app/docs/registry.ts', 'utf8');
-const ROUTES = [
-  '/',
-  ...[
-    ...readFileSync('projects/showcase/src/app/app.routes.ts', 'utf8').matchAll(
-      /path: '([^':*]+)'/g,
-    ),
-  ]
-    .map((m) => `/${m[1]}`)
-    .filter((p) => p !== '/scenarios'),
-  ...[...registry.matchAll(/^ {8}id: '([a-z0-9-]+)',$/gm)].map((m) => `/components/${m[1]}`),
-];
+const ROUTES = showcaseRoutes();
 
 const checks = [];
 const check = (name, ok, detail = '') => {

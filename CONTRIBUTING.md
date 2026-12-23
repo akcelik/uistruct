@@ -15,7 +15,7 @@ build on anything older, and several distro packages still ship 22.22.x.
 npm ci
 npx ng build strct      # library
 npx ng build showcase   # docs app
-npm test                # both projects — 1703 specs (scripts/spec-count.mjs holds this figure)
+npm test                # both projects — 1712 specs (scripts/spec-count.mjs holds this figure)
 npx ng lint             # template a11y rules are errors: justify any opt-out inline
 node scripts/a11y-smoke.mjs          # axe-core gate over 23 key routes (needs Chrome)
 node scripts/visual-regression.mjs   # pixel-diff key routes vs committed baselines
@@ -50,6 +50,11 @@ by side.
   `sleep`. That is a claim, not a bet.
 - Aim a click with `clickBox`, which waits until the element has stopped
   moving and is what the click would land on.
+- A gate that reads several pages side by side opens each with `openWindow()`.
+  A tab opened beside another is hidden, and a hidden page is given no frames:
+  nothing animates and no ResizeObserver is delivered. Of six tabs, one drew.
+- A gate that passes on silence proves first that it can hear, the way
+  `scripts/console-quiet.mjs` does, and that the page it listened to drew.
 - `GATE_ROOT=<dir>` points every gate at another build. Run a new gate against
   the previous release and see it fail before trusting it to pass.
 - `GATE_CPU_SLOWDOWN=4` slows the page's CPU four times, and gives every

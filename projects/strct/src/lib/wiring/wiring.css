@@ -1,0 +1,317 @@
+.strct-wiring {
+  display: block;
+  container-type: inline-size;
+}
+.strct-wiring__map {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  /* The run between the columns is the drawing. The columns take the
+     width their own content needs and the space left over becomes the
+     run, rather than the columns eating it and the cables turning into
+     near-vertical jumps. */
+  justify-content: space-between;
+  gap: var(--strct-wiring-gap, 56px);
+}
+.strct-wiring__col {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: var(--strct-wiring-col-max, 340px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.strct-wiring__colhead {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--t3);
+}
+
+/* ── The devices ─────────────────────────────────────────── */
+.strct-wiring__node {
+  border: 1px solid var(--b2);
+  border-radius: var(--radius-md);
+  background: var(--bg-1);
+  overflow: hidden;
+}
+/* BUG-72-03: the device's name is its identity and wins over its
+   reading. The head wraps, so a sublabel too long to share the line
+   takes its own instead of squeezing the name — which, with the name
+   breakable at any glyph and the sublabel unable to shrink at all, put
+   a 14-character host name down the card one letter a line. */
+.strct-wiring__nodehead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-block-end: 1px solid var(--b1);
+}
+button.strct-wiring__nodehead {
+  width: 100%;
+  border-width: 0 0 1px;
+  border-style: solid;
+  border-color: var(--b1);
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+button.strct-wiring__nodehead:hover {
+  background-image: linear-gradient(var(--bg-h), var(--bg-h));
+}
+button.strct-wiring__nodehead:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: -2px;
+}
+/* FR-95-01: a device drawn as its head. 22px a card and 4px between two
+   of them, so 32 hosts are a column of 828px; the pitch stays above the
+   24px a pointer target needs. */
+.strct-wiring__node--compact + .strct-wiring__node--compact {
+  margin-block-start: calc(var(--space-1) - var(--space-3));
+}
+.strct-wiring__node--compact .strct-wiring__nodehead {
+  position: relative;
+  flex-wrap: nowrap;
+  align-items: center;
+  padding: 2px var(--space-3);
+  border-block-end: 0;
+}
+.strct-wiring__node--compact .strct-wiring__nodelabel {
+  flex: 1 1 auto;
+  font-size: var(--text-sm);
+  line-height: 16px;
+}
+.strct-wiring__nodeicon {
+  color: var(--t2);
+  align-self: center;
+  flex: none;
+}
+.strct-wiring__nodelabel {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--t1);
+  min-width: 0;
+  /* Never inside a word: a host name broken between two glyphs is not
+     the host name. An ellipsis is the last resort, and the full name
+     stays in the title and in the map's own summary. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strct-wiring__nodesub {
+  margin-inline-start: auto;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--t3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strct-wiring__ports {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* ── A port ──────────────────────────────────────────────── */
+.strct-wiring__port {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 6px var(--space-3);
+  border: 0;
+  /* The tone rides on a layer, so the row keeps the card's surface
+     underneath it instead of replacing it. */
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--t1);
+  text-align: start;
+  /* The cable leaves the card's edge; the row must not round away
+     from it. */
+  border-radius: 0;
+  position: relative;
+}
+.strct-wiring__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  color: var(--t4);
+  background: currentColor;
+}
+.strct-wiring__nodehead--accent .strct-wiring__dot,
+.strct-wiring__port--accent .strct-wiring__dot {
+  color: var(--acc);
+}
+.strct-wiring__nodehead--success .strct-wiring__dot,
+.strct-wiring__port--success .strct-wiring__dot {
+  color: var(--success);
+}
+.strct-wiring__nodehead--warning .strct-wiring__dot,
+.strct-wiring__port--warning .strct-wiring__dot {
+  color: var(--warning);
+}
+.strct-wiring__nodehead--critical .strct-wiring__dot,
+.strct-wiring__port--critical .strct-wiring__dot {
+  color: var(--critical);
+}
+.strct-wiring__portlabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strct-wiring__portmeta {
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--t3);
+  white-space: nowrap;
+}
+.strct-wiring__portlabel--slot {
+  display: none;
+}
+
+/* ── A state said by shape (FR-96-05) ──────────────────────
+   Text tones only: a mark that is told from the next one by its colour
+   is not told from it in greyscale. */
+.strct-wiring__port--hollow .strct-wiring__dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.strct-wiring__mark {
+  flex: none;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--t1);
+  border-radius: 50%;
+  background: var(--bg-1);
+  color: var(--t1);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1;
+}
+.strct-wiring__mark--ring {
+  width: 9px;
+  height: 9px;
+  background: transparent;
+}
+.strct-wiring__mark svg {
+  display: block;
+  /* Over the border, so the hands are drawn from the circle's centre. */
+  width: 14px;
+  height: 14px;
+  margin: -1.5px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ── Ports of one part of a device (FR-96-02) ────────────── */
+.strct-wiring__group {
+  margin: var(--space-2);
+  border: 1px solid var(--b2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-2);
+}
+.strct-wiring__group + .strct-wiring__group {
+  margin-block-start: 0;
+}
+.strct-wiring__grouplabel {
+  display: block;
+  padding: var(--space-1) var(--space-3) 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--t2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strct-wiring__groupports {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* ── A socket with no port in it (FR-96-03) ────────────────
+   In a column it is a mark in the list, not a row to read. */
+.strct-wiring__slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 9px;
+  padding-inline: var(--space-3);
+}
+.strct-wiring__slot .strct-wiring__dot {
+  color: var(--b3);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.strct-wiring__slot .strct-wiring__portlabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.strct-wiring__portrow--gap {
+  margin-block-start: var(--space-3);
+}
+.strct-wiring__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+button.strct-wiring__port {
+  cursor: pointer;
+}
+button.strct-wiring__port:hover {
+  background-image: linear-gradient(var(--bg-h), var(--bg-h));
+}
+button.strct-wiring__port:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: -2px;
+}
+/* The port at an end of the selected cable. The tone layers over the
+   card rather than replacing it, and the rail sits on the edge the
+   cable itself uses — so the two rails and the curve between them read
+   as one gesture instead of three marks. */
+.strct-wiring__nodehead--on,
+.strct-wiring__port--on {
+  background-image: linear-gradient(
+    var(--strct-wiring-on-bg, var(--acc-m)),
+    var(--strct-wiring-on-bg, var(--acc-m))
+  );
+}
+.strct-wiring__nodehead--on::after,
+.strct-wiring__port--on::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: 3px;
+  background: var(--strct-wiring-on, var(--acc));
+}
+.strct-wiring__nodehead--on-start::after,
+.strct-wiring__port--on-start::after {
+  inset-inline-start: 0;
+}
+.strct-wiring__nodehead--on-end::after,
+.strct-wiring__port--on-end::after {
+  inset-inline-end: 0;
+}
+.strct-wiring__port--on .strct-wiring__portlabel {
+  font-weight: 500;
+}

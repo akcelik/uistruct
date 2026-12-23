@@ -404,6 +404,129 @@ describe('StrctWiring — the card behind a port', () => {
     expect(card(host)).toBeNull();
   });
 
+  // 8.9.1. The grace a leave starts was written over by the next leave and
+  // never cancelled. On the way from a port to its card the pointer crosses
+  // other ports; one without a card of its own gives a second leave and
+  // nothing in between, and the first grace then ran out under the pointer.
+  it('a second leave does not leave the first one counting', () => {
+    const { host, fixture } = open();
+    port(host, 'p1').dispatchEvent(new Event('pointerenter'));
+    vi.advanceTimersByTime(350);
+    fixture.detectChanges();
+    expect(card(host)).toBeTruthy();
+
+    port(host, 'p1').dispatchEvent(new Event('pointerleave'));
+    vi.advanceTimersByTime(100);
+    // p2 has no card: entering it starts nothing, leaving it is a second leave.
+    port(host, 'p2').dispatchEvent(new Event('pointerenter'));
+    port(host, 'p2').dispatchEvent(new Event('pointerleave'));
+    vi.advanceTimersByTime(40);
+    // The pointer reaches the card 140ms after it left the port: in time.
+    card(host)!.dispatchEvent(new Event('pointerenter'));
+    vi.advanceTimersByTime(500);
+    fixture.detectChanges();
+    expect(card(host)).toBeTruthy();
+  });
+
+  it('a card that focus opens is not closed by a leave from before it', () => {
+    const { host, fixture } = open();
+    port(host, 'p2').dispatchEvent(new Event('pointerleave'));
+    vi.advanceTimersByTime(50);
+    port(host, 'p2').dispatchEvent(new Event('pointerleave'));
+    vi.advanceTimersByTime(50);
+    port(host, 'p1').focus();
+    port(host, 'p1').dispatchEvent(new FocusEvent('focus'));
+    fixture.detectChanges();
+    expect(card(host)).toBeTruthy();
+    vi.advanceTimersByTime(500);
+    fixture.detectChanges();
+    expect(card(host)).toBeTruthy();
+  });
+
+  // 8.9.1. A card lies over other ports. When Escape takes it away the
+  // pointer is on one of them, and the browser reports that as `pointerenter`
+  // although nothing moved; 300ms later that port's card stood where the
+  // dismissed one had been. Chrome sends no `pointermove` for this (measured
+  // in scripts/wiring-detail.mjs), so that event is what a real move is.
+  describe('once Escape has dismissed it', () => {
+    const UNDER: StrctWiringNode[] = [
+      DETAILED[0],
+      {
+        id: 'tora',
+        label: 'tor-a',
+        column: 1,
+        ports: [
+          {
+            id: 'a11',
+            label: 'Eth1/11',
+            detail: { title: 'tor-a Eth1/11', rows: [{ label: 'Speed', value: '25 GbE' }] },
+          },
+        ],
+      },
+    ];
+    const title = (host: HTMLElement) =>
+      card(host)?.querySelector('.strct-wiring__cardhead')?.textContent?.trim() ?? null;
+
+    const dismissed = () => {
+      const s = open({ nodes: UNDER });
+      port(s.host, 'p1').dispatchEvent(new Event('pointerenter'));
+      vi.advanceTimersByTime(350);
+      s.fixture.detectChanges();
+      expect(title(s.host)).toBe('SLOT 3 Port 1 · ConnectX-4 Lx');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      s.fixture.detectChanges();
+      expect(card(s.host)).toBeNull();
+      return s;
+    };
+
+    it('the port it was lying on does not open in its place', () => {
+      const { host, fixture } = dismissed();
+      // What the browser sends when the card is gone from under the pointer.
+      port(host, 'a11').dispatchEvent(new Event('pointerenter'));
+      vi.advanceTimersByTime(2000);
+      fixture.detectChanges();
+      expect(card(host)).toBeNull();
+    });
+
+    it('a pointer that really moves gets that port its card, after the usual rest', () => {
+      const { host, fixture } = dismissed();
+      port(host, 'a11').dispatchEvent(new Event('pointerenter'));
+      document.dispatchEvent(new Event('pointermove'));
+      vi.advanceTimersByTime(150);
+      fixture.detectChanges();
+      expect(card(host)).toBeNull(); // still inside the delay
+      vi.advanceTimersByTime(200);
+      fixture.detectChanges();
+      expect(title(host)).toBe('tor-a Eth1/11');
+    });
+
+    it('a pointer that left before it moved opens nothing', () => {
+      const { host, fixture } = dismissed();
+      port(host, 'a11').dispatchEvent(new Event('pointerenter'));
+      port(host, 'a11').dispatchEvent(new Event('pointerleave'));
+      document.dispatchEvent(new Event('pointermove'));
+      vi.advanceTimersByTime(2000);
+      fixture.detectChanges();
+      expect(card(host)).toBeNull();
+    });
+
+    it('hover is itself again after the first move', () => {
+      const { host, fixture } = dismissed();
+      document.dispatchEvent(new Event('pointermove'));
+      port(host, 'p1').dispatchEvent(new Event('pointerenter'));
+      vi.advanceTimersByTime(350);
+      fixture.detectChanges();
+      expect(title(host)).toBe('SLOT 3 Port 1 · ConnectX-4 Lx');
+    });
+
+    it('focus still opens a card at once: the keyboard did go there', () => {
+      const { host, fixture } = dismissed();
+      port(host, 'a11').dispatchEvent(new FocusEvent('focus'));
+      fixture.detectChanges();
+      expect(title(host)).toBe('tor-a Eth1/11');
+    });
+  });
+
   it('a scroll closes it only when it moves the port', async () => {
     vi.useRealTimers();
     const { host, fixture } = open();

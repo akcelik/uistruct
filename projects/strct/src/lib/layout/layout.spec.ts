@@ -404,17 +404,30 @@ describe('StrctShell — the frame it publishes', () => {
   class FakeResizeObserver {
     static last: FakeResizeObserver | null = null;
     readonly observed: Element[] = [];
+    /** What was first observed while the observer was delivering. */
+    readonly duringDelivery: Element[] = [];
+    private delivering = false;
     constructor(private readonly cb: () => void) {
       FakeResizeObserver.last = this;
     }
     observe(target: Element): void {
       this.observed.push(target);
+      if (this.delivering) this.duringDelivery.push(target);
+    }
+    unobserve(target: Element): void {
+      const at = this.observed.indexOf(target);
+      if (at >= 0) this.observed.splice(at, 1);
     }
     disconnect(): void {
       this.observed.length = 0;
     }
     fire(): void {
-      this.cb();
+      this.delivering = true;
+      try {
+        this.cb();
+      } finally {
+        this.delivering = false;
+      }
     }
   }
 
@@ -503,6 +516,50 @@ describe('StrctShell — the frame it publishes', () => {
     expect(watched).toContain(root.querySelector('.strct-shell__main'));
     expect(watched).toContain(root.querySelector('.rail'));
     expect(watched).toContain(root.querySelector('.panel'));
+  });
+
+  // 8.9.1. An observation begun while the observer is delivering is only
+  // delivered in that pass when its target is deeper than the one delivered.
+  // A sibling region is not, so Chrome reported "ResizeObserver loop completed
+  // with undelivered notifications" on every page load of an app whose
+  // navigation was drawn a frame after its content. `scripts/console-quiet.mjs`
+  // reads the console itself; this pins where the observing happens.
+  it('never starts watching a region from inside a delivery', async () => {
+    const { root, shell } = build();
+    const body = root.querySelector('.strct-shell__main') as HTMLElement;
+    const late = document.createElement('nav');
+    late.style.flex = 'none';
+    widen(late, 263);
+    widen(root.querySelector('.rail') as HTMLElement, 70);
+    widen(root.querySelector('.panel') as HTMLElement, 324);
+    body.insertBefore(late, body.firstChild);
+
+    // The resize the new region causes can be delivered before anything else
+    // has run. It must not be where the region is picked up.
+    FakeResizeObserver.last!.fire();
+    expect(FakeResizeObserver.last!.duringDelivery).toEqual([]);
+    // It is measured all the same: it is in the body, whoever watches it.
+    expect(shell.leadColumns()).toEqual([263, 70, 324]);
+
+    // The change to the list of children is what picks it up, between frames.
+    await Promise.resolve();
+    expect(FakeResizeObserver.last!.observed).toContain(late);
+    expect(FakeResizeObserver.last!.duringDelivery).toEqual([]);
+  });
+
+  it('stops watching a region that has left, and takes its column out', async () => {
+    const { root, shell } = build();
+    const rail = root.querySelector('.rail') as HTMLElement;
+    widen(rail, 70);
+    widen(root.querySelector('.panel') as HTMLElement, 324);
+    FakeResizeObserver.last!.fire();
+    expect(shell.leadColumns()).toEqual([70, 324]);
+
+    rail.remove();
+    await Promise.resolve();
+    expect(FakeResizeObserver.last!.observed).not.toContain(rail);
+    // No resize is needed to notice: the list of children changed.
+    expect(shell.leadColumns()).toEqual([324]);
   });
 
   it('keeps the body as the row that grows when no ribbon is projected', () => {

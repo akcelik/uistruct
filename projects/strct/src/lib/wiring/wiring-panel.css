@@ -1,0 +1,368 @@
+/* The wiring map as a patch panel (orientation="vertical"). Third of four
+   sheets, after wiring.css and wiring-cables.css; the order is the cascade's. */
+
+/* ── A patch panel (FR-96-01) ──────────────────────────────
+   Rows of devices with the run between them. Only where there is room
+   for a picture: under it the map is the same list a horizontal one
+   becomes, so none of these rules has to be undone there. */
+@container (width > 560px) {
+  .strct-wiring--vertical {
+    /* More ports than the width holds scroll instead of overlapping. */
+    overflow-x: auto;
+    padding: 2px;
+  }
+  .strct-wiring--vertical .strct-wiring__map {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--strct-wiring-gap, 330px);
+    min-width: min-content;
+  }
+  /* With one row there is no run, and a cable inside it still bows. */
+  .strct-wiring--one-row .strct-wiring__map {
+    padding-block-end: 80px;
+  }
+  .strct-wiring--vertical .strct-wiring__col {
+    max-width: none;
+    display: grid;
+    grid-template-columns: repeat(var(--strct-wiring-devices), minmax(min-content, 1fr));
+    align-items: start;
+    gap: var(--space-2);
+  }
+  .strct-wiring--vertical .strct-wiring__col:first-of-type {
+    align-items: end;
+  }
+  .strct-wiring--vertical .strct-wiring__colhead {
+    grid-column: 1 / -1;
+  }
+  /* Below the top row the heading goes under the devices, off the run. */
+  .strct-wiring--vertical .strct-wiring__col:not(:first-of-type) .strct-wiring__colhead {
+    grid-row: 2;
+  }
+  .strct-wiring--vertical .strct-wiring__col:not(:first-of-type) {
+    column-gap: var(--space-4);
+  }
+
+  /* The device. In the top row it is as wide as its ports ask for and
+     stands in the middle of its share; below it a switch takes all. */
+  .strct-wiring--vertical .strct-wiring__node {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    margin: 0;
+  }
+  .strct-wiring--vertical
+    .strct-wiring__col:first-of-type
+    .strct-wiring__node:not(.strct-wiring__node--faceplate) {
+    justify-self: center;
+    width: 100%;
+    min-width: fit-content;
+    max-width: calc(var(--strct-wiring-ports, 1) * 52px);
+  }
+  .strct-wiring--vertical .strct-wiring__node.strct-wiring__node--compact {
+    min-width: min-content;
+    max-width: 180px;
+  }
+  .strct-wiring--vertical .strct-wiring__node--compact .strct-wiring__nodehead {
+    min-width: min(var(--strct-wiring-name, 8) * 1ch + 44px, 160px);
+  }
+  .strct-wiring--vertical .strct-wiring__nodehead {
+    /* What tells hv-node-01 from hv-node-02 is the end of the name, so a
+       name keeps its width, up to a limit: past it a long one ends in an
+       ellipsis before it pushes the next device out of the row. */
+    contain: inline-size;
+    font-size: var(--text-md);
+    min-width: min(var(--strct-wiring-name, 8) * 1ch + 18px, 132px);
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    gap: 0 var(--space-2);
+    padding: 6px var(--space-2);
+    border-block-end: 0;
+    border-radius: inherit;
+    text-align: center;
+  }
+  .strct-wiring--vertical .strct-wiring__node--compact .strct-wiring__nodelabel {
+    flex: 0 1 auto;
+  }
+  .strct-wiring--vertical .strct-wiring__nodesub {
+    flex: 1 0 100%;
+    margin: 0;
+    line-height: 1.4;
+  }
+  /* The ports are on the edge that faces the run: the lower one in the
+     top row, the upper one below it. */
+  .strct-wiring--vertical
+    .strct-wiring__col:not(:first-of-type)
+    .strct-wiring__node:not(.strct-wiring__node--compact) {
+    flex-direction: column-reverse;
+  }
+  .strct-wiring--vertical .strct-wiring__ports,
+  .strct-wiring--vertical .strct-wiring__groupports {
+    display: flex;
+    align-items: stretch;
+  }
+  .strct-wiring--vertical .strct-wiring__col:first-of-type .strct-wiring__ports {
+    gap: 4px;
+    padding: 0 3px 3px;
+  }
+  .strct-wiring--vertical .strct-wiring__col:not(:first-of-type) .strct-wiring__ports {
+    gap: 4px 0;
+  }
+  .strct-wiring--vertical .strct-wiring__node--faceplate .strct-wiring__ports {
+    gap: 0;
+    padding-inline: 12px;
+  }
+
+  /* One group is one box, as wide as its share of the ports. */
+  .strct-wiring--vertical .strct-wiring__group {
+    flex: 1 1 0;
+    min-width: min-content;
+    margin: 0;
+    border-radius: var(--radius-sm);
+  }
+  .strct-wiring--vertical .strct-wiring__grouplabel {
+    contain: inline-size;
+    padding: 5px 2px 0;
+    text-align: center;
+    font-size: var(--text-sm);
+    color: var(--t1);
+  }
+
+  /* A port: its label over its socket, or under it below the top row.
+     The label sits in the middle of the cell and the mark beside it, so
+     a mark never moves the number it is about. */
+  .strct-wiring--vertical .strct-wiring__portrow {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 14px;
+  }
+  .strct-wiring--vertical .strct-wiring__node--faceplate .strct-wiring__portrow {
+    min-width: 7px;
+  }
+  /* Where the device is as wide as its labels, so is each of its cells. */
+  .strct-wiring--vertical
+    .strct-wiring__col:first-of-type
+    .strct-wiring__node:not(.strct-wiring__node--faceplate)
+    .strct-wiring__portrow {
+    flex-basis: auto;
+  }
+  /* Room for a mark beside the number without covering the next one. */
+  .strct-wiring--vertical .strct-wiring__portrow.strct-wiring__portrow--marked {
+    min-width: 30px;
+  }
+  .strct-wiring--vertical .strct-wiring__portrow--gap {
+    margin-block-start: 0;
+    margin-inline-start: 16px;
+  }
+  .strct-wiring--vertical .strct-wiring__port,
+  .strct-wiring--vertical .strct-wiring__slot {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+    grid-template-rows: 16px auto;
+    align-items: center;
+    gap: 3px 1px;
+    width: 100%;
+    height: auto;
+    padding: 5px 0 0;
+  }
+  .strct-wiring--vertical .strct-wiring__portrow .strct-wiring__dot {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+    width: min(12px, 71%);
+    height: 20px;
+    border-radius: var(--radius-xs);
+  }
+  .strct-wiring--vertical .strct-wiring__port--neutral .strct-wiring__dot {
+    color: var(--t3);
+  }
+  .strct-wiring--vertical.strct-wiring--toneless .strct-wiring__port--neutral .strct-wiring__dot {
+    color: var(--t1);
+  }
+  .strct-wiring--vertical .strct-wiring__portlabel,
+  .strct-wiring--vertical .strct-wiring__slot .strct-wiring__portlabel {
+    position: static;
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+    max-width: 100%;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 16px;
+  }
+  .strct-wiring--vertical .strct-wiring__mark {
+    /* Out of the flow, in its grid area: it asks for no width there. Both
+       lines of the area are named, because out of the flow a missing one
+       is the edge of the port and not the next line. */
+    position: absolute;
+    grid-column: 3 / 4;
+    grid-row: 1 / 2;
+    inset-block: 0;
+    inset-inline-start: 0;
+    margin-block: auto;
+    z-index: 1;
+  }
+  /* The socket reaches the edge of the device, through the box it is
+     in, because that is where the cable is. */
+  .strct-wiring--vertical .strct-wiring__col:first-of-type .strct-wiring__port,
+  .strct-wiring--vertical .strct-wiring__col:first-of-type .strct-wiring__slot {
+    margin-block-end: -4px;
+  }
+  .strct-wiring--vertical
+    .strct-wiring__col:first-of-type
+    .strct-wiring__group
+    .strct-wiring__port {
+    margin-block-end: -5px;
+  }
+
+  .strct-wiring--vertical .strct-wiring__col:not(:first-of-type) .strct-wiring__port,
+  .strct-wiring--vertical .strct-wiring__col:not(:first-of-type) .strct-wiring__slot {
+    grid-template-rows: auto 16px;
+    align-content: start;
+    padding-block: 4px 0;
+  }
+  .strct-wiring--vertical
+    .strct-wiring__col:not(:first-of-type)
+    .strct-wiring__portrow
+    .strct-wiring__dot {
+    grid-row: 1;
+    height: 14px;
+  }
+  .strct-wiring--vertical .strct-wiring__col:not(:first-of-type) .strct-wiring__portlabel,
+  .strct-wiring--vertical .strct-wiring__col:not(:first-of-type) .strct-wiring__mark {
+    grid-row: 2 / 3;
+  }
+  .strct-wiring--vertical .strct-wiring__col:not(:first-of-type) .strct-wiring__portlabel {
+    font-size: var(--text-xs);
+    font-weight: 400;
+    color: var(--t2);
+  }
+  /* A port heard on a switch is an outline, and a marked one is a broken
+     outline. On a faceplate a port is the filled one among the empty. */
+  .strct-wiring--vertical
+    .strct-wiring__col:not(:first-of-type)
+    .strct-wiring__node:not(.strct-wiring__node--faceplate)
+    .strct-wiring__port
+    .strct-wiring__dot {
+    background: var(--bg-2);
+    box-shadow: none;
+    border: 1.2px solid currentColor;
+    box-sizing: border-box;
+  }
+  .strct-wiring--vertical
+    .strct-wiring__col:not(:first-of-type)
+    .strct-wiring__node:not(.strct-wiring__node--faceplate)
+    .strct-wiring__port--hollow
+    .strct-wiring__dot {
+    border-style: dashed;
+  }
+  .strct-wiring--vertical .strct-wiring__slot .strct-wiring__dot {
+    color: var(--b3);
+    background: var(--bg-2);
+  }
+
+  /* The name a socket's number stands for is read, not drawn; so is the
+     reading beside a port, which has no room here. */
+  .strct-wiring--vertical .strct-wiring__portlabel--slot {
+    display: block;
+  }
+  .strct-wiring--vertical .strct-wiring__portmeta,
+  .strct-wiring--vertical .strct-wiring__portlabel.strct-wiring__portlabel--own {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* Labels that do not all fit (FR-96-03). Transparent, not hidden: what
+     is hidden is not part of the port's accessible name. */
+  .strct-wiring--vertical .strct-wiring__portrow--over .strct-wiring__portlabel,
+  .strct-wiring--vertical .strct-wiring__portrow--off .strct-wiring__portlabel {
+    grid-column: 1 / -1;
+    max-width: none;
+    overflow: visible;
+  }
+  .strct-wiring--vertical .strct-wiring__portrow--off .strct-wiring__portlabel {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .strct-wiring--vertical .strct-wiring__portrow--off:hover .strct-wiring__portlabel,
+  .strct-wiring--vertical
+    .strct-wiring__portrow--off
+    .strct-wiring__port:focus-visible
+    .strct-wiring__portlabel {
+    opacity: 1;
+    position: relative;
+    z-index: 2;
+    margin-inline: -4px;
+    padding-inline: 4px;
+    background: var(--bg-1);
+    color: var(--t1);
+  }
+  .strct-wiring--vertical .strct-wiring__range {
+    position: absolute;
+    transform: translateX(-50%);
+    font-size: var(--text-xs);
+    line-height: 16px;
+    color: var(--t2);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .strct-wiring--vertical .strct-wiring__col:first-of-type .strct-wiring__range {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--t1);
+  }
+
+  /* The rail of a selected port lies along the edge its cable uses. */
+  .strct-wiring--vertical .strct-wiring__nodehead--on::after,
+  .strct-wiring--vertical .strct-wiring__port--on::after {
+    inset: auto 0;
+    width: auto;
+    height: 3px;
+  }
+  .strct-wiring--vertical .strct-wiring__nodehead--on-start::after,
+  .strct-wiring--vertical .strct-wiring__port--on-start::after {
+    inset-block-start: 0;
+  }
+  .strct-wiring--vertical .strct-wiring__nodehead--on-end::after,
+  .strct-wiring--vertical .strct-wiring__port--on-end::after {
+    inset-block-end: 0;
+  }
+
+  /* The cables run three times as far, and are drawn that much bolder. */
+  .strct-wiring--vertical .strct-wiring__link {
+    stroke-width: calc(var(--data-stroke-sm) * 1.5);
+  }
+  .strct-wiring--vertical .strct-wiring__link--muted:not(.strct-wiring__link--on) {
+    stroke-width: 1;
+  }
+  .strct-wiring--vertical .strct-wiring__link--dashed {
+    stroke-dasharray: 7 6;
+    stroke-linecap: butt;
+  }
+  .strct-wiring--vertical .strct-wiring__link--dotted {
+    stroke-dasharray: 1.5 6;
+  }
+  .strct-wiring--vertical .strct-wiring__link--thin-dashed {
+    stroke-width: 1.1;
+    opacity: 0.9;
+  }
+  .strct-wiring--vertical .strct-wiring__link.strct-wiring__link--picked,
+  .strct-wiring--vertical .strct-wiring__link.strct-wiring__link--on {
+    stroke-width: calc(var(--data-stroke-sm) + 2);
+  }
+  .strct-wiring--vertical
+    .strct-wiring__link--thin-dashed.strct-wiring__link.strct-wiring__link--picked,
+  .strct-wiring--vertical
+    .strct-wiring__link--thin-dashed.strct-wiring__link.strct-wiring__link--on {
+    stroke-width: 1.9;
+  }
+}

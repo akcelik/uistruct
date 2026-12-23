@@ -237,15 +237,33 @@ export class StrctShell {
     const main = this.hostEl.nativeElement.querySelector<HTMLElement>('.strct-shell__main');
     if (!main || typeof ResizeObserver === 'undefined') return;
 
-    const watched = new WeakSet<Element>();
+    const watched = new Set<Element>();
 
-    const read = (): void => {
-      const kids = Array.from(main.children) as HTMLElement[];
+    /**
+     * A region is watched from here and never from inside `read`. `read` is
+     * what the observer calls, and an observation begun while an observer is
+     * delivering can only be delivered in the same pass if its target sits
+     * deeper than the one being delivered. A sibling does not, so the browser
+     * gave up on it and said so: "ResizeObserver loop completed with
+     * undelivered notifications", once per page load, in the console of every
+     * app whose navigation arrives a frame after its content.
+     */
+    const watch = (): void => {
+      const kids = new Set<Element>(Array.from(main.children));
       for (const kid of kids) {
         if (watched.has(kid)) continue;
         watched.add(kid);
         observer.observe(kid);
       }
+      for (const kid of watched) {
+        if (kids.has(kid)) continue;
+        watched.delete(kid);
+        observer.unobserve(kid);
+      }
+    };
+
+    const read = (): void => {
+      const kids = Array.from(main.children) as HTMLElement[];
       const inFlow = kids.filter((kid) => {
         const style = getComputedStyle(kid);
         return (
@@ -264,9 +282,23 @@ export class StrctShell {
     };
 
     const observer = new ResizeObserver(read);
+    // A region that arrives or leaves later is a change to the list of
+    // children, and that is reported between frames, outside any delivery.
+    const arrivals =
+      typeof MutationObserver === 'undefined'
+        ? null
+        : new MutationObserver(() => {
+            watch();
+            read();
+          });
+    arrivals?.observe(main, { childList: true });
     observer.observe(main);
+    watch();
     read();
-    this.destroyRef.onDestroy(() => observer.disconnect());
+    this.destroyRef.onDestroy(() => {
+      observer.disconnect();
+      arrivals?.disconnect();
+    });
   }
 
   /**

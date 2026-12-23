@@ -152,6 +152,22 @@ try {
    *  450ms after the pointer arrived was 150ms of margin, and a slow run spent
    *  it: the card was read before it had been drawn. */
   const rested = () => settled(send, STATE, { quiet: 2 * DELAY });
+  /** A card that is expected: waited for, then read at rest. Rest alone is not
+   *  enough for something that arrives by a timer: on a starved page the timer
+   *  is later than any quiet one cares to wait through, and the map is read
+   *  before its card. If the card never comes the read says so, and the check
+   *  that follows fails as it should. */
+  const cardUp = async (title = '') => {
+    await until(
+      send,
+      `(() => {
+         const c = document.querySelector('[data-wd="map"] .strct-wiring__card--placed');
+         return !!c && c.querySelector('.strct-wiring__cardhead').textContent.includes(${JSON.stringify(title)});
+       })()`,
+      { timeout: 5000 },
+    ).catch(() => {});
+    return rested();
+  };
   const over = async (port) => {
     await mouseTo(port.box.left + port.box.w / 2, port.box.top + port.box.h / 2);
   };
@@ -194,7 +210,7 @@ try {
   await over(p1);
   await sleep(150);
   const early = await read();
-  const late = await rested();
+  const late = await cardUp('SLOT 3 Port 1');
   check(
     'a card waits for the pointer to rest',
     early.cards === 0 && late.cards === 1 && late.card.placed && late.card.visibility === 'visible',
@@ -231,13 +247,27 @@ try {
   );
 
   // ── Dismissible, from a keyboard that is nowhere near it ───────────────
+  // Read once the map has come to rest, not 200ms after the key: the card
+  // lies on another port, and up to 8.9.0 that port's card opened 300ms later
+  // in the place of the one just dismissed. A read at 200ms could not see it.
   await press('Escape', 'Escape', 27);
-  await sleep(200);
-  const dismissed = await read();
+  const dismissed = await rested();
+  const under = await evaluate(
+    send,
+    `document.elementFromPoint(${card.left + card.w / 2}, ${card.top + card.h / 2})?.closest('[data-wiring-port]')?.querySelector('.strct-wiring__portlabel')?.textContent.trim() ?? null`,
+  );
   check(
     'Escape dismisses it without moving the pointer (dismissible)',
-    dismissed.cards === 0,
-    'the pointer never left the card; Escape closed it',
+    dismissed.cards === 0 && !!under,
+    `the pointer never left the card; Escape closed it, and with the pointer now on "${under}" no card took its place (${dismissed.cards} drawn once the map had come to rest)`,
+  );
+  // The pointer is on a port all the same, and a pointer that moves is hover.
+  await mouseTo(card.left + card.w / 2 + 1, card.top + card.h / 2);
+  const woke = await cardUp(under ?? '');
+  check(
+    'and a pointer that then moves gets the port it is on its card',
+    woke.cards === 1 && !!under && woke.card.title.includes(under),
+    `one pixel later, and the usual rest: "${woke.card?.title}"`,
   );
 
   // ── Focus, and the arrow keys the map already has ──────────────────────
@@ -263,9 +293,9 @@ try {
   const a11 = s.ports.find((p) => p.label === 'Eth1/11');
   const vmgmt = s.ports.find((p) => p.label === 'vEthernet (Management)');
   await over(vmgmt);
-  const first = await rested();
+  const first = await cardUp('vEthernet (Management)');
   await over(a11);
-  const one = await rested();
+  const one = await cardUp('Eth1/11');
   check(
     'one card at a time',
     first.cards === 1 &&
@@ -281,7 +311,7 @@ try {
     const now = await away();
     const port = now.ports.find((p) => p.label === label);
     await over(port);
-    const open1 = await rested();
+    const open1 = await cardUp(label);
     if (!open1.card) {
       places.push({ label, ok: false, why: 'no card' });
       continue;
@@ -326,7 +356,7 @@ try {
   // actually does rather than claiming a clearance it cannot have.
   const mid = (await away()).ports.find((p) => p.label === 'SLOT 3 Port 1');
   await over(mid);
-  const midOpen = await rested();
+  const midOpen = await cardUp('SLOT 3 Port 1');
   const midCable = await evaluate(send, CABLE(mid.id));
   const midBox = midOpen.card.box;
   const crossing = (midCable?.pts ?? []).filter((q) => inside(q, midBox)).length;
@@ -406,7 +436,7 @@ try {
       const now = await away();
       const port = now.ports.find((p) => p.label === 'SLOT 3 Port 1');
       await over(port);
-      const shown = await rested();
+      const shown = await cardUp('SLOT 3 Port 1');
       if (!shown.card) continue;
       const bg = parse(shown.card.bg);
       sweep.push({

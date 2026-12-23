@@ -272,7 +272,9 @@ export function provideStrctDatagridDefaults(defaults: StrctDatagridDefaults): P
     '[class.strct-dg-host--sticky]': 'stickyActive()',
     '[class.strct-dg-host--flush]': 'flush()',
   },
-  styleUrl: './datagrid.css',
+  // Three sheets in the order the cascade needs. One sheet had grown to 19.6 kB
+  // of the 20 kB a component's styles may weigh before the build fails.
+  styleUrls: ['./datagrid.css', './datagrid-rows.css', './datagrid-tools.css'],
 })
 /**
  * `T` is the row type. It defaults to `object` rather than to `StrctRow`
