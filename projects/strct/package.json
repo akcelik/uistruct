@@ -1,6 +1,6 @@
 {
   "name": "@akcelik/strct",
-  "version": "8.10.0",
+  "version": "8.11.0",
   "description": "UIStruct — a standalone Angular component library with a tokenised, multi-palette theme system, built for datacenter / infrastructure management UIs.",
   "author": "Serkan Akcelik <serkan.akcelik@gmail.com>",
   "license": "MIT",
@@ -37,6 +37,9 @@
   },
   "dependencies": {
     "tslib": "^2.3.0"
+  },
+  "bin": {
+    "strct-check-accent": "./bin/strct-check-accent.mjs"
   },
   "exports": {
     "./styles/*": "./styles/*"

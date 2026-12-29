@@ -4091,3 +4091,155 @@ describe('StrctDatagrid — the virtual window measures its own row height', () 
     }
   });
 });
+
+// FR-99, FR-100 and FR-102, filed by HyperStruct on 8.10.0.
+describe('StrctDatagrid — locked rows in a range, Enter in a form, a named chooser', () => {
+  const rows: StrctRow[] = [
+    { id: 'a', name: 'alpha', port: 22, ready: true },
+    { id: 'b', name: 'beta', port: 53, ready: false },
+    { id: 'c', name: 'gamma', port: 80, ready: true },
+    { id: 'd', name: 'delta', port: 443, ready: true },
+  ];
+  const cols: StrctDatagridColumn[] = [
+    { key: 'name', label: 'Name', editable: true },
+    { key: 'port', label: 'Port', editable: true, editor: 'number' },
+  ];
+  const lock = (row: StrctRow) => row['ready'] === true;
+
+  function make(inputs: Record<string, unknown> = {}, data = rows) {
+    const fixture = TestBed.createComponent(StrctDatagrid);
+    fixture.componentRef.setInput('columns', cols);
+    fixture.componentRef.setInput('rows', data);
+    fixture.componentRef.setInput('rowId', 'id');
+    applyInputs(fixture, inputs);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    let emitted: StrctRow[] = [];
+    fixture.componentInstance.selectionChange.subscribe((s) => (emitted = s));
+    const click = (index: number, shift = false) => {
+      el.querySelectorAll<HTMLInputElement>('tbody strct-checkbox input')[index].dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: shift }),
+      );
+      fixture.detectChanges();
+    };
+    const header = () => el.querySelector<HTMLInputElement>('thead strct-checkbox input')!;
+    return { fixture, el, click, header, ids: () => emitted.map((r) => r['id']) };
+  }
+
+  it('a Shift range passes over a row that rowSelectable locked', () => {
+    const { click, ids } = make({ selection: { enabled: true, rowSelectable: lock } });
+    click(0);
+    click(2, true);
+    expect(ids()).toEqual(['a', 'c']);
+  });
+
+  it('a Shift range that clears leaves a locked row the app selected itself', () => {
+    const { click, ids } = make({
+      selection: { enabled: true, rowSelectable: lock, initial: ['b'] },
+    });
+    click(0);
+    click(3, true);
+    expect(ids().sort()).toEqual(['a', 'b', 'c', 'd']);
+    // Shift-click a ticked box: the block is cleared, and b is not in reach.
+    click(0);
+    click(3, true);
+    expect(ids()).toEqual(['b']);
+  });
+
+  it('the header box reads checked over the rows that can be picked, and clears them', () => {
+    const { header, ids } = make({ selection: { enabled: true, rowSelectable: lock } });
+    header().click();
+    expect(ids()).toEqual(['a', 'c', 'd']);
+    expect(header().checked).toBe(true);
+    expect(header().indeterminate).toBe(false);
+    header().click();
+    expect(ids()).toEqual([]);
+    expect(header().checked).toBe(false);
+  });
+
+  it('a page of nothing but locked rows is not "all selected"', () => {
+    const { fixture, header } = make({
+      selection: { enabled: true, rowSelectable: () => false },
+    });
+    fixture.detectChanges();
+    expect(header().checked).toBe(false);
+  });
+
+  it('"Select all N" is offered past a locked row, and counts what can be picked', () => {
+    const { fixture, el, header } = make({
+      selection: { enabled: true, rowSelectable: lock },
+      paging: { pageSize: 2 },
+    });
+    header().click();
+    fixture.detectChanges();
+    const hint = () =>
+      el.querySelector('.strct-dg__bulk')?.textContent?.replace(/\s+/g, ' ').trim();
+    // Page one holds a and the locked b: one row can be picked, three in all.
+    expect(hint()).toContain('All 1 rows on this page are selected.');
+    expect(hint()).toContain('Select all 3');
+    el.querySelector<HTMLButtonElement>('.strct-dg__bulk button')!.click();
+    fixture.detectChanges();
+    expect(hint()).toContain('All 3 rows are selected.');
+  });
+
+  /** Open a cell's editor and return its field. */
+  function edit(
+    el: HTMLElement,
+    fixture: { detectChanges(): void },
+    cell: number,
+  ): HTMLInputElement {
+    (el.querySelectorAll('tbody td')[cell] as HTMLElement).dispatchEvent(
+      new MouseEvent('dblclick', { bubbles: true }),
+    );
+    fixture.detectChanges();
+    return el.querySelector<HTMLInputElement>('.strct-dg__editinput, .strct-dg__editnumber input')!;
+  }
+  const enter = () =>
+    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+
+  it('Enter in a number cell commits it and is spent: nothing is left to submit a form', () => {
+    const { fixture, el } = make();
+    let edits = 0;
+    fixture.componentInstance.cellEdit.subscribe(() => edits++);
+    const field = edit(el, fixture, 1);
+    field.value = '8080';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    const key = enter();
+    field.dispatchEvent(key);
+    fixture.detectChanges();
+    expect(key.defaultPrevented).toBe(true);
+    expect(edits).toBe(1);
+    expect(el.querySelector('.strct-dg__editnumber')).toBeNull();
+  });
+
+  it('Enter in a text cell commits it once and does not open the editor again', () => {
+    const { fixture, el } = make();
+    const seen: string[] = [];
+    fixture.componentInstance.cellEdit.subscribe((e) => seen.push(e.value));
+    const field = edit(el, fixture, 0);
+    field.value = 'omega';
+    const key = enter();
+    let reachedRow = false;
+    el.querySelector('tbody tr')!.addEventListener('keydown', () => (reachedRow = true));
+    field.dispatchEvent(key);
+    fixture.detectChanges();
+    expect(key.defaultPrevented).toBe(true);
+    // Stopped at the editor: the cell's own Enter means "start editing".
+    expect(reachedRow).toBe(false);
+    expect(seen).toEqual(['omega']);
+    expect(el.querySelector('.strct-dg__editinput')).toBeNull();
+  });
+
+  it('every box of the column chooser is named after its column', () => {
+    const { fixture, el } = make({ columnChooser: true });
+    el.querySelector<HTMLButtonElement>('.strct-dg__actions button')!.click();
+    fixture.detectChanges();
+    const boxes = [...el.querySelectorAll<HTMLInputElement>('.strct-dg__chooser-menu input')];
+    expect(boxes.map((b) => b.getAttribute('aria-label'))).toEqual(['Name', 'Port']);
+    // Clicking the row still flips the column exactly once.
+    el.querySelector<HTMLElement>('.strct-dg__chooser-item')!.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('thead th').length).toBe(1);
+  });
+});

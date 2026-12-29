@@ -5,6 +5,150 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.11.0] - 2026-12-30
+
+Eighteen items filed by HyperStruct against 8.10.0 (FR-97 to FR-103): a grid
+inside a form, locked rows, and the places 8.10's contrast rules had not yet
+reached. Two defaults change; both are listed first.
+
+### Changed
+
+- **`<button strct-button>` without a `type` is now `type="button"`**
+  (FR-100-03). The platform's default for a button in a form is `submit`, and
+  Enter in any field of that form presses the first one. A button that is meant
+  to submit must say `type="submit"`; one that already does is untouched, and so
+  is `<a strct-button>`. **If a form of yours relied on an untyped
+  `strct-button` to submit it, give that button `type="submit"`.**
+- **Focus on a field is a second pixel of edge**, and so is `aria-invalid`
+  (FR-97-02, FR-97-04). Since 8.10 a field has an edge at rest, so both states
+  had become a change of that edge's colour only: 1.16-1.28:1 for invalid in the
+  dark themes, and 1.13-1.49:1 for focus under an app's own accent in the light
+  ones. Nothing moves: the pixel is drawn inside the box. A checkbox, a radio
+  and a switch show keyboard focus as a 2px ring in `--acc`, where they had an
+  18% halo and nothing else.
+- **A native `select[strctInput]` draws its chevron in `--t2`** (FR-97-06). It
+  was a picture with a fixed `#888` stroke, 2.83-2.86:1 on a light field.
+  `--strct-select-ink` overrides it.
+- **Nine status values moved a little, so a status colour is text on every
+  surface** (FR-97-03): 4.5:1 on `--bg-0` to `--bg-3` and on its own tint, where
+  8.10 held `--bg-1` only. None moved more than ΔE 5.2. See "Changed tokens".
+- **`prefers-contrast: more` raises all three text tiers in the palette's own
+  ink** (FR-97-01). It raised `--t2` and `--t3` in plain black or white and left
+  `--t1` tinted, so in ember light and sage light secondary text was stronger
+  than primary (13.5 against 11.1:1).
+- **The `[data-accent]` example is `#3f51a8` / `#8f9be8`** (FR-97-05). The teal
+  it was sat ΔE 3.7-10.7 from the new `--success`, and its light value was
+  3.1:1 on the page ground. The status hues are now stated as reserved: an
+  app's accent stays ΔE 20 (CIE76) from the three, with and without a red-green
+  deficiency.
+
+### Added
+
+- **`(unpicked)` on `strct-combobox`** (FR-99-03): fires when the list closes
+  over text that was typed and neither picked nor committed, with that text
+  trimmed. The box still goes back to its value; what to do with the text is the
+  consumer's. Not fired for the value's own label.
+- **`styles/tokens.json` in the package** (FR-97-07): the resolved value of
+  every colour token for each of the six schemes, by default and under
+  `prefers-contrast: more`, the derived accent tints included.
+- **`npx strct-check-accent '<colour>' --light|--dark`** (FR-97-07): holds an
+  app's accent to the arithmetic the palettes are held to and exits 1 when it
+  fails — contrast on `--bg-0/1/2`, and ΔE from each status colour with full
+  colour vision and under deuteranopia and protanopia. It prints, without
+  judging them, the contrast on `--hdr` and how far a focused edge stands from
+  the resting one. `--palette`, `--more-contrast` and `--json` narrow or shape
+  the output.
+- **`[strctDatagridActionBar]` lays its children out** in a row with a gap that
+  follows `toolbarSize` (FR-101-01). The rule has no specificity, so a class of
+  your own still decides. A `display: flex; gap: 8px` written for it can go.
+
+### Fixed
+
+- **Enter in a number cell submitted the form around the grid** (FR-100-01),
+  which pressed that form's first submit button. The Enter that commits a cell
+  is now spent on it, for every editor.
+- **After Enter in a text cell the focus fell to the page** (FR-100-02): the
+  same Enter reached the cell and opened the editor again, and two timeouts
+  crossed. The cell keeps the focus and the arrow keys go on from it.
+- **A Shift range selected rows that `rowSelectable` locked** (FR-99-01). The
+  range now passes over them in both directions, as select-all always did.
+- **With a locked row on the page the header checkbox could select but never
+  clear** (FR-99-02), and "Select all N" was never offered. "All" is judged over
+  the rows that can be picked, and the hint counts those.
+- **The boxes of the column chooser had no accessible name** (FR-102-01), and
+  **a long chooser opened past the top of the window** (FR-102-02). Each box is
+  named after its column; the menu measures its room when it opens, opens
+  downward when there is more room below, and scrolls inside.
+- **The text of a blank cell stood 22px out of its column** (FR-103-01): an
+  earlier "no rows" rule still held the class name.
+- **A bounded, virtual or sticky grid with no toolbar or no footer painted
+  square corners over its rounded frame** (FR-98-01). The scroll container takes
+  the corner. A band above the rows, an open pane and a `flush` grid are left
+  as they were.
+
+### Changed tokens
+
+Every resolved colour value that differs from 8.10.0, from
+`node scripts/tokens.mjs --diff v8.10.0`. A release that moves one lists it here.
+
+| Token           | Scheme                      | v8.10.0                     | Now                         |
+| --------------- | --------------------------- | --------------------------- | --------------------------- |
+| `--critical-bg` | arctic-dark                 | `rgba(201, 116, 101, 0.12)` | `rgba(211, 126, 107, 0.12)` |
+| `--critical-bg` | ember-dark                  | `rgba(205, 120, 96, 0.12)`  | `rgba(210, 125, 97, 0.12)`  |
+| `--critical-bg` | sage-dark                   | `rgba(193, 118, 104, 0.12)` | `rgba(206, 128, 108, 0.12)` |
+| `--critical`    | arctic-dark                 | `#c97465`                   | `#d37e6b`                   |
+| `--critical`    | ember-dark                  | `#cd7860`                   | `#d27d61`                   |
+| `--critical`    | sage-dark                   | `#c17668`                   | `#ce806c`                   |
+| `--success-bg`  | arctic-dark                 | `rgba(107, 190, 164, 0.12)` | `rgba(109, 194, 170, 0.12)` |
+| `--success-bg`  | arctic-light                | `rgba(22, 118, 99, 0.12)`   | `rgba(11, 115, 100, 0.12)`  |
+| `--success-bg`  | ember-dark                  | `rgba(120, 193, 157, 0.12)` | `rgba(122, 195, 159, 0.12)` |
+| `--success-bg`  | ember-light                 | `rgba(12, 119, 91, 0.12)`   | `rgba(0, 115, 94, 0.12)`    |
+| `--success-bg`  | sage-dark                   | `rgba(114, 192, 167, 0.12)` | `rgba(114, 194, 171, 0.12)` |
+| `--success-bg`  | sage-light                  | `rgba(0, 118, 94, 0.12)`    | `rgba(0, 115, 95, 0.12)`    |
+| `--success`     | arctic-dark                 | `#6bbea4`                   | `#6dc2aa`                   |
+| `--success`     | arctic-light                | `#167663`                   | `#0b7364`                   |
+| `--success`     | ember-dark                  | `#78c19d`                   | `#7ac39f`                   |
+| `--success`     | ember-light                 | `#0c775b`                   | `#00735e`                   |
+| `--success`     | sage-dark                   | `#72c0a7`                   | `#72c2ab`                   |
+| `--success`     | sage-light                  | `#00765e`                   | `#00735f`                   |
+| `--t1`          | arctic-dark, more contrast  | `rgba(255, 255, 255, 0.9)`  | `rgba(255, 255, 255, 1)`    |
+| `--t1`          | arctic-light, more contrast | `rgba(0, 0, 0, 0.9)`        | `rgba(0, 0, 0, 1)`          |
+| `--t1`          | ember-dark, more contrast   | `rgba(255, 240, 220, 0.88)` | `rgba(255, 240, 220, 1)`    |
+| `--t1`          | ember-light, more contrast  | `rgba(50, 35, 20, 0.9)`     | `rgba(50, 35, 20, 1)`       |
+| `--t1`          | sage-dark, more contrast    | `rgba(220, 242, 230, 0.88)` | `rgba(220, 242, 230, 1)`    |
+| `--t1`          | sage-light, more contrast   | `rgba(18, 45, 30, 0.9)`     | `rgba(18, 45, 30, 1)`       |
+| `--t2`          | arctic-dark, more contrast  | `rgba(255, 255, 255, 0.78)` | `rgba(255, 255, 255, 0.86)` |
+| `--t2`          | arctic-light, more contrast | `rgba(0, 0, 0, 0.82)`       | `rgba(0, 0, 0, 0.86)`       |
+| `--t2`          | ember-dark, more contrast   | `rgba(255, 255, 255, 0.78)` | `rgba(255, 235, 210, 0.87)` |
+| `--t2`          | ember-light, more contrast  | `rgba(0, 0, 0, 0.82)`       | `rgba(60, 40, 20, 0.93)`    |
+| `--t2`          | sage-dark, more contrast    | `rgba(255, 255, 255, 0.78)` | `rgba(210, 235, 220, 0.89)` |
+| `--t2`          | sage-light, more contrast   | `rgba(0, 0, 0, 0.82)`       | `rgba(25, 55, 38, 0.95)`    |
+| `--t3`          | arctic-dark, more contrast  | `rgba(255, 255, 255, 0.62)` | `rgba(255, 255, 255, 0.73)` |
+| `--t3`          | arctic-light, more contrast | `rgba(0, 0, 0, 0.7)`        | `rgba(0, 0, 0, 0.78)`       |
+| `--t3`          | ember-dark, more contrast   | `rgba(255, 255, 255, 0.62)` | `rgba(255, 230, 200, 0.75)` |
+| `--t3`          | ember-light, more contrast  | `rgba(0, 0, 0, 0.7)`        | `rgba(70, 50, 30, 0.88)`    |
+| `--t3`          | sage-dark, more contrast    | `rgba(255, 255, 255, 0.62)` | `rgba(200, 228, 215, 0.78)` |
+| `--t3`          | sage-light, more contrast   | `rgba(0, 0, 0, 0.7)`        | `rgba(30, 60, 42, 0.88)`    |
+| `--warning-bg`  | arctic-light                | `rgba(125, 103, 18, 0.12)`  | `rgba(122, 100, 12, 0.12)`  |
+| `--warning-bg`  | ember-light                 | `rgba(127, 100, 7, 0.12)`   | `rgba(125, 98, 4, 0.12)`    |
+| `--warning`     | arctic-light                | `#7d6712`                   | `#7a640c`                   |
+| `--warning`     | ember-light                 | `#7f6407`                   | `#7d6204`                   |
+
+### Measured
+
+- `scripts/grid-in-a-form.mjs` (new) types into the docs site's grid in Chrome
+  with real keys: 39 checks. Against the 8.10.0 library 19 of them fail. The focus
+  after Enter in a text cell (FR-100-02) did not fail there in this gate; the
+  spec that reads where the Enter goes does.
+- `scripts/control-boundary.mjs` reads focus under a `[data-accent]`, an
+  invalid field and the select's chevron, and no longer counts a translucent
+  halo as a sign of focus: 1,590 controls. Against 8.10.0 it reports 60 problems.
+- `scripts/colour-roles.mjs` holds a status colour on five grounds, the tiers
+  under `prefers-contrast: more`, and the documented accent. Against the 8.10.0
+  tokens it reports 36 problems.
+- `scripts/tokens.mjs` (new) fails when `tokens.json` is not what the SCSS
+  resolves to. 15 new specs, 1,727 in all.
+
 ## [8.10.0] - 2026-12-23
 
 A design pass over what the eye uses to find things: where a control is, which

@@ -516,3 +516,81 @@ describe('StrctCombobox — the multiple field grows from the control height', (
     expect(fix!.selectorText.split('.').length - 1).toBe(2);
   });
 });
+
+// FR-99-03: text typed and not picked was thrown away without a word.
+describe('StrctCombobox — (unpicked) says what was typed and dropped', () => {
+  const OPTS: StrctOption[] = [
+    { value: 'a', label: 'Alpha' },
+    { value: 'b', label: 'Beta' },
+  ];
+
+  function make(inputs: Record<string, unknown> = {}) {
+    const fixture = TestBed.createComponent(StrctCombobox);
+    fixture.componentRef.setInput('options', OPTS);
+    for (const [k, v] of Object.entries(inputs)) fixture.componentRef.setInput(k, v);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const input = el.querySelector<HTMLInputElement>('input')!;
+    const heard: string[] = [];
+    fixture.componentInstance.unpicked.subscribe((t) => heard.push(t));
+    const type = (text: string) => {
+      input.focus();
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+    };
+    const key = (k: string) => {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }),
+      );
+      fixture.detectChanges();
+    };
+    return { fixture, el, input, heard, type, key };
+  }
+
+  it('fires with the trimmed text when the list closes over it, and the box goes back', () => {
+    const { fixture, heard, type, key } = make();
+    type('  vm-042 ');
+    key('Tab');
+    expect(heard).toEqual(['vm-042']);
+    expect(fixture.componentInstance.query()).toBe('');
+  });
+
+  it('fires on Escape and on a click elsewhere too', () => {
+    const { heard, type, key } = make();
+    type('zz');
+    key('Escape');
+    type('yy');
+    document.body.click();
+    expect(heard).toEqual(['zz', 'yy']);
+  });
+
+  it('stays silent when the text was picked, committed, empty or the value’s own label', () => {
+    const { fixture, heard, type, key } = make();
+    type('Alp');
+    key('Enter'); // picks Alpha
+    type('   ');
+    key('Tab');
+    type('Alpha'); // the label the box goes back to anyway
+    key('Tab');
+    fixture.componentInstance.openList();
+    key('Escape'); // opened and closed with nothing typed
+    expect(heard).toEqual([]);
+  });
+
+  it('a custom value that was committed is not reported', () => {
+    const { heard, type, key } = make({ allowCustomValue: true });
+    type('free text');
+    key('Enter');
+    key('Tab');
+    expect(heard).toEqual([]);
+  });
+
+  it('multiple mode reports it as well, where the box empties', () => {
+    const { fixture, heard, type, key } = make({ multiple: true });
+    type('gam');
+    key('Tab');
+    expect(heard).toEqual(['gam']);
+    expect(fixture.componentInstance.query()).toBe('');
+  });
+});

@@ -43,6 +43,14 @@ jobs:
       - name: Assert the accent is no verdict
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/colour-roles.mjs
+      # 8.11.0 (FR-97-07): an app that measures its accent against the tokens
+      # had to read the SCSS with regular expressions, and a release that moved
+      # a value said so in prose. `styles/tokens.json` ships the resolved value
+      # of every colour token per scheme; this fails when it is not what
+      # `_tokens.scss` resolves to.
+      - name: Assert tokens.json says what the tokens resolve to
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tokens.mjs
       # Every string the library renders was already an `@Input()`, so a screen
       # could restate it — but none of it could be stated once, app-wide. 8.1
       # routes 240 keys through `provideStrctLabels()`. The next text input
@@ -98,6 +106,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx ng build strct
+      # FR-97-07: the package carries the resolved tokens and the check an app
+      # holds its own accent to. Run from the built package, the way `npx`
+      # would run it, on the accent the token file gives as its example.
+      - name: Assert the package ships tokens.json and strct-check-accent
+        run: |
+          test -s dist/strct/styles/tokens.json
+          node dist/strct/bin/strct-check-accent.mjs '#3f51a8' --light
+          node dist/strct/bin/strct-check-accent.mjs '#8f9be8' --dark
       # The library has to survive a machine with no DOM. Rendered for real in
       # Node — no window, no global document, Angular's own server DOM — 39 of
       # 132 components threw on 8.1.0: 34 of them because strct-icon set
@@ -421,6 +437,15 @@ jobs:
       - name: Assert a handle can be seen before the pointer finds it
         if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/grip-visible.mjs
+      # 8.11.0 (FR-98 to FR-103): Enter in a number cell committed the cell and
+      # then submitted the form around the grid, which pressed that form's
+      # first untyped button — a firewall rule nobody asked for. jsdom submits
+      # nothing on Enter, so this types into the docs site's own grid with real
+      # keys, and reads the action bar, a blank cell, the column chooser and a
+      # bare grid's corners while it is there.
+      - name: Assert a grid inside a form commits a cell and submits nothing
+        if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/grid-in-a-form.mjs
       - id: showcase-dev
         if: ${{ !cancelled() && steps.showcase.outcome == 'success' }}
         run: npx ng build showcase --configuration development

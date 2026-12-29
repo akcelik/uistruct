@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
   afterNextRender,
+  Injector,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
@@ -1038,6 +1039,11 @@ export class StrctDatagrid<T extends object = object> {
     const size = this.toolbarSize();
     return size ? strctIconSize(size) : null;
   });
+  /** The gap between the action bar's children goes with the row's size. */
+  protected readonly toolbarGap = computed(() => {
+    const size = this.toolbarSize();
+    return size === 'sm' ? 'var(--space-1)' : size === 'lg' ? 'var(--space-3)' : null;
+  });
 
   /** A utility column's width: what it measured, never below its floor. */
   protected utilWidth(key: string): number | null {
@@ -1386,8 +1392,10 @@ export class StrctDatagrid<T extends object = object> {
   protected readonly bulkHint = computed<{ text: string; action: string; run: () => void } | null>(
     () => {
       if (this.mode() !== 'multiple' || this.lazy()) return null;
-      const all = this.filteredRows();
-      const page = this.selectionRows();
+      // Counted over the rows that can be picked: a locked row is never part
+      // of "all", on the page or beyond it (FR-99-02).
+      const all = this.filteredRows().filter((r) => this.lockedReason(r) === null);
+      const page = this.selectionRows().filter((r) => this.lockedReason(r) === null);
       if (!page.length || all.length <= page.length) return null;
       const l = this.L();
       const selected = this.selected();
@@ -1677,6 +1685,7 @@ export class StrctDatagrid<T extends object = object> {
 
   // ── Inline cell editing ────────────────────────────────────────
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly zone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly editing = signal<{ rowKey: unknown; colKey: string } | null>(null);
@@ -1885,6 +1894,10 @@ export class StrctDatagrid<T extends object = object> {
     event?: Event,
   ): void {
     event?.stopPropagation();
+    // The Enter that commits a cell is spent here. Left to its default it
+    // submits the form around the grid, which presses that form's first
+    // submit button (FR-100-01).
+    if (event?.type === 'keydown') event.preventDefault();
     this.commitValue(row, col, this.editDraft());
     if (event && event.type !== 'focusout') this.refocusCell(event.target);
   }
@@ -1925,6 +1938,14 @@ export class StrctDatagrid<T extends object = object> {
     event: Event,
   ): void {
     if (!this.isEditingCell(row, col)) return; // Escape/Enter already closed it
+    // A key that commits goes no further. Travelling on, the same Enter
+    // reached the cell, which was no longer being edited and so opened the
+    // editor again; the timeouts then crossed and focus fell to the page
+    // (FR-100-02). Stopping it alone would let it submit a form (FR-100-01).
+    if (event.type === 'keydown') {
+      event.preventDefault();
+      event.stopPropagation();
+    }
     const value = (event.target as HTMLInputElement).value;
     this.editing.set(null);
     if (event.type !== 'blur') this.refocusCell(event.target);
@@ -2245,8 +2266,14 @@ export class StrctDatagrid<T extends object = object> {
     return this.paged();
   });
 
+  /**
+   * "All" is judged over the rows that can be picked, as a group's own box
+   * already does. `toggleAll` never selects a locked row, so asking for every
+   * row left the header box at "some" for ever: it could select and never
+   * clear (FR-99-02). A page of nothing but locked rows is not "all selected".
+   */
   protected readonly allPageSelected = computed(() => {
-    const rows = this.selectionRows();
+    const rows = this.selectionRows().filter((r) => this.lockedReason(r) === null);
     return rows.length > 0 && rows.every((r) => this.selected().has(this.idOf(r)));
   });
   protected readonly somePageSelected = computed(
@@ -3018,10 +3045,52 @@ export class StrctDatagrid<T extends object = object> {
 
   /** The footer button that opened the column chooser — focus returns here. */
   private chooserTrigger: HTMLElement | null = null;
+  /**
+   * Where the chooser opens and how tall it may be. It opened upward with no
+   * limit, so a grid with many columns near the top of the window put its
+   * first entries above the window, where nothing scrolls (FR-102-02). The
+   * room is measured when it opens: upward when the list fits there or there
+   * is no more room below, downward otherwise, and never taller than the room
+   * it has — the rest scrolls inside.
+   */
+  protected readonly chooserPlace = signal<{ down: boolean; max: number | null }>({
+    down: false,
+    max: null,
+  });
   protected toggleChooser(event: MouseEvent): void {
     event.stopPropagation();
-    if (!this.chooserOpen()) this.chooserTrigger = event.currentTarget as HTMLElement;
-    this.chooserOpen.set(!this.chooserOpen());
+    const opening = !this.chooserOpen();
+    if (opening) {
+      this.chooserTrigger = event.currentTarget as HTMLElement;
+      this.placeChooser(null);
+    }
+    this.chooserOpen.set(opening);
+    if (opening) {
+      // The list's own height is known only once it is drawn.
+      afterNextRender(
+        () => {
+          const menu =
+            this.hostRef.nativeElement.querySelector<HTMLElement>('.strct-dg__chooser-menu');
+          if (menu) this.placeChooser(menu.scrollHeight + menu.offsetHeight - menu.clientHeight);
+        },
+        { injector: this.injector },
+      );
+    }
+  }
+  /** The gap the menu keeps from its button, and from the window's edge. */
+  private static readonly CHOOSER_GAP = 6;
+  private placeChooser(natural: number | null): void {
+    const r = this.chooserTrigger?.getBoundingClientRect();
+    const vh = globalThis.innerHeight ?? 0;
+    if (!r || !vh) {
+      this.chooserPlace.set({ down: false, max: null });
+      return;
+    }
+    const gap = StrctDatagrid.CHOOSER_GAP;
+    const above = Math.max(0, Math.floor(r.top) - 2 * gap);
+    const below = Math.max(0, Math.floor(vh - r.bottom) - 2 * gap);
+    const down = natural !== null && natural > above && below > above;
+    this.chooserPlace.set({ down, max: down ? below : above });
   }
   protected closeChooser(restore = false): void {
     if (!this.chooserOpen()) return;
@@ -3104,6 +3173,11 @@ export class StrctDatagrid<T extends object = object> {
       // A vanished anchor (paged away, filtered out) degrades to a plain toggle.
       if (from !== -1 && to !== -1) {
         for (let i = Math.min(from, to); i <= Math.max(from, to); i++) {
+          // A range passes over a locked row in both directions, as every
+          // other way of selecting many does (FR-99-01): a consumer acts on
+          // the selection, and it said this row must not be in it. One the
+          // app selected itself survives a Shift-clear as it survives a click.
+          if (this.lockedReason(rows[i]) !== null) continue;
           const rid = this.idOf(rows[i]);
           if (select) next.add(rid);
           else next.delete(rid);

@@ -6,6 +6,7 @@
     class="strct-dg__toolbar"
     [style.--control-h]="toolbarHeight()"
     [style.--icon-size]="toolbarIconSize()"
+    [style.--strct-dg-bar-gap]="toolbarGap()"
   >
     @if (quickFilterable()) {
       <strct-searchbox
@@ -773,7 +774,11 @@
             }
           </strct-button-group>
           @if (columnChooser() && chooserOpen()) {
-            <div class="strct-dg__chooser-menu">
+            <div
+              class="strct-dg__chooser-menu"
+              [class.strct-dg__chooser-menu--down]="chooserPlace().down"
+              [style.max-height.px]="chooserPlace().max"
+            >
               @for (col of columns(); track col.key) {
                 <!-- The whole row toggles; the checkbox's own click must not
                      reach the row or the column would flip twice. -->
@@ -782,7 +787,10 @@
                   class="strct-dg__chooser-item"
                   (click)="toggleColumn(col.key, hiddenColumns().has(col.key))"
                 >
+                  <!-- The text beside the box is not its label, so the box
+                       names its column itself (FR-102-01). -->
                   <strct-checkbox
+                    [ariaLabel]="col.label"
                     [checked]="!hiddenColumns().has(col.key)"
                     (checkedChange)="toggleColumn(col.key, $event)"
                     (click)="$event.stopPropagation()"

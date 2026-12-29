@@ -277,12 +277,22 @@ export class StrctFieldGroup {}
       .strct-field--prefix .strct-field__control:focus-within,
       .strct-field--suffix .strct-field__control:focus-within {
         border-color: var(--acc);
-        box-shadow: 0 0 0 3px var(--acc18);
+        box-shadow:
+          inset 0 0 0 1px var(--acc),
+          0 0 0 3px var(--acc18);
         background: var(--bg-1);
       }
+      /* Invalid is a 2px edge here as on a bare control (FR-97-02). */
       .strct-field--invalid.strct-field--prefix .strct-field__control,
       .strct-field--invalid.strct-field--suffix .strct-field__control {
         border-color: var(--critical);
+        box-shadow: inset 0 0 0 1px var(--critical);
+      }
+      .strct-field--invalid.strct-field--prefix .strct-field__control:focus-within,
+      .strct-field--invalid.strct-field--suffix .strct-field__control:focus-within {
+        box-shadow:
+          inset 0 0 0 1px var(--critical),
+          0 0 0 3px var(--critical-bg);
       }
       /* The inner control gives its box up: one border, one ring. */
       .strct-field--prefix .strct-control,
@@ -298,6 +308,14 @@ export class StrctFieldGroup {}
       .strct-field--suffix .strct-control:focus-visible {
         box-shadow: none;
         background: transparent;
+      }
+      /* The box around it carries the invalid edge; the control inside
+         draws none of its own, focused or not. */
+      .strct-field--prefix .strct-control[aria-invalid='true'],
+      .strct-field--suffix .strct-control[aria-invalid='true'],
+      .strct-field--prefix .strct-control[aria-invalid='true']:focus,
+      .strct-field--suffix .strct-control[aria-invalid='true']:focus {
+        box-shadow: none;
       }
       .strct-field--prefix textarea.strct-control,
       .strct-field--suffix textarea.strct-control {

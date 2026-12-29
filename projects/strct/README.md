@@ -114,6 +114,17 @@ Components reference these CSS variables only — never hard-coded colors:
 `--t1..--t4` text · `--inv` inverse · `--acc` (+ `--acc-m/-s/50/30/18`) accent ·
 `--success / --warning / --critical` semantic (+ `*-bg`) · `--sh / --shh` shadows · `--sb` scrollbar.
 
+The resolved value of every colour token, for each of the six schemes and under
+`prefers-contrast: more`, ships as `@akcelik/strct/styles/tokens.json`. An app
+that sets its own accent on a `[data-accent]` subtree can hold it to the rules
+the palettes are held to — 4.5:1 on the surfaces, ΔE 20 from the three status
+colours with and without a red-green deficiency:
+
+```bash
+npx strct-check-accent '#3f51a8' --light
+npx strct-check-accent '#8f9be8' --dark
+```
+
 ## Accessibility & eye comfort
 
 Reviewed against WCAG and display-ergonomics / vision science to limit eye strain

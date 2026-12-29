@@ -24,6 +24,23 @@
  *             the resting one. `--acc50` over a field is the same grey as
  *             `--b-control`, which is why those rules moved to `--acc`.
  *
+ * And since 8.11 (FR-97), three things an edge at rest made necessary:
+ *
+ *   accent    focus shows under an app's own accent too. The docs site has a
+ *             card that sets `--acc` through `[data-accent]`, and the controls
+ *             in it are focused in all six schemes. A translucent halo is not
+ *             counted as a sign any more: the focused box has to gain an
+ *             outline, a solid ring or a second pixel of edge, or its edge has
+ *             to stand 1.5:1 from the resting one. An accent that is 4.5:1 on
+ *             the surfaces is, in a light theme, 1.13-1.49:1 from `--b-control`.
+ *   invalid   an invalid field differs from a valid one at rest by 1.5:1 in
+ *             the edge or by its shape. In the dark themes the two edges had
+ *             the same lightness: 1.16-1.28:1, red against grey and no more.
+ *   chevron   the mark that tells a native select from a text field is drawn
+ *             in a token and is 3:1 on the field's fill at rest, focused and
+ *             disabled. It was a picture with a fixed #888: 2.83-2.86:1 in the
+ *             light themes.
+ *
  * A disabled control is not read: WCAG exempts it, and it is dimmed on purpose.
  * A control that is dimmed without being disabled is reported.
  *
@@ -190,8 +207,29 @@ const READ = `(() => {
   return rows;
 })()`;
 
+/**
+ * What a box looks like, with its shadow read as what it draws: `inset` is the
+ * widest solid layer drawn inside the edge (a second pixel of it), `ring` the
+ * widest solid layer drawn outside. A translucent layer is a halo and counts
+ * as neither — 18% of an accent over a page is not a line anybody can find.
+ */
+const LOOK = `const look = (box) => {
+    const cs = getComputedStyle(box);
+    let inset = 0, ring = 0;
+    for (const layer of cs.boxShadow === 'none' ? [] : cs.boxShadow.split(/,(?![^(]*\\))/)) {
+      const colour = /(rgba?\\([^)]*\\)|color\\([^)]*\\))/.exec(layer)?.[0] ?? '';
+      const alpha = colour ? parse(colour)[3] : 0;
+      const px = (layer.replace(colour, '').match(/-?[\\d.]+px/g) ?? []).map(parseFloat);
+      const [, , blur = 0, spread = 0] = px;
+      if (alpha < 0.9 || blur > 0 || spread <= 0) continue;
+      if (/inset/.test(layer)) inset = Math.max(inset, spread); else ring = Math.max(ring, spread);
+    }
+    return { border: cs.borderTopColor, shadow: cs.boxShadow, inset, ring, outline: cs.outlineStyle === 'none' ? 'none' : cs.outlineWidth + ' ' + cs.outlineColor, fill: cs.backgroundColor };
+  };`;
+
 /** Focus the first live control of each kind of box and read what changes. */
-const FOCUS = (wanted) => `(async () => {
+const FOCUS = (wanted, scope = '') => `(async () => {
+  const scope = ${JSON.stringify(scope)};
   const BOXES = ${JSON.stringify(BOXES)};
   const wanted = new Set(${JSON.stringify(wanted)});
   const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
@@ -224,10 +262,11 @@ const FOCUS = (wanted) => `(async () => {
     return null;
   };
   const name = (el) => '.' + el.className.trim().split(/\\s+/)[0];
-  const look = (box) => { const cs = getComputedStyle(box); return { border: cs.borderTopColor, shadow: cs.boxShadow, outline: cs.outlineStyle === 'none' ? 'none' : cs.outlineWidth + ' ' + cs.outlineColor, fill: cs.backgroundColor }; };
+  ${LOOK}
   const out = [];
   const seen = new Set();
   for (const el of document.querySelectorAll(${JSON.stringify(CONTROLS)})) {
+    if (scope && !el.closest(scope)) continue;
     const box = boxOf(el);
     if (!box || typeof box.className !== 'string' || !box.checkVisibility({ checkVisibilityCSS: true })) continue;
     const kind = name(box);
@@ -246,9 +285,85 @@ const FOCUS = (wanted) => `(async () => {
     el.blur();
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    out.push({ kind, held, step, edge: rest.border !== focused.border, ring: rest.shadow !== focused.shadow, outline: rest.outline !== focused.outline });
+    out.push({ kind, held, step, edge: rest.border !== focused.border, halo: rest.shadow !== focused.shadow, ring: focused.ring > rest.ring, thicker: focused.inset > rest.inset, outline: rest.outline !== focused.outline });
   }
   return out;
+})()`;
+
+/** Take one field as it rests, mark it invalid, and read what changed. */
+const INVALID = `(async () => {
+  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const lum = (p) => 0.2126 * lin(p[0]) + 0.7152 * lin(p[1]) + 0.0722 * lin(p[2]);
+  const cr = (a, b) => { const x = lum(a) + 0.05, y = lum(b) + 0.05; return Math.max(x, y) / Math.min(x, y); };
+  const parse = (css) => {
+    const m = (css.match(/-?[\\d.]+(e-?\\d+)?/g) ?? []).map(Number);
+    if (css.startsWith('color(srgb')) return [m[0] * 255, m[1] * 255, m[2] * 255, m[3] ?? 1];
+    return [m[0] ?? 0, m[1] ?? 0, m[2] ?? 0, m[3] ?? 1];
+  };
+  const over = (c, bg) => bg.map((v, i) => v + c[3] * (c[i] - v));
+  const behind = (el) => {
+    const stack = [];
+    for (let n = el.parentElement; n; n = n.parentElement) {
+      const c = parse(getComputedStyle(n).backgroundColor);
+      if (c[3] > 0) { stack.push(c); if (c[3] === 1) break; }
+    }
+    let base = [255, 255, 255];
+    for (const c of stack.reverse()) base = over(c, base);
+    return base;
+  };
+  ${LOOK}
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const out = [];
+  const read = async (kind, box, mark, unmark) => {
+    const ground = behind(box);
+    const paint = (l) => { const fill = over(parse(l.fill), ground); return over(parse(l.border), fill); };
+    const rest = look(box);
+    mark();
+    await frame();
+    const bad = look(box);
+    unmark();
+    await frame();
+    out.push({ kind, step: cr(paint(rest), paint(bad)), thicker: bad.inset > rest.inset, changed: rest.border !== bad.border });
+  };
+  const bare = [...document.querySelectorAll('main input.strct-control:not(:disabled)')].find(
+    (el) => !el.closest('.strct-field--prefix, .strct-field--suffix') && el.getAttribute('aria-invalid') !== 'true');
+  if (bare) await read('.strct-control', bare, () => bare.setAttribute('aria-invalid', 'true'), () => bare.removeAttribute('aria-invalid'));
+  const boxed = [...document.querySelectorAll('main .strct-field--prefix, main .strct-field--suffix')].find(
+    (el) => !el.classList.contains('strct-field--invalid') && el.querySelector('.strct-field__control'));
+  if (boxed) await read('.strct-field__control', boxed.querySelector('.strct-field__control'),
+    () => boxed.classList.add('strct-field--invalid'), () => boxed.classList.remove('strct-field--invalid'));
+  return out;
+})()`;
+
+/** The chevron of a native select, against each fill the select can have. */
+const CHEVRON = `(() => {
+  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const lum = (p) => 0.2126 * lin(p[0]) + 0.7152 * lin(p[1]) + 0.0722 * lin(p[2]);
+  const cr = (a, b) => { const x = lum(a) + 0.05, y = lum(b) + 0.05; return Math.max(x, y) / Math.min(x, y); };
+  const parse = (css) => {
+    const m = (css.match(/-?[\\d.]+(e-?\\d+)?/g) ?? []).map(Number);
+    if (css.startsWith('color(srgb')) return [m[0] * 255, m[1] * 255, m[2] * 255, m[3] ?? 1];
+    return [m[0] ?? 0, m[1] ?? 0, m[2] ?? 0, m[3] ?? 1];
+  };
+  const over = (c, bg) => bg.map((v, i) => v + c[3] * (c[i] - v));
+  const el = document.querySelector('main select.strct-control:not(:disabled)');
+  if (!el) return null;
+  const cs = getComputedStyle(el);
+  // A probe resolves the token to a colour the way the gradient does.
+  const probe = document.createElement('span');
+  // The token is declared on the select, so its resolved value is read there.
+  probe.style.color = cs.getPropertyValue('--strct-select-ink').trim() || 'transparent';
+  el.parentElement.append(probe);
+  const ink = parse(getComputedStyle(probe).color);
+  const root = getComputedStyle(document.documentElement);
+  const token = (name) => { probe.style.color = 'var(' + name + ')'; return parse(getComputedStyle(probe).color).slice(0, 3); };
+  const fills = { 'at rest (--bg-3)': token('--bg-3'), 'focused (--bg-1)': token('--bg-1'), 'disabled (--bg-2)': token('--bg-2') };
+  probe.remove();
+  return {
+    image: cs.backgroundImage,
+    declared: cs.getPropertyValue('--strct-select-ink').trim() !== '',
+    on: Object.entries(fills).map(([where, fill]) => ({ where, ratio: cr(over(ink, fill), fill) })),
+  };
 })()`;
 
 const failures = [];
@@ -260,6 +375,16 @@ let disabled = 0;
 const blank = [];
 const focusSeen = new Map();
 const focusClaimed = new Set();
+
+/** What is wrong with how a box shows focus, or nothing. */
+const focusProblem = (f) => {
+  if (!f.edge && !f.halo && !f.outline) return `focus changes nothing about ${f.kind}`;
+  if (f.outline || f.ring || f.thicker || f.step >= MIN_FOCUS_STEP) return null;
+  return (
+    `the only sign of focus on ${f.kind} is an edge ${f.step.toFixed(2)}:1 from the resting one` +
+    `${f.halo ? ' and a translucent halo' : ''}, under ${MIN_FOCUS_STEP}:1`
+  );
+};
 
 const open = async () => {
   const { send } = await openWindow();
@@ -390,17 +515,90 @@ await Promise.all(
         for (const f of await evaluate(send, FOCUS(mine))) {
           focusSeen.get(f.kind).n++;
           if (!f.held) continue;
-          if (!f.edge && !f.ring && !f.outline)
-            failures.push(`${where}: focus changes nothing about ${f.kind}`);
-          else if (f.edge && !f.ring && !f.outline && f.step < MIN_FOCUS_STEP)
-            failures.push(
-              `${where}: the only sign of focus on ${f.kind} is an edge ${f.step.toFixed(2)}:1 from the resting one, under ${MIN_FOCUS_STEP}:1`,
-            );
+          const problem = focusProblem(f);
+          if (problem) failures.push(`${where}: ${problem}`);
         }
       }
     }
   }),
 );
+
+// ── Focus under an app's own accent, an invalid field, a select's chevron ──
+const ACCENT_ROUTE = '/components/product-switcher';
+const accentKinds = new Set();
+const invalidKinds = new Set();
+let accentFocused = 0;
+let chevronWorst = Infinity;
+let invalidWorst = Infinity;
+{
+  const send = tabs[0];
+  const kinds = BOXES.map(([, where]) => where)
+    .concat(BOXES.map(([control]) => control))
+    .flatMap((s) => s.split(',').map((x) => x.replace(/^\w+:/, '').trim()))
+    .filter((s) => /^\.[\w-]+$/.test(s));
+  if (await visit(send, ACCENT_ROUTE)) {
+    for (const [palette, theme] of PALETTES) {
+      await wear(send, palette, theme);
+      const rows = await evaluate(send, FOCUS(kinds, '[data-accent]'));
+      for (const f of rows) {
+        if (!f.held) continue;
+        accentFocused++;
+        accentKinds.add(f.kind);
+        const problem = focusProblem(f);
+        if (problem)
+          failures.push(`${ACCENT_ROUTE} in ${palette}/${theme}, under [data-accent]: ${problem}`);
+      }
+    }
+  }
+  for (const kind of ['.strct-control', '.strct-cb__box'])
+    if (!accentKinds.has(kind))
+      failures.push(
+        `${ACCENT_ROUTE}: no ${kind} was focused inside [data-accent] — the page that shows a foreign accent has lost its controls`,
+      );
+
+  if (await visit(send, '/components/field')) {
+    for (const [palette, theme] of PALETTES) {
+      await wear(send, palette, theme);
+      for (const r of await evaluate(send, INVALID)) {
+        invalidKinds.add(r.kind);
+        invalidWorst = Math.min(invalidWorst, r.step);
+        if (!r.changed)
+          failures.push(
+            `/components/field in ${palette}/${theme}: marking ${r.kind} invalid changes nothing`,
+          );
+        else if (!r.thicker && r.step < MIN_FOCUS_STEP)
+          failures.push(
+            `/components/field in ${palette}/${theme}: an invalid ${r.kind} differs from a valid one only by an edge ${r.step.toFixed(2)}:1 away, under ${MIN_FOCUS_STEP}:1 — hue alone`,
+          );
+      }
+    }
+  }
+  for (const kind of ['.strct-control', '.strct-field__control'])
+    if (!invalidKinds.has(kind))
+      failures.push(`/components/field: no resting ${kind} to mark invalid`);
+
+  if (await visit(send, '/components/native-select')) {
+    for (const [palette, theme] of PALETTES) {
+      await wear(send, palette, theme);
+      const c = await evaluate(send, CHEVRON);
+      if (!c) {
+        failures.push('/components/native-select: no native select to read the chevron of');
+        break;
+      }
+      if (!c.declared || !/gradient/.test(c.image) || /url\(/.test(c.image))
+        failures.push(
+          `/components/native-select in ${palette}/${theme}: the select's chevron is not drawn from a token (${c.image.slice(0, 60)})`,
+        );
+      for (const { where, ratio } of c.on) {
+        chevronWorst = Math.min(chevronWorst, ratio);
+        if (ratio < MIN_BOUNDARY)
+          failures.push(
+            `/components/native-select in ${palette}/${theme}: the select's chevron is ${ratio.toFixed(2)}:1 ${where}, under ${MIN_BOUNDARY}:1`,
+          );
+      }
+    }
+  }
+}
 await closeChrome();
 server.close();
 
@@ -430,5 +628,8 @@ if (failures.length) {
 console.log(
   `\n✓ ${read} controls on ${ROUTES.length} pages in ${PALETTES.length} schemes: every one has a boundary of at least ` +
     `${MIN_BOUNDARY}:1 (weakest ${table[0][1].worst.toFixed(2)}:1, ${table[0][0]}), ${disabled} disabled ones were not asked, ` +
-    `and focus still shows on all ${focusSeen.size - unfocused.length} kinds of box.`,
+    `and focus still shows on all ${focusSeen.size - unfocused.length} kinds of box. Under an app's own accent ` +
+    `${accentFocused} focused controls of ${accentKinds.size} kinds show it by more than the edge's colour. An invalid ` +
+    `field gains a second pixel of edge (the colour alone moves it ${invalidWorst.toFixed(2)}:1 at worst), and a ` +
+    `select's chevron is at least ${chevronWorst.toFixed(2)}:1 on its fill.`,
 );

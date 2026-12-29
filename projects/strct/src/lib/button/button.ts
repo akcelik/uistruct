@@ -340,6 +340,12 @@ export class StrctButton implements OnDestroy {
     // capture listeners run before bubble ones, so stopImmediatePropagation
     // here stops the element's own listeners and the bubbling with them.
     const el = this.hostEl.nativeElement;
+    // FR-100-03: the platform's default for a <button> in a form is `submit`,
+    // and Enter in any field of that form presses the first one. A library
+    // button is mostly an action, written in a component that cannot see the
+    // form that will stand around it. So one that states no type is a
+    // `button`; one that is meant to submit says `type="submit"`.
+    if (el.tagName === 'BUTTON' && !el.hasAttribute('type')) el.setAttribute('type', 'button');
     const refuse = (event: Event) => {
       if (!this.softDisabled()) return;
       // A link is the other half of this: an <a strct-button> has no disabled

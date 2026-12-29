@@ -815,6 +815,63 @@ interface ShowcaseVm {
       </div>
     </app-demo>
 
+    <!-- FR-98 … FR-103: one grid inside a form, with everything a form
+         makes dangerous or a default left undone. -->
+    <app-demo
+      anchor="datagrid-in-form"
+      owner="datagrid"
+      heading="A grid inside a form"
+      description='A form submits when Enter is pressed in one of its fields, and pressing Enter is how a cell is committed. Up to 8.10 the Enter that committed a number cell went on to submit the form, which presses the form&apos;s first submit button — and a button without a type is one. Here that would be "Add rule". Now the Enter is spent on the cell, focus stays on it, and a strct-button that states no type is type="button". The action bar lays its own children out in a row, a blank cell lines up with the values above it, and the column chooser — twenty columns here — names each box and never opens past the window.'
+      code='<form (submit)="save()">&#10;  <strct-datagrid [columns]="cols" [rows]="rows" columnChooser (cellEdit)="edit($event)">&#10;    <div strctDatagridActionBar>&#10;      <button strct-button (click)="add()">Add rule</button>&#10;    </div>&#10;  </strct-datagrid>&#10;  <button strct-button type="submit" variant="primary">Save</button>&#10;</form>'
+    >
+      <form class="dg-wrap dg-form" (submit)="onFormSubmit($event)">
+        <strct-datagrid
+          style="width: 100%;"
+          [columns]="formCols"
+          [rows]="formRows()"
+          rowId="id"
+          [paging]="{ pageSize: 0 }"
+          columnChooser
+          (cellEdit)="onFormEdit($event)"
+        >
+          <div strctDatagridActionBar>
+            <button strct-button size="sm" (click)="formAdds.set(formAdds() + 1)">Add rule</button>
+            <button strct-button iconOnly size="sm" aria-label="Export rules">
+              <strct-icon name="download" />
+            </button>
+            <button strct-button size="sm">More <strct-icon name="chevronDown" /></button>
+          </div>
+        </strct-datagrid>
+        <div class="dg-form__foot">
+          <button strct-button type="submit" variant="primary" size="sm">Save</button>
+          <span class="echo" data-form-echo
+            >submitted {{ formSubmits() }} · Add rule pressed {{ formAdds() }} ·
+            {{ formLast() || 'nothing edited' }}</span
+          >
+        </div>
+      </form>
+    </app-demo>
+
+    <app-demo
+      anchor="datagrid-bare"
+      owner="datagrid"
+      heading="A bounded grid with nothing above or below it"
+      description="maxHeight gives the grid a sticky header, and a table with a sticky header cannot clip its own corners. Without a toolbar above or a footer below, the header's fill and the last row's fill were drawn square over the frame's rounded border. The scroll container takes the corner now."
+      code='<strct-datagrid [columns]="cols" [rows]="rows" [maxHeight]="150" [paging]="&#123; pageSize: 0 &#125;" />'
+    >
+      <div class="dg-wrap">
+        <strct-datagrid
+          data-bare
+          style="width: 100%;"
+          [columns]="bareCols"
+          [rows]="formRows()"
+          rowId="id"
+          [maxHeight]="150"
+          [paging]="{ pageSize: 0 }"
+        />
+      </div>
+    </app-demo>
+
     <app-demo
       anchor="datagrid-presentation"
       owner="datagrid"
@@ -1283,6 +1340,11 @@ interface ShowcaseVm {
         gap: 12px;
         width: 100%;
         align-items: flex-start;
+      }
+      .dg-form__foot {
+        display: flex;
+        align-items: center;
+        gap: 12px;
       }
       .dg-wrap strct-toolbar {
         width: 100%;
@@ -1979,6 +2041,80 @@ mtu = 9000`;
     { id: 'r3', name: 'Legacy RPC', proto: 'tcp', port: 135, action: 'drop' },
   ]);
   protected readonly fwLast = signal('');
+
+  // FR-98 … FR-103 — a rule list edited inside a form.
+  protected readonly formCols: StrctDatagridColumn[] = [
+    { key: 'name', label: 'Rule', editable: true },
+    {
+      key: 'proto',
+      label: 'Protocol',
+      editable: true,
+      editor: 'select',
+      editorOptions: [
+        { value: 'tcp', label: 'TCP' },
+        { value: 'udp', label: 'UDP' },
+      ],
+    },
+    {
+      key: 'port',
+      label: 'Port',
+      editable: true,
+      editor: 'number',
+      editorMin: 1,
+      editorMax: 65535,
+      align: 'end',
+      emptyText: 'any',
+    },
+    { key: 'source', label: 'Source', emptyText: 'any' },
+    // Sixteen more a rule can show, so the chooser has twenty to list.
+    ...[
+      'Destination',
+      'Interface',
+      'Direction',
+      'Zone',
+      'Schedule',
+      'Log',
+      'Hits',
+      'Bytes',
+      'Last hit',
+      'Created',
+      'Created by',
+      'Changed',
+      'Changed by',
+      'Ticket',
+      'Comment',
+      'Expires',
+    ].map((label) => ({ key: label.toLowerCase().replace(' ', '-'), label, hidden: true })),
+  ];
+  protected readonly bareCols: StrctDatagridColumn[] = [
+    { key: 'name', label: 'Rule' },
+    { key: 'port', label: 'Port', align: 'end', emptyText: 'any' },
+    { key: 'source', label: 'Source', emptyText: 'any' },
+  ];
+  protected readonly formRows = signal<StrctRow[]>([
+    { id: 'f1', name: 'SSH from jump host', proto: 'tcp', port: 22, source: '10.0.4.0/24' },
+    { id: 'f2', name: 'DNS out', proto: 'udp', port: 53, source: null },
+    { id: 'f3', name: 'Replication', proto: 'tcp', port: null, source: '10.0.9.12' },
+    { id: 'f4', name: 'Monitoring', proto: 'tcp', port: 9100, source: null },
+    { id: 'f5', name: 'Legacy RPC', proto: 'tcp', port: 135, source: '10.0.7.0/24' },
+  ]);
+  protected readonly formSubmits = signal(0);
+  protected readonly formAdds = signal(0);
+  protected readonly formLast = signal('');
+  protected onFormSubmit(event: Event): void {
+    event.preventDefault();
+    this.formSubmits.update((n) => n + 1);
+  }
+  protected onFormEdit(e: {
+    row: StrctRow;
+    column: StrctDatagridColumn;
+    typedValue: unknown;
+  }): void {
+    this.formRows.update((rows) =>
+      rows.map((r) => (r === e.row ? { ...r, [e.column.key]: e.typedValue } : r)),
+    );
+    this.formLast.set(`${e.column.label} of ${e.row['name']} → ${e.typedValue}`);
+  }
   protected onRuleEdit(e: {
     row: StrctRow;
     column: StrctDatagridColumn;

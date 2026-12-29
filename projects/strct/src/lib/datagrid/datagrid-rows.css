@@ -351,8 +351,3 @@
 .strct-dg__skeleton-row td {
   border-bottom: 1px solid var(--b1);
 }
-.strct-dg__empty {
-  text-align: center;
-  color: var(--t2);
-  padding: 22px;
-}

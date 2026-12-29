@@ -123,7 +123,7 @@ export const DOCS: DocCategory[] = [
         selector: 'button[strct-button], a[strct-button]',
         importNames: ['StrctButton'],
         summary: 'Restrained, token-driven buttons in six variants and three sizes.',
-        lead: 'Applies button styling to a native `<button>` or `<a>`, so it stays fully accessible and form-aware. Weight carries rank: `primary` and `critical` are filled, the default `neutral` is a solid with an edge, `outline` is quieter still, `flat` is a word, and a disabled action is the lightest thing in the row rather than the heaviest.',
+        lead: 'Applies button styling to a native `<button>` or `<a>`, so it stays fully accessible and form-aware. Weight carries rank: `primary` and `critical` are filled, the default `neutral` is a solid with an edge, `outline` is quieter still, `flat` is a word, and a disabled action is the lightest thing in the row rather than the heaviest. A `<button strct-button>` that states no `type` is `type="button"` (8.11.0): the platform\u2019s default in a form is `submit`, and Enter in any field of that form presses the first one. A button that is meant to submit says `type="submit"`.',
         inputs: [
           {
             name: 'variant',
@@ -762,8 +762,16 @@ export const DOCS: DocCategory[] = [
           {
             gate: 'control-boundary',
             claim: 'Every control has a boundary that can be found',
-            value: '1,554 controls on 129 pages in 6 schemes, the weakest edge 3.12:1',
+            value: '1,590 controls on 129 pages in 6 schemes, the weakest edge 3.12:1',
             since: '8.10.0',
+          },
+          {
+            gate: 'control-boundary',
+            claim:
+              'Focus is a second pixel of edge and an invalid field is one too, so neither rests on a hue',
+            value:
+              'under an app\u2019s own accent 12 focused controls show it by more than the edge\u2019s colour; invalid alone moves the edge 1.32:1 at worst, so the edge is 2px; a select\u2019s chevron is 6.74:1 or more on its fill (8.10.0: a fixed #888, 2.83:1 in the light themes)',
+            since: '8.11.0',
           },
         ],
         title: 'Input',
@@ -1219,6 +1227,14 @@ export const DOCS: DocCategory[] = [
             default: 'null',
             description:
               'The read failed, and what to say (7.23.0). A read that fails must never look like a read that found nothing: on an error a consumer hands the grid an empty array, the grid draws `emptyText`, and the operator is told "This VM has no recovery point" when the question was never answered. With **no rows** it replaces `emptyText` under a different icon and the critical tone (measured 4.74:1 against the surface). With **rows** it keeps them, under a one-line band \u2014 a consumer holding its last good read should go on showing it and say only that this attempt failed. Either way the footer\u2019s refresh stays reachable, and the sentence is announced once as a `role="status"`, never once per row. `labels.readFailed` names the band for a screen reader.',
+          },
+        ],
+        outputs: [
+          {
+            name: 'unpicked',
+            type: 'string',
+            description:
+              'Fires when the list closes (Tab, Escape, a click elsewhere) over text that was typed and neither picked nor committed, with that text trimmed (8.11.0). The box goes back to its value as it always has, and the form is told nothing \u2014 silent where an empty value means something ("no object" = every object). What to do with the text is yours: warn, put it back into `query`, refuse to save. Not fired when the text is the value\u2019s own label.',
           },
         ],
         do: [
@@ -4017,6 +4033,14 @@ export const DOCS: DocCategory[] = [
       {
         id: 'datagrid',
         measured: [
+          {
+            gate: 'grid-in-a-form',
+            claim:
+              'Enter in a cell commits the cell and submits nothing, and the grid\u2019s own defaults hold',
+            value:
+              '39 checks with real keys: text, number and select cells in a form, an action bar with 8px gaps and equal tops, a blank cell on its column\u2019s line, a 20-column chooser inside a 760px window, a bare bounded grid clipped at 9px',
+            since: '8.11.0',
+          },
           {
             gate: 'perf-grid',
             claim:

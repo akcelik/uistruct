@@ -111,7 +111,8 @@ let toggleCounter = 0;
         transform: translateX(-15px);
       }
       .strct-tg__native:focus-visible + .strct-tg__track {
-        box-shadow: 0 0 0 3px var(--acc18);
+        outline: 2px solid var(--acc);
+        outline-offset: 2px;
       }
       .strct-tg__text {
         display: flex;

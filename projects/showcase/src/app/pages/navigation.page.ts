@@ -5,7 +5,9 @@ import {
   StrctBreadcrumb,
   StrctBreadcrumbItem,
   StrctButton,
+  StrctCheckbox,
   StrctCommandItem,
+  StrctInput,
   StrctCommandPalette,
   StrctKbd,
   StrctMenuSection,
@@ -34,7 +36,9 @@ import { DemoBlock, PageHeader } from '../ui/demo';
     StrctBreadcrumb,
     StrctBreadcrumbItem,
     StrctButton,
+    StrctCheckbox,
     StrctCommandPalette,
+    StrctInput,
     StrctKbd,
     StrctPagination,
     StrctProductSwitcher,
@@ -263,8 +267,8 @@ import { DemoBlock, PageHeader } from '../ui/demo';
       anchor="product-accent"
       owner="product-switcher"
       heading="A product's own accent"
-      description="A product's colour is independent of the operator's palette (arctic / ember / sage × light / dark). Set --acc on an element carrying [data-accent] and every derived accent token — the translucent fills, the 30% border wash, the focus ring — is recomputed there, so badges, check marks, links and selection fills in that subtree follow. The colour is yours to pick, so its contrast is yours to check: text and marks want 4.5:1 on the surfaces they sit on, a line or a chip on the header wants 3:1."
-      code='[data-accent="backup"] { --acc: #2f8f7a; } [data-theme="dark"] [data-accent="backup"] { --acc: #58b9a3; }'
+      description="A product's colour is independent of the operator's palette (arctic / ember / sage × light / dark). Set --acc on an element carrying [data-accent] and every derived accent token — the translucent fills, the 30% border wash, the focus ring — is recomputed there, so badges, check marks, links and selection fills in that subtree follow. The colour is yours to pick, so its contrast is yours to check: text and marks want 4.5:1 on the surfaces they sit on, a line or a chip on the header wants 3:1. The status hues are reserved: an accent stays ΔE 20 (CIE76) from success, warning and critical, with and without a red-green deficiency, so a product's button is never the colour of a verdict — which leaves blue through violet. npx strct-check-accent '#3f51a8' --light prints all of it for a colour. Focus the field: its edge becomes two pixels, so focus shows whatever the accent is."
+      code='[data-accent="backup"] { --acc: #3f51a8; } [data-theme="dark"] [data-accent="backup"] { --acc: #8f9be8; }'
     >
       <div class="pa-demo">
         @for (tone of accentDemo; track tone.id) {
@@ -272,6 +276,12 @@ import { DemoBlock, PageHeader } from '../ui/demo';
             <strct-badge status="accent">{{ tone.label }}</strct-badge>
             <a href="#product-accent" class="pa-demo__link">a link in this accent</a>
             <strct-progress [value]="tone.value" status="accent" [label]="tone.label + ' usage'" />
+            <input
+              strctInput
+              [attr.aria-label]="tone.label + ' filter'"
+              placeholder="A field in this accent"
+            />
+            <strct-checkbox>A box in this accent</strct-checkbox>
           </div>
         }
       </div>
@@ -427,13 +437,14 @@ import { DemoBlock, PageHeader } from '../ui/demo';
         color: var(--acc);
       }
       /* A product's accent, set on the subtree that carries it: every derived
-         accent token follows (FR-52-03). Measured on --bg-1: 5.9 / 6.9 / 5.6
-         in dark and 5.3 / 4.8 / 5.9 in light. */
+         accent token follows (FR-52-03). Each value holds under
+         strct-check-accent in its theme: 4.5:1 on --bg-0/1/2, and ΔE 20 from
+         the three status colours (FR-97-05). */
       .pa-demo__card[data-accent='manager'] {
         --acc: #7b9ec8;
       }
       .pa-demo__card[data-accent='backup'] {
-        --acc: #58b9a3;
+        --acc: #8f9be8;
       }
       .pa-demo__card[data-accent='recovery'] {
         --acc: #a98ad1;
@@ -443,10 +454,10 @@ import { DemoBlock, PageHeader } from '../ui/demo';
          selector, including the ancestor, and <html> does not carry it — so
          the light values never applied and the contrast check said so. */
       :host-context([data-theme='light']) .pa-demo__card[data-accent='manager'] {
-        --acc: #4a6b8f;
+        --acc: #3f6088;
       }
       :host-context([data-theme='light']) .pa-demo__card[data-accent='backup'] {
-        --acc: #1f7a66;
+        --acc: #3f51a8;
       }
       :host-context([data-theme='light']) .pa-demo__card[data-accent='recovery'] {
         --acc: #6b4fa0;
