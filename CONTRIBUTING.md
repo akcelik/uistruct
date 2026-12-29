@@ -15,7 +15,7 @@ build on anything older, and several distro packages still ship 22.22.x.
 npm ci
 npx ng build strct      # library
 npx ng build showcase   # docs app
-npm test                # both projects — 1712 specs (scripts/spec-count.mjs holds this figure)
+npm test                # both projects — 1727 specs (scripts/spec-count.mjs holds this figure)
 npx ng lint             # template a11y rules are errors: justify any opt-out inline
 node scripts/a11y-smoke.mjs          # axe-core gate over 23 key routes (needs Chrome)
 node scripts/visual-regression.mjs   # pixel-diff key routes vs committed baselines
@@ -91,6 +91,10 @@ Every component follows the same rules — new code should too:
    when extending an existing component).
 3. Docs: update the component's registry entry and add/extend a showcase demo.
 4. CHANGELOG entry under an `Added` / `Changed` / `Fixed` heading.
+   A change to the resolved value of a colour token is a change a consumer
+   measured against, in a minor release too: list every one under a
+   `Changed tokens` heading, from `node scripts/tokens.mjs --diff <last tag>`,
+   and run `node scripts/tokens.mjs --write` so `styles/tokens.json` follows.
 5. Conventional-commit style message (`feat(scope): …`, `fix(scope): …`).
 
 ## Release process (maintainer)

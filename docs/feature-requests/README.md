@@ -9,6 +9,59 @@ stays here until it goes quiet.
 
 _Nothing open._
 
+### Closed on 2026-12-30, and moved to [`archive/`](archive/)
+
+All seven were filed by HyperStruct against 8.10.0 and built for **8.11.0**.
+
+- [**`archive/enter-in-a-cell-submits-the-form.md`**](archive/enter-in-a-cell-submits-the-form.md)
+  — FR-100-01…03: Enter in a cell and the form around the grid. Built as asked. The Enter that
+  commits a cell is spent on it for every editor, and the cell keeps the focus. For 100-03 the
+  default itself changed, not only a warning: a `strct-button` that states no `type` is
+  `type="button"`. **A form that relied on an untyped `strct-button` to submit it must now say
+  `type="submit"`.** The capture-phase listener and the template walk on your side can go.
+
+- [**`archive/locked-rows-and-dropped-text.md`**](archive/locked-rows-and-dropped-text.md)
+  — FR-99-01…03: locked rows and dropped text. 99-01 and 99-02 as asked; "All N rows are selected"
+  and "Select all N" count the rows that can be picked. 99-03 took the first of the two proposals:
+  `(unpicked)` on `strct-combobox`, with the trimmed text, when the list closes over it. It is not
+  fired for the value's own label typed back, and the box still returns to its value — writing the
+  text into `query` to keep it is still yours to do, and `query` stays public.
+
+- [**`archive/action-bar-children-in-a-row.md`**](archive/action-bar-children-in-a-row.md)
+  — FR-101-01: the action bar lays its children out. `:where([strctDatagridActionBar])` is a
+  wrapping flex row; the gap is `--space-2`, `--space-1` at `toolbarSize="sm"` and `--space-3` at
+  `lg`. A class of your own still decides, so the hand-written ones can go at your pace.
+
+- [**`archive/column-chooser-names-and-height.md`**](archive/column-chooser-names-and-height.md)
+  — FR-102-01…02: the column chooser. Each box is named after its column. The menu measures the
+  room above and below its button when it opens, opens downward when the list does not fit above
+  and there is more room below, and scrolls inside. The room is the window's: a bar of the app's
+  own that is fixed over the page is not known to it.
+
+- [**`archive/blank-cell-text-out-of-line.md`**](archive/blank-cell-text-out-of-line.md)
+  — FR-103-01: the leftover rule is removed.
+
+- [**`archive/datagrid-bounded-square-corners.md`**](archive/datagrid-bounded-square-corners.md)
+  — FR-98-01: the scroll container takes the corner, as proposed. Of the cases the report had not
+  tried: a `flush` grid is left out, a bulk hint or an error band above the rows keeps the top
+  corners square, and with an open pane the end corners stay square. RTL uses logical corners.
+  Read in Chrome only.
+
+- [**`archive/contrast-follow-ups-8-10.md`**](archive/contrast-follow-ups-8-10.md)
+  — FR-97-01…07: seven places the contrast pass had not reached. All seven built.
+  97-01: under `prefers-contrast: more` each palette raises all three tiers in its own ink.
+  97-02 and 97-04: invalid and focus are each a second pixel of edge, drawn inside the box.
+  97-03: the three status colours are 4.5:1 on `--bg-0` to `--bg-3` and on their own tint in all
+  six schemes; nine values moved, none by more than ΔE 5.2. **Your Backup tone and anything else
+  measured against the status colours should be measured again.**
+  97-05: the example accent is `#3f51a8` / `#8f9be8` and the rule is written beside it. The rule
+  leaves blue through violet: a teal product accent cannot pass it against a teal `--success`.
+  97-06: the select's chevron is two gradients in `--t2`.
+  97-07: `styles/tokens.json`, `npx strct-check-accent`, and a "Changed tokens" table in the
+  changelog. The check judges contrast on `--bg-0/1/2` and ΔE from the status colours; it prints
+  the contrast on `--hdr` and the focus distance without judging them, because the header takes a
+  second value and focus no longer rests on the accent's lightness.
+
 ### Closed on 2026-12-23, and moved to [`archive/`](archive/)
 
 - [**`archive/wiring-patch-panel-layout.md`**](archive/wiring-patch-panel-layout.md)

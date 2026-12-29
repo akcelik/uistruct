@@ -182,7 +182,8 @@ export class StrctRadioGroup implements ControlValueAccessor {
         transform: scale(1);
       }
       .strct-rb__native:focus-visible + .strct-rb__dot {
-        box-shadow: 0 0 0 3px var(--acc18);
+        outline: 2px solid var(--acc);
+        outline-offset: 2px;
       }
       .strct-rb__text {
         display: flex;

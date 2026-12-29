@@ -55,11 +55,19 @@
   border-color: var(--b-control-h);
 }
 
+/* Focus is a second pixel of edge, not only a change of its colour (FR-97-04).
+   Since 8.10 a field has an edge at rest, and an app's own accent — which the
+   library asks to be 4.5:1 on the surfaces — is in a light theme about as
+   dark as that edge: 1.13-1.49:1 from it for four real accents. The colour
+   could not carry focus there, and the 18% halo was all that was left. The
+   inset pixel makes the edge 2px whatever the accent is, and moves nothing. */
 .strct-control:focus,
 .strct-control:focus-visible {
   outline: none;
   border-color: var(--acc);
-  box-shadow: 0 0 0 3px var(--acc18);
+  box-shadow:
+    inset 0 0 0 1px var(--acc),
+    0 0 0 3px var(--acc18);
   background: var(--bg-1);
 }
 
@@ -71,11 +79,19 @@
   box-shadow: none;
 }
 
+/* An invalid field is told by its shape as well as by its hue (FR-97-02).
+   Up to 8.9 a resting field had no border, so the red one appearing was the
+   sign. With an edge at rest the invalid field only changed that edge's
+   colour, and in the dark themes the two have the same lightness: 1.16-1.28:1
+   apart, red against grey and nothing else. The edge is now 2px. */
 .strct-control[aria-invalid='true'] {
   border-color: var(--critical);
+  box-shadow: inset 0 0 0 1px var(--critical);
 }
 .strct-control[aria-invalid='true']:focus {
-  box-shadow: 0 0 0 3px var(--critical-bg);
+  box-shadow:
+    inset 0 0 0 1px var(--critical),
+    0 0 0 3px var(--critical-bg);
 }
 
 // Native <select> gets a custom chevron.
@@ -91,9 +107,40 @@
 select.strct-control {
   appearance: none;
   padding-inline-end: 30px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  /* The chevron is the one thing that tells a select from a text field, so
+     it is drawn in a token (FR-97-06). It was a picture with a fixed #888
+     stroke: 2.83-2.86:1 on a light field, and the one mark on a control that
+     followed neither the theme nor prefers-contrast. A <select> has no
+     pseudo-element to mask, so the two strokes are two gradients: a 5px
+     square each, crossed corner to corner by a 1.5px band of --t2. */
+  --strct-select-ink: var(--t2);
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.8px),
+      var(--strct-select-ink) calc(50% - 0.75px),
+      var(--strct-select-ink) calc(50% + 0.75px),
+      transparent calc(50% + 0.8px)
+    ),
+    linear-gradient(
+      135deg,
+      transparent calc(50% - 0.8px),
+      var(--strct-select-ink) calc(50% - 0.75px),
+      var(--strct-select-ink) calc(50% + 0.75px),
+      transparent calc(50% + 0.8px)
+    );
   background-repeat: no-repeat;
-  background-position: right 9px center;
+  background-size: 5px 5px;
+  /* The 45deg band runs from top left to bottom right, so it is the left
+     half of the v, and the other is the right half. */
+  background-position:
+    right 17.5px center,
+    right 12.5px center;
+}
+[dir='rtl'] select.strct-control {
+  background-position:
+    left 12.5px center,
+    left 17.5px center;
 }
 
 .strct-control:not(textarea) {

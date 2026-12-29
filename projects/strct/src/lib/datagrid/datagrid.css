@@ -424,6 +424,28 @@
   border-end-start-radius: var(--radius-lg);
   border-end-end-radius: var(--radius-lg);
 }
+/* FR-98-01: a sticky, virtual or bounded table cannot clip (see below: its
+   overflow would become the sticky header's containing block), so its header
+   fill and its last row were drawn square over the frame's rounded border.
+   The scroll container already clips, so it takes the corner instead, one
+   less than the frame's because the frame's border is 1px. A band above the
+   rows owns the top corners, an open pane the end ones, and a flush grid has
+   no corners at all. */
+.strct-dg-host:not(.strct-dg-host--flush):not(
+    :has(> .strct-dg__toolbar, > .strct-dg__bulk, > .strct-dg__errorband)
+  )
+  .strct-dg__scroll {
+  border-start-start-radius: calc(var(--radius-lg) - 1px);
+  border-start-end-radius: calc(var(--radius-lg) - 1px);
+}
+.strct-dg-host:not(.strct-dg-host--flush):not(:has(> .strct-dg__foot)) .strct-dg__scroll {
+  border-end-start-radius: calc(var(--radius-lg) - 1px);
+  border-end-end-radius: calc(var(--radius-lg) - 1px);
+}
+.strct-dg-host .strct-dg__layout--paned > .strct-dg__scroll {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
 .strct-dg th,
 .strct-dg td {
   padding: 9px 13px;

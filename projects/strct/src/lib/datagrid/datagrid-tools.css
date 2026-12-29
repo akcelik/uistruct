@@ -29,6 +29,19 @@
   padding: 9px 14px;
   border-bottom: 1px solid var(--b2);
 }
+/* FR-101-01: the element that carries strctDatagridActionBar is the
+   consumer's own, and its buttons were left to inline layout: they sat on
+   their baselines, so one with an icon stood 3px higher than one without, and
+   the gap between them was the template's whitespace, which Angular removes.
+   `:where` gives the rule no specificity, so any class of the consumer's
+   still decides. The gap follows toolbarSize. */
+:where([strctDatagridActionBar]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--strct-dg-bar-gap, var(--space-2));
+  min-width: 0;
+}
 
 .strct-dg__foot {
   display: flex;
@@ -66,6 +79,17 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  /* The grid measures the room when the menu opens and sets max-height; what
+     does not fit scrolls here (FR-102-02). */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.strct-dg__chooser-menu--down {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+.strct-dg__chooser-item {
+  flex: 0 0 auto;
 }
 .strct-dg__chooser-menu--right {
   inset-inline-start: auto;

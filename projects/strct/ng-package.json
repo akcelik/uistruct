@@ -4,6 +4,8 @@
   "assets": [
     { "input": "src/styles", "glob": "**/*.scss", "output": "styles" },
     { "input": "src/styles", "glob": "**/*.woff2", "output": "styles" },
+    { "input": "src/styles", "glob": "tokens.json", "output": "styles" },
+    { "input": "bin", "glob": "*.mjs", "output": "bin" },
     "LICENSE"
   ],
   "lib": {

@@ -173,3 +173,43 @@ describe('StrctButton — disabledReason', () => {
     expect(host.clicks).toBe(1);
   });
 });
+
+// FR-100-03: an untyped <button> in a form is a submit button, and Enter in
+// any field of that form presses the first one.
+describe('StrctButton — an untyped button is not a submit button', () => {
+  @Component({
+    imports: [StrctButton],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+      <form (submit)="submits.update((n) => n + 1); $event.preventDefault()">
+        <button strct-button id="plain">Add rule</button>
+        <button strct-button id="submit" type="submit">Save</button>
+        <button strct-button id="reset" type="reset">Reset</button>
+        <a strct-button id="link" href="#x">Link</a>
+      </form>
+    `,
+  })
+  class FormHost {
+    readonly submits = signal(0);
+  }
+
+  it('renders type="button" unless a type is written, and leaves a link alone', () => {
+    const fixture = TestBed.createComponent(FormHost);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#plain')!.getAttribute('type')).toBe('button');
+    expect(el.querySelector('#submit')!.getAttribute('type')).toBe('submit');
+    expect(el.querySelector('#reset')!.getAttribute('type')).toBe('reset');
+    expect(el.querySelector('#link')!.hasAttribute('type')).toBe(false);
+  });
+
+  it('a click on it does not submit the form, and type="submit" still does', () => {
+    const fixture = TestBed.createComponent(FormHost);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLButtonElement>('#plain')!.click();
+    expect(fixture.componentInstance.submits()).toBe(0);
+    el.querySelector<HTMLButtonElement>('#submit')!.click();
+    expect(fixture.componentInstance.submits()).toBe(1);
+  });
+});

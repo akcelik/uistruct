@@ -130,8 +130,13 @@ let checkboxCounter = 0;
         border-radius: var(--radius-xs);
         background: var(--inv);
       }
+      /* Focus is a ring a person can find (FR-97-04). It was an 18% halo of
+         the accent and nothing else: the native input that holds the focus is
+         hidden, so the page's own :focus-visible outline is drawn on nothing,
+         and under an app's accent the halo was all there was. */
       .strct-cb__native:focus-visible + .strct-cb__box {
-        box-shadow: 0 0 0 3px var(--acc18);
+        outline: 2px solid var(--acc);
+        outline-offset: 2px;
       }
       /* An option whose consequence needs a sentence carries it here, inside
          the label — so clicking the sentence still toggles the option. */

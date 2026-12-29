@@ -9,6 +9,7 @@ import {
   forwardRef,
   inject,
   input,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
@@ -495,6 +496,15 @@ export class StrctCombobox implements ControlValueAccessor {
    * (e.g. by id) instead of the default reference equality.
    */
   readonly compareWith = input<(a: unknown, b: unknown) => boolean>((a, b) => a === b);
+  /**
+   * Fires when the list closes over text that was typed and neither picked
+   * nor committed, with that text trimmed (FR-99-03). The box then goes back
+   * to its value as it always has, and the form is told nothing — which is
+   * silent where an empty value has a meaning of its own ("no object" = every
+   * object). What to do with the text is the consumer's to decide: warn, keep
+   * it, refuse to save.
+   */
+  readonly unpicked = output<string>();
 
   readonly query = signal('');
   readonly value = signal<unknown>(null);
@@ -791,9 +801,13 @@ export class StrctCombobox implements ControlValueAccessor {
   }
 
   private close(): void {
+    const typed = this.dirty() ? this.query().trim() : '';
     this.open.set(false);
     this.dirty.set(false);
     this.syncQueryToValue();
+    // Text the box still shows was not dropped: typing a value's own label
+    // back and leaving loses nothing.
+    if (typed && typed !== this.query().trim()) this.unpicked.emit(typed);
   }
 
   /** Highlight starts on the selected option — or the first enabled one. */

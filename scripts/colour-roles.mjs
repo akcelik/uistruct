@@ -61,6 +61,25 @@
  * the same olive, and a progress bar carries no word beside it to fall back
  * on. A badge does, which is why this was survivable and why it was not seen.
  *
+ * And since 8.11 (FR-97), four places those rules had not reached:
+ *
+ *   5. a status colour is text, so each is >= 4.5:1 on --bg-0, --bg-1, --bg-2
+ *      and --bg-3 and on its own 12% tint over --bg-1 — not on the card alone.
+ *      On 8.10.0 the light greens and ambers were 4.35-4.49:1 on the page
+ *      ground and in a field, and the dark reds 4.06-4.32:1 on their own
+ *      tint, which is every critical badge.
+ *   6. rule 4 holds under `prefers-contrast: more` as well, and no tier is
+ *      weaker there than without the preference. On 8.10.0 the preference
+ *      made --t2 stronger than --t1 in ember light and sage light (13.5
+ *      against 11.1:1), because it raised two tiers in plain black and left
+ *      the first in the palette's tinted ink.
+ *   7. the accent the token file gives as its `[data-accent]` example passes
+ *      what the file asks of an app's accent: 4.5:1 on --bg-0/1/2 and ΔE >= 20
+ *      (CIE76) from each status colour, with full colour vision and under
+ *      both simulations. The 8.10.0 example was a teal 3.7-10.7 from
+ *      --success and 3.1:1 on the light page ground. The arithmetic is the
+ *      one `strct-check-accent` ships, so an app is held to the same.
+ *
  * It does not check the categorical chart slots. Those are deliberately close
  * to the status hues in places — a line chart's fifth series being green says
  * nothing about health, because a series is named by its legend and not by its
@@ -70,6 +89,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { judgeAccent } from '../projects/strct/bin/colour.mjs';
+import { resolveTokens } from './tokens.mjs';
 
 const TOKENS = resolve('projects/strct/src/styles/_tokens.scss');
 
@@ -93,6 +114,8 @@ const PAIRS = [
   ['--warning', '--critical'],
 ];
 const SURFACE = ['--bg-0', '--bg-1', '--bg-2'];
+/** Where a status colour is read as text, besides its own tint. */
+const STATUS_SURFACE = ['--bg-0', '--bg-1', '--bg-2', '--bg-3'];
 
 const hex = (s) => {
   const m = /^#([0-9a-f]{6})$/i.exec(s.trim());
@@ -172,16 +195,9 @@ const VISION = {
 };
 
 const src = readFileSync(TOKENS, 'utf8');
-const blocks = new Map();
-const re = /\[data-palette='(\w+)'\]\[data-theme='(\w+)'\]\s*\{([\s\S]*?)\n\}/g;
-for (let m; (m = re.exec(src));) {
-  const vars = {};
-  for (const line of m[3].split('\n')) {
-    const v = /^\s*(--[\w-]+):\s*([^;]+);/.exec(line);
-    if (v) vars[v[1]] = v[2].trim();
-  }
-  blocks.set(`${m[1]}-${m[2]}`, vars);
-}
+const resolved = resolveTokens(src);
+/** scheme → its tokens as they resolve by default. */
+const blocks = new Map(Object.entries(resolved).map(([scheme, modes]) => [scheme, modes.default]));
 
 if (blocks.size !== 6) {
   console.error(`✗ expected six palette × theme blocks in _tokens.scss, found ${blocks.size}.`);
@@ -277,42 +293,80 @@ for (const [scheme, vars] of blocks) {
     }
   }
   const card = hex(vars['--bg-1'] ?? '');
+  // A status colour as text: on every surface a word in it is read on, and on
+  // its own tint, where every toned badge and alert body puts it.
+  let statusWorst = Infinity;
+  let statusWhere = '';
   for (const role of STATUS) {
     const rgb = hex(vars[role] ?? '');
     if (!rgb || !card) continue;
-    const c = contrast(rgb, card);
-    if (c < MIN_CONTRAST) {
-      problems.push(
-        `${scheme}: ${role} ${vars[role]} on --bg-1 ${vars['--bg-1']} is ` +
-          `${c.toFixed(2)}:1 (needs ${MIN_CONTRAST}:1)`,
-      );
-    }
-  }
-
-  // The text tiers, as contrast on the card they are mostly read on.
-  const tiers = ['--t1', '--t2', '--t3'].map((t) => {
-    const ink = card && inkOn(vars[t] ?? '', card);
-    return ink ? contrast(ink, card) : 0;
-  });
-  if (tiers.some((t) => !t)) {
-    problems.push(`${scheme}: --t1, --t2 or --t3 is missing or is not an rgb()/rgba() colour`);
-  } else {
-    for (const [i, name] of [
-      [0, '--t1 over --t2'],
-      [1, '--t2 over --t3'],
-    ]) {
-      const step = tiers[i] / tiers[i + 1];
-      if (step < MIN_TIER_STEP) {
+    const grounds = STATUS_SURFACE.map((name) => [name, hex(vars[name] ?? '')]);
+    const tint = inkOn(vars[`${role}-bg`] ?? '', card);
+    grounds.push([`its own tint ${vars[`${role}-bg`]} over --bg-1`, tint]);
+    for (const [name, ground] of grounds) {
+      if (!ground) {
+        problems.push(`${scheme}: ${name} is missing, so ${role} could not be read on it`);
+        continue;
+      }
+      const c = contrast(rgb, ground);
+      if (c < statusWorst) {
+        statusWorst = c;
+        statusWhere = `${role.slice(2)} on ${name.split(' ').slice(0, 3).join(' ')}`;
+      }
+      if (c < MIN_CONTRAST) {
         problems.push(
-          `${scheme}: ${name} is ${tiers[i].toFixed(2)}:1 against ${tiers[i + 1].toFixed(2)}:1 on ` +
-            `--bg-1, a step of ${step.toFixed(2)}x (needs ${MIN_TIER_STEP}x) — two tiers that read as one`,
+          `${scheme}: ${role} ${vars[role]} on ${name} is ${c.toFixed(2)}:1 (needs ${MIN_CONTRAST}:1)`,
         );
       }
     }
   }
 
+  // The text tiers, as contrast on the card they are mostly read on — by
+  // default, and as the person who asked for more contrast gets them.
+  const tiersOf = (tokens) =>
+    ['--t1', '--t2', '--t3'].map((t) => {
+      const ink = card && inkOn(tokens[t] ?? '', card);
+      return ink ? contrast(ink, card) : 0;
+    });
+  const tiers = tiersOf(vars);
+  const raised = tiersOf(resolved[scheme].moreContrast);
+  for (const [label, set] of [
+    ['', tiers],
+    [' under prefers-contrast: more', raised],
+  ]) {
+    if (set.some((t) => !t)) {
+      problems.push(
+        `${scheme}: --t1, --t2 or --t3 is missing or is not an rgb()/rgba() colour${label}`,
+      );
+      continue;
+    }
+    for (const [i, name] of [
+      [0, '--t1 over --t2'],
+      [1, '--t2 over --t3'],
+    ]) {
+      const step = set[i] / set[i + 1];
+      if (step < MIN_TIER_STEP) {
+        problems.push(
+          `${scheme}: ${name} is ${set[i].toFixed(2)}:1 against ${set[i + 1].toFixed(2)}:1 on ` +
+            `--bg-1${label}, a step of ${step.toFixed(2)}x (needs ${MIN_TIER_STEP}x) — two tiers that read as one`,
+        );
+      }
+    }
+  }
+  raised.forEach((c, i) => {
+    if (c && tiers[i] && c < tiers[i]) {
+      problems.push(
+        `${scheme}: --t${i + 1} is ${c.toFixed(2)}:1 under prefers-contrast: more and ` +
+          `${tiers[i].toFixed(2)}:1 without it — asking for more contrast gave less`,
+      );
+    }
+  });
+
   rows.push({
     scheme,
+    statusWorst,
+    statusWhere,
+    raised,
     tiers,
     closest,
     closestPair,
@@ -324,6 +378,35 @@ for (const [scheme, vars] of blocks) {
     worstSurface,
     headerContrast,
   });
+}
+
+// The accent the token file teaches with, held to what the file asks of an
+// app's: one value for the light themes and one for the dark.
+const example = {
+  light: /^\/\/\s+\[data-accent='\w+'\]\s*\{\s*--acc:\s*(#[0-9a-f]{6});/im.exec(src)?.[1],
+  dark: /^\/\/\s+\[data-theme='dark'\]\s*\[data-accent='\w+'\]\s*\{\s*--acc:\s*(#[0-9a-f]{6});/im.exec(
+    src,
+  )?.[1],
+};
+let exampleWorst = { apart: Infinity, text: Infinity };
+if (!example.light || !example.dark) {
+  problems.push(
+    '_tokens.scss: the [data-accent] example (a light value and a dark one) is not where it was',
+  );
+} else {
+  for (const [scheme, modes] of Object.entries(resolved)) {
+    const value = example[scheme.split('-')[1]];
+    for (const row of judgeAccent(value, modes.default).rows) {
+      if (row.needs === undefined) continue;
+      exampleWorst[row.rule] = Math.min(exampleWorst[row.rule], row.value);
+      if (row.value < row.needs) {
+        problems.push(
+          `${scheme}: the documented [data-accent] example ${value} — ${row.what} is ` +
+            `${row.value.toFixed(2)} (needs ${row.needs}). The example teaches the collision it warns of.`,
+        );
+      }
+    }
+  }
 }
 
 // A link is told apart from the text around it by its underline, not by its
@@ -364,6 +447,9 @@ const faintest = rows.reduce((a, b) => (b.headerContrast < a.headerContrast ? b 
 const nearest = rows.reduce((a, b) => (b.closest < a.closest ? b : a));
 const stepOf = (r) => Math.min(r.tiers[0] / r.tiers[1], r.tiers[1] / r.tiers[2]);
 const flattest = rows.reduce((a, b) => (stepOf(b) < stepOf(a) ? b : a));
+const raisedStep = (r) => Math.min(r.raised[0] / r.raised[1], r.raised[1] / r.raised[2]);
+const flattestRaised = rows.reduce((a, b) => (raisedStep(b) < raisedStep(a) ? b : a));
+const faintestStatus = rows.reduce((a, b) => (b.statusWorst < a.statusWorst ? b : a));
 console.log(
   `\n✓ in all six schemes the accent is no verdict: the closest it comes to a ` +
     `status is ΔE ${tightest.worstDe.toFixed(3)} (${tightest.scheme}, ` +
@@ -374,5 +460,11 @@ console.log(
     `The three verdicts stay apart without full colour vision: at worst ΔE ` +
     `${nearest.closest.toFixed(1)} (${nearest.scheme}, ${nearest.closestPair}). The text tiers are ` +
     `three: the smallest step between two of them is ${stepOf(flattest).toFixed(2)}x ` +
-    `(${flattest.scheme}, ${flattest.tiers.map((t) => t.toFixed(1)).join(' / ')}:1).`,
+    `(${flattest.scheme}, ${flattest.tiers.map((t) => t.toFixed(1)).join(' / ')}:1), and under ` +
+    `prefers-contrast: more ${raisedStep(flattestRaised).toFixed(2)}x (${flattestRaised.scheme}, ` +
+    `${flattestRaised.raised.map((t) => t.toFixed(1)).join(' / ')}:1) with no tier weaker than ` +
+    `without it. A status colour is text on every surface: at worst ` +
+    `${faintestStatus.statusWorst.toFixed(2)}:1 (${faintestStatus.scheme}, ${faintestStatus.statusWhere}). ` +
+    `The documented [data-accent] example ${example.light} / ${example.dark} passes its own rules: ` +
+    `at least ${exampleWorst.text.toFixed(2)}:1 on --bg-0/1/2 and ΔE ${exampleWorst.apart.toFixed(1)} from a status.`,
 );
